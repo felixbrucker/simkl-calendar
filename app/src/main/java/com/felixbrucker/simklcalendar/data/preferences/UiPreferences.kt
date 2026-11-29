@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,8 @@ data class UiPreferences(
     val trendingMinYear: Int = 0,
     val trendingHasDvd: Boolean = false,
     val trendingFilterSidebarVisible: Boolean = false,
+    val trendingIncludedGenres: Set<String> = emptySet(),
+    val trendingExcludedGenres: Set<String> = emptySet(),
     val hideWatchlistItemsInSimilar: Boolean = false,
     val hideWatchlistItemsInRecommended: Boolean = false
 )
@@ -75,6 +78,8 @@ class UiRepository @Inject constructor(
         private val KEY_TRENDING_MIN_YEAR = intPreferencesKey("trending_min_year")
         private val KEY_TRENDING_HAS_DVD = booleanPreferencesKey("trending_has_dvd")
         private val KEY_TRENDING_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("trending_filter_sidebar_visible")
+        private val KEY_TRENDING_INCLUDED_GENRES = stringSetPreferencesKey("trending_included_genres")
+        private val KEY_TRENDING_EXCLUDED_GENRES = stringSetPreferencesKey("trending_excluded_genres")
         private val KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR = booleanPreferencesKey("hide_watchlist_items_in_similar")
         private val KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED = booleanPreferencesKey("hide_watchlist_items_in_recommended")
     }
@@ -100,6 +105,8 @@ class UiRepository @Inject constructor(
             trendingMinYear = preferences[KEY_TRENDING_MIN_YEAR] ?: 0,
             trendingHasDvd = preferences[KEY_TRENDING_HAS_DVD] ?: false,
             trendingFilterSidebarVisible = preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] ?: false,
+            trendingIncludedGenres = preferences[KEY_TRENDING_INCLUDED_GENRES] ?: emptySet(),
+            trendingExcludedGenres = preferences[KEY_TRENDING_EXCLUDED_GENRES] ?: emptySet(),
             hideWatchlistItemsInSimilar = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] ?: false,
             hideWatchlistItemsInRecommended = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] ?: false
         )
@@ -131,6 +138,8 @@ class UiRepository @Inject constructor(
                 trendingMinYear = preferences[KEY_TRENDING_MIN_YEAR] ?: 0,
                 trendingHasDvd = preferences[KEY_TRENDING_HAS_DVD] ?: false,
                 trendingFilterSidebarVisible = preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] ?: false,
+                trendingIncludedGenres = preferences[KEY_TRENDING_INCLUDED_GENRES] ?: emptySet(),
+                trendingExcludedGenres = preferences[KEY_TRENDING_EXCLUDED_GENRES] ?: emptySet(),
                 hideWatchlistItemsInSimilar = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] ?: false,
                 hideWatchlistItemsInRecommended = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] ?: false
             )
@@ -151,6 +160,8 @@ class UiRepository @Inject constructor(
             preferences[KEY_TRENDING_MIN_YEAR] = updated.trendingMinYear
             preferences[KEY_TRENDING_HAS_DVD] = updated.trendingHasDvd
             preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] = updated.trendingFilterSidebarVisible
+            preferences[KEY_TRENDING_INCLUDED_GENRES] = updated.trendingIncludedGenres
+            preferences[KEY_TRENDING_EXCLUDED_GENRES] = updated.trendingExcludedGenres
             preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] = updated.hideWatchlistItemsInSimilar
             preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] = updated.hideWatchlistItemsInRecommended
         }
@@ -179,6 +190,8 @@ class UiRepository @Inject constructor(
             preferences[KEY_TRENDING_MIN_YEAR] = prefs.trendingMinYear
             preferences[KEY_TRENDING_HAS_DVD] = prefs.trendingHasDvd
             preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] = prefs.trendingFilterSidebarVisible
+            preferences[KEY_TRENDING_INCLUDED_GENRES] = prefs.trendingIncludedGenres
+            preferences[KEY_TRENDING_EXCLUDED_GENRES] = prefs.trendingExcludedGenres
         }
     }
 }

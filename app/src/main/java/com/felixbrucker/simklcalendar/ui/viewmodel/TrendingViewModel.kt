@@ -69,6 +69,9 @@ class TrendingViewModel @Inject constructor(
         .map { it ?: LocalDate.now().year }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now().year)
 
+    val availableGenres: StateFlow<List<String>> = mediaRepository.availableTrendingGenresFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
@@ -88,7 +91,9 @@ class TrendingViewModel @Inject constructor(
         val excludeOnMyLists: Boolean,
         val minRating: Float,
         val minYear: Int,
-        val hasDvd: Boolean
+        val hasDvd: Boolean,
+        val includedGenres: Set<String>,
+        val excludedGenres: Set<String>
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -106,7 +111,9 @@ class TrendingViewModel @Inject constructor(
             excludeOnMyLists = prefs.trendingExcludeOnMyLists,
             minRating = prefs.trendingMinRating,
             minYear = prefs.trendingMinYear,
-            hasDvd = prefs.trendingHasDvd
+            hasDvd = prefs.trendingHasDvd,
+            includedGenres = prefs.trendingIncludedGenres,
+            excludedGenres = prefs.trendingExcludedGenres
         )
         Pair(filterState, query.trim())
     }.flatMapLatest { (filterState, query) ->
@@ -116,6 +123,8 @@ class TrendingViewModel @Inject constructor(
             minRating = filterState.minRating,
             minYear = filterState.minYear,
             hasDvd = filterState.hasDvd,
+            includedGenres = filterState.includedGenres,
+            excludedGenres = filterState.excludedGenres,
             searchQuery = query
         )
     }
@@ -202,6 +211,34 @@ class TrendingViewModel @Inject constructor(
     fun toggleTrendingFilterSidebarVisible() {
         viewModelScope.launch {
             uiRepo.updateFilters { it.copy(trendingFilterSidebarVisible = !it.trendingFilterSidebarVisible) }
+        }
+    }
+
+    fun cycleGenreFilter(genre: String) {
+        viewModelScope.launch {
+            uiRepo.updateFilters { current ->
+                val isIncluded = genre in current.trendingIncludedGenres
+                val isExcluded = genre in current.trendingExcludedGenres
+                val newIncluded = current.trendingIncludedGenres.toMutableSet()
+                val newExcluded = current.trendingExcludedGenres.toMutableSet()
+
+                when {
+                    !isIncluded && !isExcluded -> {
+                        newIncluded.add(genre)
+                    }
+                    isIncluded -> {
+                        newIncluded.remove(genre)
+                        newExcluded.add(genre)
+                    }
+                    else -> {
+                        newExcluded.remove(genre)
+                    }
+                }
+                current.copy(
+                    trendingIncludedGenres = newIncluded,
+                    trendingExcludedGenres = newExcluded
+                )
+            }
         }
     }
 }

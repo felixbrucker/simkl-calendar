@@ -14,6 +14,15 @@ import java.time.temporal.ChronoUnit
 
 @Dao
 interface TrendingEntryDao {
+    @Query("""
+        SELECT DISTINCT mig.genre
+        FROM media_item_genres mig
+        INNER JOIN trending_entries te ON mig.simklId = te.simklId
+        WHERE mig.genre IS NOT NULL AND mig.genre <> ''
+        ORDER BY mig.genre ASC
+    """)
+    fun getAvailableTrendingGenresFlow(): Flow<List<String>>
+
     @Transaction
     @Query("""
         SELECT te.* FROM trending_entries te
@@ -26,6 +35,14 @@ interface TrendingEntryDao {
         AND (:minRating <= 0.0 OR mi.rating >= :minRating)
         AND (:minYear <= 0 OR mi.year >= :minYear)
         AND (:hasDvd = 0 OR te.mediaType <> 'movie' OR mi.movie_dvdDate IS NOT NULL)
+        AND (
+            (:hasIncludedGenres = 0) OR
+            (te.simklId IN (SELECT simklId FROM media_item_genres WHERE genre IN (:includedGenres)))
+        )
+        AND (
+            (:hasExcludedGenres = 0) OR
+            (te.simklId NOT IN (SELECT simklId FROM media_item_genres WHERE genre IN (:excludedGenres)))
+        )
         AND (
             (:searchQuery = '' OR :searchQuery IS NULL) OR
             (
@@ -47,6 +64,10 @@ interface TrendingEntryDao {
         minRating: Float,
         minYear: Int,
         hasDvd: Boolean,
+        hasIncludedGenres: Boolean,
+        includedGenres: List<String>,
+        hasExcludedGenres: Boolean,
+        excludedGenres: List<String>,
         searchQuery: String
     ): Flow<List<TrendingMediaItem>>
 

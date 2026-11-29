@@ -9,8 +9,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.CoroutineScope
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -362,7 +371,6 @@ private fun TrendingMobileFilterOverlay(
     val sidebarWidth = 320.dp
     val sidebarWidthPx = with(density) { sidebarWidth.toPx() }
     val offsetX = remember { Animatable(sidebarWidthPx) }
-    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(isFilterOpen) {
         if (isFilterOpen) {
@@ -378,45 +386,11 @@ private fun TrendingMobileFilterOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.5f * alpha))
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val velocityTracker = VelocityTracker()
-                        val down = awaitFirstDown()
-                        velocityTracker.addPosition(down.uptimeMillis, down.position)
-                        val pointer = down
-
-                        do {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointer.id } ?: break
-                            if (change.pressed) {
-                                val dragAmount = change.positionChange().x
-                                velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                change.consume()
-
-                                coroutineScope.launch {
-                                    val newOffset = (offsetX.value + dragAmount).coerceIn(0f, sidebarWidthPx)
-                                    offsetX.snapTo(newOffset)
-                                    if (newOffset >= sidebarWidthPx * 0.5f) {
-                                        offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
-                                        onDismissFilter()
-                                    }
-                                }
-                            } else {
-                                break
-                            }
-                        } while (event.changes.any { it.pressed })
-
-                        val velocity = velocityTracker.calculateVelocity().x
-                        coroutineScope.launch {
-                            if (offsetX.value >= sidebarWidthPx * 0.5f || velocity > 800f) {
-                                offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
-                                onDismissFilter()
-                            } else {
-                                offsetX.animateTo(0f, animationSpec = tween(200))
-                            }
-                        }
-                    }
-                },
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissFilter
+                ),
             contentAlignment = Alignment.CenterEnd
         ) {
             TrendingMobileFilterSidebar(
@@ -434,7 +408,7 @@ private fun TrendingMobileFilterOverlay(
 
 @Composable
 private fun TrendingMobileFilterSidebar(
-    sidebarWidth: androidx.compose.ui.unit.Dp,
+    sidebarWidth: Dp,
     offsetX: Animatable<Float, AnimationVector1D>,
     uiPreferences: UiPreferences,
     minYearBound: Int,
@@ -445,6 +419,7 @@ private fun TrendingMobileFilterSidebar(
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val sidebarWidthPx = with(density) { sidebarWidth.toPx() }
+    val viewConfiguration = LocalViewConfiguration.current
 
     Box(
         modifier = Modifier
@@ -452,45 +427,18 @@ private fun TrendingMobileFilterSidebar(
             .width(sidebarWidth)
             .offset { IntOffset(offsetX.value.roundToInt(), 0) }
             .background(SurfaceDark)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val velocityTracker = VelocityTracker()
-                    val down = awaitFirstDown()
-                    velocityTracker.addPosition(down.uptimeMillis, down.position)
-                    val pointer = down
-
-                    do {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pointer.id } ?: break
-                        if (change.pressed) {
-                            val dragAmount = change.positionChange().x
-                            velocityTracker.addPosition(change.uptimeMillis, change.position)
-                            change.consume()
-
-                            coroutineScope.launch {
-                                val newOffset = (offsetX.value + dragAmount).coerceIn(0f, sidebarWidthPx)
-                                offsetX.snapTo(newOffset)
-                                if (newOffset >= sidebarWidthPx * 0.5f) {
-                                    offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
-                                    onDismissFilter()
-                                }
-                            }
-                        } else {
-                            break
-                        }
-                    } while (event.changes.any { it.pressed })
-
-                    val velocity = velocityTracker.calculateVelocity().x
-                    coroutineScope.launch {
-                        if (offsetX.value >= sidebarWidthPx * 0.5f || velocity > 800f) {
-                            offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
-                            onDismissFilter()
-                        } else {
-                            offsetX.animateTo(0f, animationSpec = tween(200))
-                        }
-                    }
-                }
-            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
+            .swipeToDismissSidebar(
+                offsetX = offsetX,
+                sidebarWidthPx = sidebarWidthPx,
+                touchSlop = viewConfiguration.touchSlop,
+                coroutineScope = coroutineScope,
+                onDismissFilter = onDismissFilter
+            )
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 8.dp)
     ) {
         TrendingFilterSidebarContent(
@@ -499,6 +447,69 @@ private fun TrendingMobileFilterSidebar(
             maxYearBound = maxYearBound,
             viewModel = viewModel
         )
+    }
+}
+
+private fun Modifier.swipeToDismissSidebar(
+    offsetX: Animatable<Float, AnimationVector1D>,
+    sidebarWidthPx: Float,
+    touchSlop: Float,
+    coroutineScope: CoroutineScope,
+    onDismissFilter: () -> Unit
+): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(pass = PointerEventPass.Initial, requireUnconsumed = false)
+        val velocityTracker = VelocityTracker()
+        velocityTracker.addPosition(down.uptimeMillis, down.position)
+        val pointerId = down.id
+
+        var totalDx = 0f
+        var totalDy = 0f
+        var isHorizontalDrag = false
+
+        while (true) {
+            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+            if (!change.pressed) break
+
+            val currentPos = change.position
+            val prevPos = change.previousPosition
+            val dx = currentPos.x - prevPos.x
+            val dy = currentPos.y - prevPos.y
+            totalDx += dx
+            totalDy += dy
+
+            if (!isHorizontalDrag) {
+                if (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop) {
+                    if (abs(totalDx) > abs(totalDy) && totalDx > 0f) {
+                        isHorizontalDrag = true
+                    } else {
+                        break
+                    }
+                }
+            }
+
+            if (isHorizontalDrag) {
+                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                change.consume()
+                coroutineScope.launch {
+                    val newOffset = (offsetX.value + dx).coerceIn(0f, sidebarWidthPx)
+                    offsetX.snapTo(newOffset)
+                }
+            }
+        }
+
+        if (isHorizontalDrag) {
+            val velocity = velocityTracker.calculateVelocity().x
+            coroutineScope.launch {
+                if (offsetX.value >= sidebarWidthPx * 0.4f || velocity > 600f) {
+                    offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
+                    onDismissFilter()
+                } else {
+                    offsetX.animateTo(0f, animationSpec = tween(200))
+                }
+            }
+        }
     }
 }
 
@@ -563,9 +574,12 @@ private fun TrendingFilterSidebarContent(
 ) {
     val trendingPeriod by viewModel.trendingPeriod.collectAsState()
     val isSyncing by viewModel.isTrendingPeriodSyncing.collectAsState()
+    val availableGenres by viewModel.availableGenres.collectAsState()
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         TrendingFilterRowMediaType(
@@ -599,6 +613,111 @@ private fun TrendingFilterSidebarContent(
             minYearBound = minYearBound,
             maxYearBound = maxYearBound,
             viewModel = viewModel
+        )
+
+        TrendingFilterRowGenres(
+            availableGenres = availableGenres,
+            includedGenres = uiPreferences.trendingIncludedGenres,
+            excludedGenres = uiPreferences.trendingExcludedGenres,
+            onCycleGenre = { viewModel.cycleGenreFilter(it) }
+        )
+    }
+}
+
+@Composable
+private fun TrendingFilterRowGenres(
+    availableGenres: List<String>,
+    includedGenres: Set<String>,
+    excludedGenres: Set<String>,
+    onCycleGenre: (String) -> Unit
+) {
+    if (availableGenres.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "Genres",
+            color = TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        val rows = remember(availableGenres) { availableGenres.chunked(2) }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            rows.forEach { pair ->
+                GenreRow(
+                    pair = pair,
+                    includedGenres = includedGenres,
+                    excludedGenres = excludedGenres,
+                    onCycleGenre = onCycleGenre
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenreRow(
+    pair: List<String>,
+    includedGenres: Set<String>,
+    excludedGenres: Set<String>,
+    onCycleGenre: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        pair.forEach { genre ->
+            val state = when (genre) {
+                in includedGenres -> ToggleableState.On
+                in excludedGenres -> ToggleableState.Indeterminate
+                else -> ToggleableState.Off
+            }
+            GenreFilterItem(
+                genre = genre,
+                state = state,
+                onToggle = { onCycleGenre(genre) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (pair.size == 1) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun GenreFilterItem(
+    genre: String,
+    state: ToggleableState,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val checkboxColors = when (state) {
+        ToggleableState.On -> CheckboxDefaults.colors(checkedColor = PurpleLight, checkmarkColor = Color.Black)
+        ToggleableState.Indeterminate -> CheckboxDefaults.colors(checkedColor = ErrorRed, checkmarkColor = Color.White)
+        ToggleableState.Off -> CheckboxDefaults.colors(uncheckedColor = TextGrey)
+    }
+    Row(
+        modifier = modifier
+            .clickable(onClick = onToggle)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        TriStateCheckbox(
+            state = state,
+            onClick = onToggle,
+            colors = checkboxColors
+        )
+        Text(
+            text = genre,
+            color = when (state) {
+                ToggleableState.On -> PurpleLight
+                ToggleableState.Indeterminate -> ErrorPink
+                ToggleableState.Off -> TextPrimary
+            },
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

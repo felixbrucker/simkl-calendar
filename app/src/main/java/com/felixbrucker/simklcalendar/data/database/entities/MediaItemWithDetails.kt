@@ -44,8 +44,9 @@ data class MediaItemWithDetails(
     val year: Int? get() = mediaItem.year
     val description: String? get() = mediaItem.description
     val poster: String? get() = mediaItem.poster
-    @Ignore
-    val genres: List<String> = genreEntities.map { it.genre }.sorted()
+    val genres: List<String> by lazy {
+        genreEntities.map { it.genre }.sorted()
+    }
     val rating: Float? get() = mediaItem.rating
     val lastUpdatedAt: Instant get() = mediaItem.lastUpdatedAt
     val movieMetadata get() = mediaItem.movieMetadata

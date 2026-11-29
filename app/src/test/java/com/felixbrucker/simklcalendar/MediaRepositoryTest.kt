@@ -216,4 +216,68 @@ class MediaRepositoryTest {
         assertEquals(5, deletedCount)
         coVerify { mediaItemDao.deleteExpiredMediaItems(any()) }
     }
+
+    @Test
+    fun testGetAvailableTrendingGenresFlowDelegatesToDao() = runTest {
+        val genres = listOf("Action", "Comedy", "Sci-Fi")
+        io.mockk.every { trendingEntryDao.getAvailableTrendingGenresFlow() } returns flowOf(genres)
+        val repo = MediaRepository(
+            mediaItemDao = mediaItemDao,
+            trendingEntryDao = trendingEntryDao,
+            watchlistItemDao = watchlistItemDao,
+            publicSimklApiService = publicSimklApiService,
+            externalScope = testScope
+        )
+
+        val result = repo.availableTrendingGenresFlow.first()
+
+        assertEquals(genres, result)
+        io.mockk.verify { trendingEntryDao.getAvailableTrendingGenresFlow() }
+    }
+
+    @Test
+    fun testGetFilteredTrendingMediaItemsFlowWithGenresDelegatesToDao() = runTest {
+        coEvery {
+            trendingEntryDao.getFilteredTrendingMediaItemsFlow(
+                allowedTypes = any(),
+                excludeOnMyLists = any(),
+                minRating = any(),
+                minYear = any(),
+                hasDvd = any(),
+                hasIncludedGenres = true,
+                includedGenres = listOf("Action"),
+                hasExcludedGenres = true,
+                excludedGenres = listOf("Horror"),
+                searchQuery = any()
+            )
+        } returns flowOf(emptyList())
+
+        val flow = mediaRepository.getFilteredTrendingMediaItemsFlow(
+            allowedTypes = listOf(MediaType.MOVIE),
+            excludeOnMyLists = true,
+            minRating = 7.0f,
+            minYear = 2020,
+            hasDvd = false,
+            includedGenres = setOf("Action"),
+            excludedGenres = setOf("Horror"),
+            searchQuery = "test"
+        )
+        val result = flow.first()
+
+        assertEquals(emptyList<com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem>(), result)
+        coVerify {
+            trendingEntryDao.getFilteredTrendingMediaItemsFlow(
+                allowedTypes = listOf(MediaType.MOVIE),
+                excludeOnMyLists = true,
+                minRating = 7.0f,
+                minYear = 2020,
+                hasDvd = false,
+                hasIncludedGenres = true,
+                includedGenres = listOf("Action"),
+                hasExcludedGenres = true,
+                excludedGenres = listOf("Horror"),
+                searchQuery = "test"
+            )
+        }
+    }
 }

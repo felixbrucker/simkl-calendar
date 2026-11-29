@@ -1,0 +1,109 @@
+package com.felixbrucker.simklcalendar.ui.viewmodel
+
+import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
+import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
+import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.UiRepository
+import com.felixbrucker.simklcalendar.data.repository.MediaRepository
+import com.felixbrucker.simklcalendar.data.repository.SyncRepository
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TrendingViewModelTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private val testScope = TestScope(testDispatcher)
+
+    private val uiRepo: UiRepository = mockk(relaxed = true)
+    private val mediaRepository: MediaRepository = mockk(relaxed = true)
+    private val syncRepository: SyncRepository = mockk(relaxed = true)
+    private val appSettingsRepo: AppSettingsRepository = mockk(relaxed = true)
+
+    private val uiPreferencesFlow = MutableStateFlow(UiPreferences())
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        every { uiRepo.preferencesFlow } returns uiPreferencesFlow
+        every { appSettingsRepo.preferencesFlow } returns flowOf(AppSettingsPreferences())
+        every { mediaRepository.availableTrendingGenresFlow } returns flowOf(listOf("Action", "Comedy", "Drama"))
+        every { mediaRepository.minTrendingYearFlow } returns flowOf(1990)
+        every { mediaRepository.maxTrendingYearFlow } returns flowOf(2025)
+        every { mediaRepository.getFilteredTrendingMediaItemsFlow(any(), any(), any(), any(), any(), any(), any(), any()) } returns flowOf(emptyList())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testAvailableGenresExposedFromRepository() = runTest {
+        val viewModel = TrendingViewModel(
+            uiRepo = uiRepo,
+            mediaRepository = mediaRepository,
+            syncRepository = syncRepository,
+            appSettingsRepo = appSettingsRepo,
+            appScope = testScope,
+            defaultDispatcher = testDispatcher
+        )
+
+        val genres = viewModel.availableGenres.first { it.isNotEmpty() }
+        assertEquals(listOf("Action", "Comedy", "Drama"), genres)
+    }
+
+    @Test
+    fun testCycleGenreFilterStateTransitions() = runTest {
+        var currentPrefs = UiPreferences()
+        coEvery { uiRepo.updateFilters(any()) } answers {
+            val transform = firstArg<(UiPreferences) -> UiPreferences>()
+            currentPrefs = transform(currentPrefs)
+            uiPreferencesFlow.value = currentPrefs
+        }
+
+        val viewModel = TrendingViewModel(
+            uiRepo = uiRepo,
+            mediaRepository = mediaRepository,
+            syncRepository = syncRepository,
+            appSettingsRepo = appSettingsRepo,
+            appScope = testScope,
+            defaultDispatcher = testDispatcher
+        )
+
+        // 1. Initial state: Neutral
+        assertEquals(emptySet<String>(), currentPrefs.trendingIncludedGenres)
+        assertEquals(emptySet<String>(), currentPrefs.trendingExcludedGenres)
+
+        // 2. Cycle Action -> Included
+        viewModel.cycleGenreFilter("Action")
+        assertEquals(setOf("Action"), currentPrefs.trendingIncludedGenres)
+        assertEquals(emptySet<String>(), currentPrefs.trendingExcludedGenres)
+
+        // 3. Cycle Action -> Excluded
+        viewModel.cycleGenreFilter("Action")
+        assertEquals(emptySet<String>(), currentPrefs.trendingIncludedGenres)
+        assertEquals(setOf("Action"), currentPrefs.trendingExcludedGenres)
+
+        // 4. Cycle Action -> Neutral
+        viewModel.cycleGenreFilter("Action")
+        assertEquals(emptySet<String>(), currentPrefs.trendingIncludedGenres)
+        assertEquals(emptySet<String>(), currentPrefs.trendingExcludedGenres)
+    }
+}

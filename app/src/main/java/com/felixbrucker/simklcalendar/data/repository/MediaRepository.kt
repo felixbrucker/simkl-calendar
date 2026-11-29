@@ -56,6 +56,7 @@ class MediaRepository @Inject constructor(
 
     val minTrendingYearFlow: Flow<Int?> = trendingEntryDao.getMinTrendingYearFlow().flowOn(Dispatchers.IO)
     val maxTrendingYearFlow: Flow<Int?> = trendingEntryDao.getMaxTrendingYearFlow().flowOn(Dispatchers.IO)
+    val availableTrendingGenresFlow: Flow<List<String>> = trendingEntryDao.getAvailableTrendingGenresFlow().flowOn(Dispatchers.IO)
 
     fun getFilteredTrendingMediaItemsFlow(
         allowedTypes: List<MediaType>,
@@ -63,6 +64,8 @@ class MediaRepository @Inject constructor(
         minRating: Float,
         minYear: Int,
         hasDvd: Boolean,
+        includedGenres: Set<String>,
+        excludedGenres: Set<String>,
         searchQuery: String
     ): Flow<List<TrendingMediaItem>> {
         return trendingEntryDao.getFilteredTrendingMediaItemsFlow(
@@ -71,6 +74,10 @@ class MediaRepository @Inject constructor(
             minRating = minRating,
             minYear = minYear,
             hasDvd = hasDvd,
+            hasIncludedGenres = includedGenres.isNotEmpty(),
+            includedGenres = includedGenres.toList(),
+            hasExcludedGenres = excludedGenres.isNotEmpty(),
+            excludedGenres = excludedGenres.toList(),
             searchQuery = searchQuery
         ).flowOn(Dispatchers.IO)
     }
