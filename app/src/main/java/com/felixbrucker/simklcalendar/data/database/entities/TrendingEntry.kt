@@ -22,8 +22,9 @@ data class TrendingEntry(
 data class TrendingMediaItem(
     @Embedded val trendingEntry: TrendingEntry,
     @Relation(
+        entity = MediaItem::class,
         parentColumn = "simklId",
         entityColumn = "simklId"
     )
-    val mediaItem: MediaItem? = null
+    val mediaItem: MediaItemWithDetails? = null
 )

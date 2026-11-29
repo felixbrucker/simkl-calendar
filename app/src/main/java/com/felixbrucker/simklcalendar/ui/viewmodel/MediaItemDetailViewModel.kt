@@ -68,19 +68,19 @@ import java.time.Instant
 import javax.inject.Inject
 
 object MediaItemHolder {
-    private var cachedItem: MediaItem? = null
+    private var cachedItem: MediaItemWithDetails? = null
 
-    fun set(item: MediaItem?) {
+    fun set(item: MediaItemWithDetails?) {
         cachedItem = item
     }
 
-    fun getAndClear(): MediaItem? {
+    fun getAndClear(): MediaItemWithDetails? {
         val item = cachedItem
         cachedItem = null
         return item
     }
 
-    fun get(): MediaItem? = cachedItem
+    fun get(): MediaItemWithDetails? = cachedItem
 }
 
 @Immutable
@@ -158,7 +158,6 @@ class MediaItemDetailViewModel @Inject constructor(
     private val simklIdFlow: StateFlow<Int> = savedStateHandle.getStateFlow("simklId", 0)
 
     private val initialMediaItem = MediaItemHolder.getAndClear()
-    private val initialItem = initialMediaItem?.let { MediaItemWithDetails(mediaItem = it) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val mediaItem: StateFlow<MediaItemWithDetails?> = simklIdFlow
@@ -171,7 +170,7 @@ class MediaItemDetailViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = initialItem
+            initialValue = initialMediaItem
         )
 
     val episodesForSeasons: StateFlow<List<MediaEpisode>> = mediaItem

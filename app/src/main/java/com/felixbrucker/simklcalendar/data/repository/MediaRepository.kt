@@ -8,6 +8,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.EpisodeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemGenre
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.MovieMetadata
 import com.felixbrucker.simklcalendar.data.database.entities.RecommendedMediaItem
@@ -132,6 +133,13 @@ class MediaRepository @Inject constructor(
             mediaItemDao.deleteAllRecommended(simklId)
         }
 
+        if (updatedDetails.genreEntities.isNotEmpty()) {
+            mediaItemDao.insertGenres(updatedDetails.genreEntities)
+            mediaItemDao.deleteGenresNotIn(simklId, updatedDetails.genreEntities.map { it.genre })
+        } else {
+            mediaItemDao.deleteAllGenres(simklId)
+        }
+
         updatedDetails
     }
 
@@ -166,10 +174,16 @@ class MediaRepository @Inject constructor(
             year = details.year,
             description = details.overview?.unescapeHtml(),
             poster = details.poster,
-            genres = details.genres ?: emptyList(),
             rating = details.ratings?.simkl?.rating?.toFloat(),
             movieMetadata = movieMetadata
         )
+
+        val genreEntities = details.genres?.map { genre ->
+            MediaItemGenre(
+                simklId = simklId,
+                genre = genre
+            )
+        } ?: emptyList()
 
         val similarItems = details.similar?.map { sim ->
             val (simTitle, simRomaji) = parseTitles(sim.title, sim.enTitle)
@@ -202,7 +216,8 @@ class MediaRepository @Inject constructor(
         return MediaItemWithDetails(
             mediaItem = item,
             similarItems = similarItems,
-            recommendedItems = recommendedItems
+            recommendedItems = recommendedItems,
+            genreEntities = genreEntities
         )
     }
 
@@ -240,10 +255,16 @@ class MediaRepository @Inject constructor(
             year = details.year,
             description = details.overview?.unescapeHtml(),
             poster = details.poster,
-            genres = details.genres ?: emptyList(),
             rating = details.ratings?.simkl?.rating?.toFloat(),
             seriesMetadata = seriesMetadata
         )
+
+        val genreEntities = details.genres?.map { genre ->
+            MediaItemGenre(
+                simklId = simklId,
+                genre = genre
+            )
+        } ?: emptyList()
 
         val mediaEpisodes = episodes.map { ep ->
             MediaEpisode(
@@ -289,7 +310,8 @@ class MediaRepository @Inject constructor(
             mediaItem = item,
             episodes = mediaEpisodes,
             similarItems = similarItems,
-            recommendedItems = recommendedItems
+            recommendedItems = recommendedItems,
+            genreEntities = genreEntities
         )
     }
 
@@ -332,10 +354,16 @@ class MediaRepository @Inject constructor(
             year = details.year,
             description = details.overview?.unescapeHtml(),
             poster = details.poster,
-            genres = details.genres ?: emptyList(),
             rating = details.ratings?.simkl?.rating?.toFloat(),
             animeMetadata = animeMetadata
         )
+
+        val genreEntities = details.genres?.map { genre ->
+            MediaItemGenre(
+                simklId = simklId,
+                genre = genre
+            )
+        } ?: emptyList()
 
         val mediaEpisodes = episodes.map { ep ->
             MediaEpisode(
@@ -397,7 +425,8 @@ class MediaRepository @Inject constructor(
             episodes = mediaEpisodes,
             relations = relations,
             similarItems = similarItems,
-            recommendedItems = recommendedItems
+            recommendedItems = recommendedItems,
+            genreEntities = genreEntities
         )
     }
 

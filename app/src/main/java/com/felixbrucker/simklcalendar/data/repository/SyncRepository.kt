@@ -382,8 +382,10 @@ class SyncRepository @Inject constructor(
                     val lastSyncKey = "trending_last_mod_${trendingPeriod}_$typeKey"
                     val lastHeaderKey = "trending_header_${trendingPeriod}_$typeKey"
 
-                    val lastSyncTimestamp = if (force) 0L else syncMetadata.trendingLastModifiedAt[lastSyncKey] ?: 0L
-                    val savedHeader = if (force) null else syncMetadata.trendingLastModifiedHeader[lastHeaderKey]
+                    val hasEntries = trendingEntryDao.getTrendingEntriesCountForType(mediaType) > 0
+
+                    val lastSyncTimestamp = if (force || !hasEntries) 0L else syncMetadata.trendingLastModifiedAt[lastSyncKey] ?: 0L
+                    val savedHeader = if (force || !hasEntries) null else syncMetadata.trendingLastModifiedHeader[lastHeaderKey]
 
                     val isOverOneHour = (nowMillis - lastSyncTimestamp) >= oneHourMillis
                     if (lastSyncTimestamp > 0L && !isOverOneHour) {
@@ -426,16 +428,17 @@ class SyncRepository @Inject constructor(
 
                     trendingEntryDao.replaceTrendingEntriesForType(mediaType, entries)
 
-                    // 1. Immediately fetch missing MediaItems for this mediaType concurrently using the shared semaphore
-                    val missingSimklIds = trendingEntryDao.getTrendingSimklIdsMissingMediaItems(mediaType)
-                    if (missingSimklIds.isNotEmpty()) {
-                        missingSimklIds.map { simklId ->
+                    // 1. Immediately refresh expired MediaItems for this mediaType concurrently
+                    // using the shared semaphore
+                    val simklIdsToRefresh = trendingEntryDao.getTrendingSimklIdsRequiringMediaItemRefresh(mediaType)
+                    if (simklIdsToRefresh.isNotEmpty()) {
+                        simklIdsToRefresh.map { simklId ->
                             async {
                                 semaphore.withPermit {
                                     try {
                                         mediaRepository.refreshMediaItem(simklId = simklId, mediaType = mediaType)
                                     } catch (e: Exception) {
-                                        Timber.tag(TAG).e(e, "Error fetching media item for trending simklId=$simklId")
+                                        Timber.tag(TAG).e(e, "Error refreshing media item for trending simklId=$simklId")
                                     }
                                 }
                             }

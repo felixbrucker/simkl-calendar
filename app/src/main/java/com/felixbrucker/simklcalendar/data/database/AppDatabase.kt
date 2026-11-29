@@ -27,6 +27,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSetting
 import com.felixbrucker.simklcalendar.data.database.entities.LocalItemState
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemGenre
 import com.felixbrucker.simklcalendar.data.database.entities.NotificationSetting
 import com.felixbrucker.simklcalendar.data.database.entities.RecommendedMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.RelatedMediaItem
@@ -58,8 +59,9 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         RelatedMediaItem::class,
         SimilarMediaItem::class,
         RecommendedMediaItem::class,
+        MediaItemGenre::class,
     ],
-    version = 45,
+    version = 46,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 7, to = 8),
@@ -95,6 +97,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         AutoMigration(from = 42, to = 43),
         AutoMigration(from = 43, to = 44),
         AutoMigration(from = 44, to = 45),
+        AutoMigration(from = 45, to = 46, spec = Migration45To46::class),
     ]
 )
 @TypeConverters(Converters::class)

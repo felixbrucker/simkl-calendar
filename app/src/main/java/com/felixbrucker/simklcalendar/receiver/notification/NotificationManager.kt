@@ -28,7 +28,7 @@ import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.entities.ActiveNotification
 import com.felixbrucker.simklcalendar.data.database.entities.ActiveTrendingNotification
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.TrendingEntry
 import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
@@ -164,11 +164,11 @@ class NotificationManager @Inject constructor(
         }
     }
 
-    private fun formatTrendingFooter(mediaItem: MediaItem?): String {
+    private fun formatTrendingFooter(mediaItem: MediaItemWithDetails?): String {
         if (mediaItem == null) return ""
         val parts = mutableListOf<String>()
 
-        parts.add(MediaFormatter.formatYearRange(mediaItem))
+        parts.add(MediaFormatter.formatYearRange(mediaItem.mediaItem))
 
         mediaItem.rating?.let {
             parts.add("Rating ${"%.1f".format(it)}")
@@ -349,22 +349,22 @@ class NotificationManager @Inject constructor(
             val simklId = active.simklId
             val rank = active.rank
 
-            val mediaItem = mediaItemDao.getMediaItem(simklId)
-            if (mediaItem == null) {
+            val mediaItemDetails = mediaItemDao.getMediaItemWithDetails(simklId)
+            if (mediaItemDetails == null) {
                 removeActiveTrendingNotification(simklId)
                 continue
             }
 
             val trendingItem = TrendingMediaItem(
                 trendingEntry = TrendingEntry(
-                    mediaType = mediaItem.mediaType,
+                    mediaType = mediaItemDetails.mediaType,
                     rank = rank,
                     simklId = simklId
                 ),
-                mediaItem = mediaItem
+                mediaItem = mediaItemDetails
             )
 
-            val notificationId = abs(("trending_${mediaItem.mediaType.key}_$simklId").hashCode())
+            val notificationId = abs(("trending_${mediaItemDetails.mediaType.key}_$simklId").hashCode())
             if (!currentlyPostedIds.contains(notificationId)) {
                 try {
                     showTrendingNotificationInternal(trendingItem, shouldLog = false)

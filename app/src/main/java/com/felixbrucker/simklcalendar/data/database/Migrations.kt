@@ -28,6 +28,14 @@ class Migration18To19 : AutoMigrationSpec {
 @RenameColumn(tableName = "user_token", fromColumnName = "expiresAt", toColumnName = "accessTokenExpiresAt")
 class Migration29To30 : AutoMigrationSpec
 
+@DeleteColumn(tableName = "media_items", columnName = "genres")
+class Migration45To46 : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE media_items SET lastUpdatedAt = 0")
+        db.execSQL("DELETE FROM trending_entries")
+    }
+}
+
 val manualMigrations = listOf(
     object : Migration(19, 20) {
         override fun migrate(db: SupportSQLiteDatabase) {

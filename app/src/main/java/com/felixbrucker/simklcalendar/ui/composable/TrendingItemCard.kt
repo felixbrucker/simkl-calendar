@@ -36,7 +36,8 @@ fun TrendingItemCard(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
-    val mediaItem = trendingItem.mediaItem
+    val itemWithDetails = trendingItem.mediaItem
+    val mediaItem = itemWithDetails?.mediaItem
     val simklId = trendingItem.trendingEntry.simklId
     val mediaType = trendingItem.trendingEntry.mediaType
     val rank = trendingItem.trendingEntry.rank
@@ -150,10 +151,11 @@ fun TrendingItemCard(
                 }
 
                 // Genres
-                if (!mediaItem?.genres.isNullOrEmpty()) {
+                val genres = itemWithDetails?.genres
+                if (!genres.isNullOrEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = mediaItem.genres.joinToString(" • "),
+                        text = genres.joinToString(" • "),
                         fontSize = 10.sp,
                         color = PurpleLight,
                         maxLines = 1,

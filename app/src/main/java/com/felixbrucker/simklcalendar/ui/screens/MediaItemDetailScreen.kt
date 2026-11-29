@@ -1379,6 +1379,7 @@ fun MediaDetailHeaderContent(
                 MediaDetailInfoColumn(
                     simklId = simklId,
                     item = item.mediaItem,
+                    genres = item.genres,
                     watchProgressState = watchProgressState,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
@@ -1419,6 +1420,7 @@ fun MediaDetailHeaderContent(
                 MediaDetailInfoColumn(
                     simklId = simklId,
                     item = item.mediaItem,
+                    genres = item.genres,
                     watchProgressState = watchProgressState,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
@@ -1508,6 +1510,7 @@ fun MediaDetailPosterColumn(
 fun MediaDetailInfoColumn(
     simklId: Int,
     item: MediaItem,
+    genres: List<String>,
     watchProgressState: WatchProgressUiState?,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
@@ -1554,9 +1557,9 @@ fun MediaDetailInfoColumn(
             )
         }
 
-        if (item.genres.isNotEmpty()) {
+        if (genres.isNotEmpty()) {
             Text(
-                text = item.genres.joinToString(" • "),
+                text = genres.joinToString(" • "),
                 fontSize = 12.sp,
                 color = PurpleLight,
             )

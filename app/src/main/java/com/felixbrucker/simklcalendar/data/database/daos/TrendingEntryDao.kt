@@ -9,6 +9,8 @@ import com.felixbrucker.simklcalendar.data.database.entities.TrendingEntry
 import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 @Dao
 interface TrendingEntryDao {
@@ -30,7 +32,7 @@ interface TrendingEntryDao {
                 mi.title LIKE '%' || :searchQuery || '%' OR
                 mi.titleRomaji LIKE '%' || :searchQuery || '%' OR
                 mi.description LIKE '%' || :searchQuery || '%' OR
-                mi.genres LIKE '%' || :searchQuery || '%' OR
+                te.simklId IN (SELECT simklId FROM media_item_genres WHERE genre LIKE '%' || :searchQuery || '%') OR
                 CAST(mi.year AS TEXT) LIKE '%' || :searchQuery || '%' OR
                 CAST(mi.series_endYear AS TEXT) LIKE '%' || :searchQuery || '%' OR
                 CAST(mi.anime_endYear AS TEXT) LIKE '%' || :searchQuery || '%' OR
@@ -54,8 +56,17 @@ interface TrendingEntryDao {
     @Query("SELECT MAX(mi.year) FROM trending_entries te INNER JOIN media_items mi ON te.simklId = mi.simklId WHERE mi.year > 0")
     fun getMaxTrendingYearFlow(): Flow<Int?>
 
-    @Query("SELECT DISTINCT te.simklId FROM trending_entries te WHERE te.mediaType = :mediaType AND te.simklId NOT IN (SELECT simklId FROM media_items)")
-    suspend fun getTrendingSimklIdsMissingMediaItems(mediaType: MediaType): List<Int>
+    @Query("""
+        SELECT DISTINCT te.simklId 
+        FROM trending_entries te 
+        LEFT JOIN media_items mi ON te.simklId = mi.simklId 
+        WHERE te.mediaType = :mediaType 
+          AND (mi.simklId IS NULL OR mi.lastUpdatedAt < :cutoff)
+    """)
+    suspend fun getTrendingSimklIdsRequiringMediaItemRefresh(
+        mediaType: MediaType,
+        cutoff: Instant = Instant.now().minus(24, ChronoUnit.HOURS)
+    ): List<Int>
 
     @Query("SELECT DISTINCT te.simklId FROM trending_entries te WHERE te.mediaType = :mediaType AND te.simklId NOT IN (SELECT simklId FROM seen_trending_items)")
     suspend fun getUnseenTrendingSimklIds(mediaType: MediaType): List<Int>
@@ -78,6 +89,9 @@ interface TrendingEntryDao {
 
     @Query("DELETE FROM trending_entries WHERE mediaType = :mediaType")
     suspend fun deleteTrendingEntriesForType(mediaType: MediaType)
+
+    @Query("SELECT COUNT(*) FROM trending_entries WHERE mediaType = :mediaType")
+    suspend fun getTrendingEntriesCountForType(mediaType: MediaType): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTrendingEntries(entries: List<TrendingEntry>)

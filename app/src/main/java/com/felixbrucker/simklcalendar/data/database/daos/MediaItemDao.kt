@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemGenre
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.RecommendedMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.RelatedMediaItem
@@ -20,6 +21,10 @@ interface MediaItemDao {
     @Transaction
     @Query("SELECT * FROM media_items WHERE simklId = :simklId LIMIT 1")
     fun getMediaItemWithDetailsStream(simklId: Int): Flow<MediaItemWithDetails?>
+
+    @Transaction
+    @Query("SELECT * FROM media_items WHERE simklId = :simklId LIMIT 1")
+    suspend fun getMediaItemWithDetails(simklId: Int): MediaItemWithDetails?
 
     @Query("SELECT * FROM media_items WHERE simklId = :simklId LIMIT 1")
     suspend fun getMediaItem(simklId: Int): MediaItem?
@@ -38,6 +43,15 @@ interface MediaItemDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecommendedItems(items: List<RecommendedMediaItem>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGenres(genres: List<MediaItemGenre>)
+
+    @Query("DELETE FROM media_item_genres WHERE simklId = :simklId AND genre NOT IN (:keepGenres)")
+    suspend fun deleteGenresNotIn(simklId: Int, keepGenres: List<String>)
+
+    @Query("DELETE FROM media_item_genres WHERE simklId = :simklId")
+    suspend fun deleteAllGenres(simklId: Int)
 
     @Query("DELETE FROM related_media_items WHERE simklId = :simklId AND relatedSimklId NOT IN (:keepIds)")
     suspend fun deleteRelationsNotIn(simklId: Int, keepIds: List<Int>)

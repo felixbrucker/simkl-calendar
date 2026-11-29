@@ -2,6 +2,7 @@ package com.felixbrucker.simklcalendar.data.database.entities
 
 import androidx.compose.runtime.Immutable
 import androidx.room.Embedded
+import androidx.room.Ignore
 import androidx.room.Relation
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.extensions.toNormalizedAnimeTitle
@@ -29,7 +30,12 @@ data class MediaItemWithDetails(
         parentColumn = "simklId",
         entityColumn = "simklId"
     )
-    val recommendedItems: List<RecommendedMediaItem> = emptyList()
+    val recommendedItems: List<RecommendedMediaItem> = emptyList(),
+    @Relation(
+        parentColumn = "simklId",
+        entityColumn = "simklId"
+    )
+    val genreEntities: List<MediaItemGenre> = emptyList()
 ) {
     val simklId: Int get() = mediaItem.simklId
     val mediaType: MediaType get() = mediaItem.mediaType
@@ -38,7 +44,8 @@ data class MediaItemWithDetails(
     val year: Int? get() = mediaItem.year
     val description: String? get() = mediaItem.description
     val poster: String? get() = mediaItem.poster
-    val genres: List<String> get() = mediaItem.genres
+    @Ignore
+    val genres: List<String> = genreEntities.map { it.genre }.sorted()
     val rating: Float? get() = mediaItem.rating
     val lastUpdatedAt: Instant get() = mediaItem.lastUpdatedAt
     val movieMetadata get() = mediaItem.movieMetadata
