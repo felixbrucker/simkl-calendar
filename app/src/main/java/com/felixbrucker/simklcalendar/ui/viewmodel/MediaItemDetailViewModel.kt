@@ -9,7 +9,6 @@ import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.database.entities.EpisodeType
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
-import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.NotificationSetting
 import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem

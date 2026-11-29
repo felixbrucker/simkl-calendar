@@ -10,9 +10,6 @@ import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.MovieReleaseType
 import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
-import com.squareup.moshi.JsonAdapter
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
 import java.time.Instant
 import java.time.LocalDate
 
@@ -129,27 +126,6 @@ class Converters {
         return value?.let {
             try {
                 LocalDate.parse(it)
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
-    private val stringListJsonAdapter: JsonAdapter<List<String>> by lazy {
-        val type = Types.newParameterizedType(List::class.java, String::class.java)
-        Moshi.Builder().build().adapter(type)
-    }
-
-    @TypeConverter
-    fun fromStringList(value: List<String>?): String? {
-        return value?.let { stringListJsonAdapter.toJson(it) }
-    }
-
-    @TypeConverter
-    fun toStringList(value: String?): List<String>? {
-        return value?.let {
-            try {
-                stringListJsonAdapter.fromJson(it)
             } catch (_: Exception) {
                 null
             }
