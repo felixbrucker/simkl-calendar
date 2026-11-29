@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,9 +26,10 @@ class LogRepository @Inject constructor(
         private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000 // 7 days
     }
 
+    private val sequentialIoDispatcher = Dispatchers.IO.limitedParallelism(1)
+
     private val adapter = moshi.adapter(LogEntry::class.java)
 
-    private val mutex = Mutex()
     private val _logsFlow = MutableStateFlow<List<LogEntry>>(emptyList())
     val logsFlow: StateFlow<List<LogEntry>> = _logsFlow.asStateFlow()
 
@@ -46,69 +45,63 @@ class LogRepository @Inject constructor(
     }
 
     private fun loadLogs() {
-        appScope.launch(Dispatchers.IO) {
-            mutex.withLock {
-                val loadedLogs = mutableListOf<LogEntry>()
-                if (logFile.exists()) {
-                    try {
-                        logFile.useLines { lines ->
-                            for (line in lines) {
-                                if (line.isNotBlank()) {
-                                    try {
-                                        val entry = adapter.fromJson(line)
-                                        if (entry != null) {
-                                            loadedLogs.add(entry)
-                                        }
-                                    } catch (_: Exception) {
+        appScope.launch(sequentialIoDispatcher) {
+            val loadedLogs = mutableListOf<LogEntry>()
+            if (logFile.exists()) {
+                try {
+                    logFile.useLines { lines ->
+                        for (line in lines) {
+                            if (line.isNotBlank()) {
+                                try {
+                                    val entry = adapter.fromJson(line)
+                                    if (entry != null) {
+                                        loadedLogs.add(entry)
                                     }
+                                } catch (_: Exception) {
                                 }
                             }
                         }
-                    } catch (_: Exception) {
                     }
+                } catch (_: Exception) {
                 }
-
-                val now = System.currentTimeMillis()
-                val pruned = pruneEntries(loadedLogs, now, MAX_AGE_MS, MAX_ENTRIES)
-                _logsFlow.value = pruned
-                saveAllLocked(pruned)
             }
+
+            val now = System.currentTimeMillis()
+            val pruned = pruneEntries(loadedLogs, now, MAX_AGE_MS, MAX_ENTRIES)
+            _logsFlow.value = pruned
+            saveAllLocked(pruned)
         }
     }
 
     fun addLog(entry: LogEntry) {
-        appScope.launch(Dispatchers.IO) {
-            mutex.withLock {
-                val current = _logsFlow.value.toMutableList()
-                current.add(entry)
+        appScope.launch(sequentialIoDispatcher) {
+            val current = _logsFlow.value.toMutableList()
+            current.add(entry)
 
-                try {
-                    val jsonLine = adapter.toJson(entry)
-                    logFile.appendText(jsonLine + "\n")
-                } catch (_: Exception) {
-                }
+            try {
+                val jsonLine = adapter.toJson(entry)
+                logFile.appendText(jsonLine + "\n")
+            } catch (_: Exception) {
+            }
 
-                if (current.size > PRUNE_THRESHOLD) {
-                    val now = System.currentTimeMillis()
-                    val pruned = pruneEntries(current, now, MAX_AGE_MS, MAX_ENTRIES)
-                    _logsFlow.value = pruned
-                    saveAllLocked(pruned)
-                } else {
-                    _logsFlow.value = current
-                }
+            if (current.size > PRUNE_THRESHOLD) {
+                val now = System.currentTimeMillis()
+                val pruned = pruneEntries(current, now, MAX_AGE_MS, MAX_ENTRIES)
+                _logsFlow.value = pruned
+                saveAllLocked(pruned)
+            } else {
+                _logsFlow.value = current
             }
         }
     }
 
     fun clearLogs() {
-        appScope.launch(Dispatchers.IO) {
-            mutex.withLock {
-                _logsFlow.value = emptyList()
-                if (logFile.exists()) {
-                    try {
-                        logFile.writeText("")
-                    } catch (_: Exception) {
-                    }
+        appScope.launch(sequentialIoDispatcher) {
+            _logsFlow.value = emptyList()
+            if (logFile.exists()) {
+                try {
+                    logFile.writeText("")
+                } catch (_: Exception) {
                 }
             }
         }
