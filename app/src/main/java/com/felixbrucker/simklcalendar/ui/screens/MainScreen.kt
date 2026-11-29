@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -248,10 +249,7 @@ fun MainScreen(
                             isLoading = isApiSearchActive && apiSearchQuery.isNotBlank() && apiSearchResults.loadState.refresh is LoadState.Loading
                         ) {
                             MainDefaultTitleBar(
-                                username = username,
-                                viewMode = viewMode,
-                                isSmallScreen = isSmallScreen,
-                                onViewModeChange = { viewModel.setViewMode(it) }
+                                username = username
                             )
                         }
                     },
@@ -263,17 +261,6 @@ fun MainScreen(
                                     isSearchingWantedTorrents = isSearchingWantedTorrents,
                                     autoDownloadStatus = autoDownloadStatus,
                                     onRunAutoDownload = { viewModel.runAutoDownloadManual() }
-                                )
-                            }
-
-                            if (isSmallScreen) {
-                                MainMobileViewModeToggle(
-                                    viewMode = viewMode,
-                                    onViewModeToggle = {
-                                        val nextMode =
-                                            if (viewMode == ViewMode.CALENDAR) ViewMode.TABLE else ViewMode.CALENDAR
-                                        viewModel.setViewMode(nextMode)
-                                    }
                                 )
                             }
 
@@ -488,46 +475,41 @@ fun MainScreen(
                 }
             }
         }
+
+        val currentListState = if (viewMode == ViewMode.CALENDAR) calendarListState else tableListState
+        FloatingViewModeToggleContainer(
+            viewMode = viewMode,
+            listState = currentListState,
+            isApiSearchActive = isApiSearchActive,
+            isFilterSidebarOpen = isFilterSidebarOpen,
+            isSmallScreen = isSmallScreen,
+            onViewModeChange = { viewModel.setViewMode(it) },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
 
 @Composable
 private fun MainDefaultTitleBar(
-    username: String,
-    viewMode: ViewMode,
-    isSmallScreen: Boolean,
-    onViewModeChange: (ViewMode) -> Unit
+    username: String
 ) {
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.CenterStart
+    Column(
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Simkl Calendar",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = Color.White
-            )
-            Text(
-                text = "Hi, $username • Tracked Schedule",
-                fontSize = 12.sp,
-                color = TextSubtle,
-                fontWeight = FontWeight.Normal,
-                lineHeight = 16.sp
-            )
-        }
-
-        if (!isSmallScreen) {
-            ViewModeToggle(
-                viewMode = viewMode,
-                onViewModeChange = onViewModeChange,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        Text(
+            text = "Simkl Calendar",
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+            color = Color.White
+        )
+        Text(
+            text = "Hi, $username • Tracked Schedule",
+            fontSize = 12.sp,
+            color = TextSubtle,
+            fontWeight = FontWeight.Normal,
+            lineHeight = 16.sp
+        )
     }
 }
 
@@ -601,30 +583,76 @@ private fun MainAutoDownloadActionButton(
 }
 
 @Composable
-private fun MainMobileViewModeToggle(
+private fun FloatingViewModeToggleContainer(
     viewMode: ViewMode,
-    onViewModeToggle: () -> Unit
+    listState: LazyListState,
+    isApiSearchActive: Boolean,
+    isFilterSidebarOpen: Boolean,
+    isSmallScreen: Boolean,
+    onViewModeChange: (ViewMode) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    IconButton(
-        onClick = onViewModeToggle,
-        modifier = Modifier.testTag("view_mode_toggle_mobile")
+    val isToggleVisible = rememberToggleVisibility(listState = listState) &&
+        !isApiSearchActive &&
+        !(isFilterSidebarOpen && isSmallScreen)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 32.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        AnimatedContent(
-            targetState = viewMode,
-            transitionSpec = {
-                (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90)))
-                    .togetherWith(fadeOut(animationSpec = tween(90)) + scaleOut(targetScale = 0.92f, animationSpec = tween(90)))
-            },
-            label = "view_mode_icon_transition"
-        ) { currentMode ->
-            val icon = if (currentMode == ViewMode.CALENDAR) Icons.Default.TableChart else Icons.Default.CalendarToday
-            Icon(
-                imageVector = icon,
-                contentDescription = "Switch View Mode",
-                tint = Color.White
-            )
+        AnimatedVisibility(
+            visible = isToggleVisible,
+            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
+            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
+        ) {
+            Box(
+                modifier = Modifier
+                    .shadow(elevation = 18.dp, shape = RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(SurfaceContainer)
+                    .border(1.dp, OutlineVariant, RoundedCornerShape(24.dp))
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                ViewModeToggle(
+                    viewMode = viewMode,
+                    onViewModeChange = onViewModeChange
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun rememberToggleVisibility(listState: LazyListState): Boolean {
+    var isToggleVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(listState) {
+        var lastIndex = listState.firstVisibleItemIndex
+        var lastOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                if (index == 0 && offset == 0) {
+                    isToggleVisible = true
+                } else if (index > lastIndex) {
+                    isToggleVisible = false
+                } else if (index < lastIndex) {
+                    isToggleVisible = true
+                } else {
+                    val diff = offset - lastOffset
+                    if (diff > 5) {
+                        isToggleVisible = false
+                    } else if (diff < -5) {
+                        isToggleVisible = true
+                    }
+                }
+                lastIndex = index
+                lastOffset = offset
+            }
+    }
+    return isToggleVisible
 }
 
 @Composable
@@ -734,7 +762,7 @@ private fun ViewModeToggle(
             .height(containerHeight)
             .width(containerWidth)
             .clip(RoundedCornerShape(containerHeight / 2))
-            .background(SurfaceContainer)
+            .background(SurfaceDark)
     ) {
         // Animated Selection Badge
         val targetOffset = if (isCalendar) 0.dp else containerWidth - badgeWidth
