@@ -687,6 +687,12 @@ private fun CalendarFilterOptions(
                 checked = uiPreferences.filterOnlyDigitalDvd,
                 onCheckedChange = { viewModel.toggleOnlyDigitalDvd() }
             )
+            HorizontalDivider(color = OutlineVariant)
+            CalendarFilterCheckboxRow(
+                label = "Only Notifications Enabled",
+                checked = uiPreferences.filterOnlyNotifications,
+                onCheckedChange = { viewModel.toggleOnlyNotifications() }
+            )
         }
     }
 }

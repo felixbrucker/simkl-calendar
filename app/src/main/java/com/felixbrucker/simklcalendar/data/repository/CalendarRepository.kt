@@ -25,7 +25,12 @@ data class CalendarFilterParams(
     val filterOnlyPremiers: Boolean,
     val filterOnlyFinales: Boolean,
     val filterOnlyDigitalDvd: Boolean,
-    val query: String
+    val filterOnlyNotifications: Boolean,
+    val query: String,
+    val defaultAiring: Boolean = false,
+    val defaultSeasonFinished: Boolean = true,
+    val defaultMovieTheater: Boolean = false,
+    val defaultMovieDigital: Boolean = true
 ) {
     val hasSubtypeFilter: Boolean = filterOnlyPremiers || filterOnlyFinales || filterOnlyDigitalDvd
     val allowedTypes: List<String> = buildList {
@@ -111,6 +116,11 @@ class CalendarRepository @Inject constructor(
                 premieres = params.filterOnlyPremiers,
                 finales = params.filterOnlyFinales,
                 digitalDvd = params.filterOnlyDigitalDvd,
+                filterOnlyNotifications = params.filterOnlyNotifications,
+                defaultAiring = params.defaultAiring,
+                defaultSeasonFinished = params.defaultSeasonFinished,
+                defaultMovieTheater = params.defaultMovieTheater,
+                defaultMovieDigital = params.defaultMovieDigital,
                 query = params.query
             )
             .flowOn(Dispatchers.IO)

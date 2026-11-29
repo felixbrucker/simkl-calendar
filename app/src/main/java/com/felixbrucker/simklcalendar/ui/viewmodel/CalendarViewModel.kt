@@ -224,6 +224,12 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
+    fun toggleOnlyNotifications() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(filterOnlyNotifications = !it.filterOnlyNotifications) }
+        }
+    }
+
     fun toggleShowEarlierReleases() {
         viewModelScope.launch {
             uiRepo.updateFilters { it.copy(filterShowEarlier = !it.filterShowEarlier) }
@@ -253,6 +259,7 @@ class CalendarViewModel @Inject constructor(
                     filterOnlyPremieres = false,
                     filterOnlyFinales = false,
                     filterOnlyDigitalDvd = false,
+                    filterOnlyNotifications = false,
                     filterShowEarlier = false
                 )
             }
@@ -629,8 +636,9 @@ class CalendarViewModel @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val filteredCalendarItems: StateFlow<List<CalendarItemWithWatchlist>> = combine(
         uiPreferences,
-        searchQuery
-    ) { ui, query ->
+        searchQuery,
+        notificationPreferences
+    ) { ui, query, notifPrefs ->
         CalendarFilterParams(
             showTv = ui.filterShowTv,
             showAnime = ui.filterShowAnime,
@@ -638,7 +646,12 @@ class CalendarViewModel @Inject constructor(
             filterOnlyPremiers = ui.filterOnlyPremieres,
             filterOnlyFinales = ui.filterOnlyFinales,
             filterOnlyDigitalDvd = ui.filterOnlyDigitalDvd,
-            query = query.trim()
+            filterOnlyNotifications = ui.filterOnlyNotifications,
+            query = query.trim(),
+            defaultAiring = notifPrefs.defaultNotifyAiring,
+            defaultSeasonFinished = notifPrefs.defaultNotifySeasonFinished,
+            defaultMovieTheater = notifPrefs.defaultNotifyMovieTheater,
+            defaultMovieDigital = notifPrefs.defaultNotifyMovieDigital
         )
     }
         .flatMapLatest { calendarRepository.getFilteredCalendarItems(it) }

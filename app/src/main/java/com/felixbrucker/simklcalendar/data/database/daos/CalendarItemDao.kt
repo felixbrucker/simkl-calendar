@@ -37,6 +37,7 @@ interface CalendarItemDao {
     @Query("""
         SELECT ci.* FROM calendar_items ci
         INNER JOIN tracked_watchlist_items twi ON ci.simklId = twi.simklId
+        LEFT JOIN notification_settings ns ON ci.simklId = ns.simklId
         WHERE ci.watchedAt IS NULL
         AND twi.type IN (:allowedTypes)
         AND (
@@ -44,6 +45,22 @@ interface CalendarItemDao {
             (:premieres = 1 AND ci.isSeasonPremiere = 1) OR
             (:finales = 1 AND ci.isSeasonFinale = 1) OR
             (:digitalDvd = 1 AND twi.type = 'movie' AND ci.movieReleaseType = 'DIGITAL')
+        )
+        AND (
+            (:filterOnlyNotifications = 0) OR (
+                CASE 
+                    WHEN twi.type = 'movie' THEN 
+                        CASE 
+                            WHEN ci.movieReleaseType = 'THEATER' THEN COALESCE(ns.notifyEveryEpisode, :defaultMovieTheater)
+                            ELSE COALESCE(ns.notifyAiredLastEpisode, :defaultMovieDigital)
+                        END
+                    ELSE 
+                        CASE 
+                            WHEN ci.isSeasonFinale = 1 THEN (COALESCE(ns.notifyAiredLastEpisode, :defaultSeasonFinished) OR COALESCE(ns.notifyEveryEpisode, :defaultAiring))
+                            ELSE COALESCE(ns.notifyEveryEpisode, :defaultAiring)
+                        END
+                END = 1
+            )
         )
         AND (
             :query = '' OR
@@ -59,6 +76,11 @@ interface CalendarItemDao {
         premieres: Boolean,
         finales: Boolean,
         digitalDvd: Boolean,
+        filterOnlyNotifications: Boolean,
+        defaultAiring: Boolean,
+        defaultSeasonFinished: Boolean,
+        defaultMovieTheater: Boolean,
+        defaultMovieDigital: Boolean,
         query: String
     ): Flow<List<CalendarItemWithWatchlist>>
 
