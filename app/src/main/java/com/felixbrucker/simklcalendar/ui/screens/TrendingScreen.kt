@@ -1,26 +1,13 @@
 package com.felixbrucker.simklcalendar.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.CoroutineScope
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -37,18 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import com.felixbrucker.simklcalendar.ui.composable.FilterSidebarLayout
 import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.pointer.pointerInput
 import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
@@ -106,15 +90,8 @@ fun TrendingScreen(
         else -> SearchBarDisplayMode.HIDDEN
     }
 
-    val windowInfo = LocalWindowInfo.current
-    val density = LocalDensity.current
-    val screenWidthDp = with(density) { windowInfo.containerSize.width.toDp() }
-    val isTablet = screenWidthDp >= 600.dp
-
-    BackHandler(enabled = isSearchActive || searchQuery.isNotBlank() || (isFilterSidebarOpen && !isTablet)) {
-        if (isFilterSidebarOpen && !isTablet) {
-            viewModel.toggleTrendingFilterSidebarVisible()
-        } else if (searchQuery.isNotBlank()) {
+    BackHandler(enabled = isSearchActive || searchQuery.isNotBlank()) {
+        if (searchQuery.isNotBlank()) {
             viewModel.clearSearchQuery()
         }
         isSearchActive = false
@@ -222,120 +199,19 @@ private fun TrendingContentHost(
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?
 ) {
-    BoxWithConstraints(modifier = modifier) {
-        val isTablet = maxWidth >= 600.dp
-        if (isTablet) {
-            TrendingTabletLayout(
-                trendingItems = trendingItems,
-                watchlistStatusMap = watchlistStatusMap,
+    FilterSidebarLayout(
+        isFilterOpen = isFilterOpen,
+        onDismissFilter = onDismissFilter,
+        sidebarContent = {
+            TrendingFilterSidebarContent(
                 uiPreferences = uiPreferences,
-                isRefreshing = isRefreshing,
-                isFilterOpen = isFilterOpen,
-                listState = listState,
                 minYearBound = minYearBound,
                 maxYearBound = maxYearBound,
-                onRefresh = onRefresh,
-                onItemClick = onItemClick,
-                viewModel = viewModel,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope
+                viewModel = viewModel
             )
-        } else {
-            TrendingMobileLayout(
-                trendingItems = trendingItems,
-                watchlistStatusMap = watchlistStatusMap,
-                uiPreferences = uiPreferences,
-                isRefreshing = isRefreshing,
-                isFilterOpen = isFilterOpen,
-                listState = listState,
-                minYearBound = minYearBound,
-                maxYearBound = maxYearBound,
-                onRefresh = onRefresh,
-                onDismissFilter = onDismissFilter,
-                onItemClick = onItemClick,
-                viewModel = viewModel,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope
-            )
-        }
-    }
-}
-
-@Composable
-private fun TrendingTabletLayout(
-    trendingItems: List<TrendingMediaItem>,
-    watchlistStatusMap: Map<Int, WatchlistStatus>,
-    uiPreferences: UiPreferences,
-    isRefreshing: Boolean,
-    isFilterOpen: Boolean,
-    listState: LazyListState,
-    minYearBound: Int,
-    maxYearBound: Int,
-    onRefresh: () -> Unit,
-    onItemClick: (Int, MediaType) -> Unit,
-    viewModel: TrendingViewModel,
-    sharedTransitionScope: SharedTransitionScope?,
-    animatedVisibilityScope: AnimatedVisibilityScope?
-) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            TrendingMainContent(
-                trendingItems = trendingItems,
-                watchlistStatusMap = watchlistStatusMap,
-                isRefreshing = isRefreshing,
-                listState = listState,
-                onRefresh = onRefresh,
-                onItemClick = onItemClick,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope
-            )
-        }
-
-        AnimatedVisibility(
-            visible = isFilterOpen,
-            enter = expandHorizontally(expandFrom = Alignment.End, animationSpec = tween(250)) + slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(250)) + fadeIn(animationSpec = tween(200)),
-            exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(200)) + slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(200)) + fadeOut(animationSpec = tween(200))
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(320.dp)
-                    .fillMaxHeight()
-                    .background(SurfaceDark)
-                    .padding(start = 8.dp, end = 16.dp, bottom = 16.dp, top = 8.dp)
-            ) {
-                TrendingFilterSidebarContent(
-                    uiPreferences = uiPreferences,
-                    minYearBound = minYearBound,
-                    maxYearBound = maxYearBound,
-                    viewModel = viewModel
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrendingMobileLayout(
-    trendingItems: List<TrendingMediaItem>,
-    watchlistStatusMap: Map<Int, WatchlistStatus>,
-    uiPreferences: UiPreferences,
-    isRefreshing: Boolean,
-    isFilterOpen: Boolean,
-    listState: LazyListState,
-    minYearBound: Int,
-    maxYearBound: Int,
-    onRefresh: () -> Unit,
-    onDismissFilter: () -> Unit,
-    onItemClick: (Int, MediaType) -> Unit,
-    viewModel: TrendingViewModel,
-    sharedTransitionScope: SharedTransitionScope?,
-    animatedVisibilityScope: AnimatedVisibilityScope?
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
+        },
+        modifier = modifier
+    ) {
         TrendingMainContent(
             trendingItems = trendingItems,
             watchlistStatusMap = watchlistStatusMap,
@@ -346,170 +222,6 @@ private fun TrendingMobileLayout(
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope
         )
-
-        TrendingMobileFilterOverlay(
-            isFilterOpen = isFilterOpen,
-            uiPreferences = uiPreferences,
-            minYearBound = minYearBound,
-            maxYearBound = maxYearBound,
-            onDismissFilter = onDismissFilter,
-            viewModel = viewModel
-        )
-    }
-}
-
-@Composable
-private fun TrendingMobileFilterOverlay(
-    isFilterOpen: Boolean,
-    uiPreferences: UiPreferences,
-    minYearBound: Int,
-    maxYearBound: Int,
-    onDismissFilter: () -> Unit,
-    viewModel: TrendingViewModel
-) {
-    val density = LocalDensity.current
-    val sidebarWidth = 320.dp
-    val sidebarWidthPx = with(density) { sidebarWidth.toPx() }
-    val offsetX = remember { Animatable(sidebarWidthPx) }
-
-    LaunchedEffect(isFilterOpen) {
-        if (isFilterOpen) {
-            offsetX.animateTo(0f, animationSpec = tween(250))
-        } else {
-            offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
-        }
-    }
-
-    if (isFilterOpen || offsetX.value < sidebarWidthPx) {
-        val alpha = (1f - (offsetX.value / sidebarWidthPx)).coerceIn(0f, 1f)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f * alpha))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismissFilter
-                ),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            TrendingMobileFilterSidebar(
-                sidebarWidth = sidebarWidth,
-                offsetX = offsetX,
-                uiPreferences = uiPreferences,
-                minYearBound = minYearBound,
-                maxYearBound = maxYearBound,
-                onDismissFilter = onDismissFilter,
-                viewModel = viewModel
-            )
-        }
-    }
-}
-
-@Composable
-private fun TrendingMobileFilterSidebar(
-    sidebarWidth: Dp,
-    offsetX: Animatable<Float, AnimationVector1D>,
-    uiPreferences: UiPreferences,
-    minYearBound: Int,
-    maxYearBound: Int,
-    onDismissFilter: () -> Unit,
-    viewModel: TrendingViewModel
-) {
-    val coroutineScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val sidebarWidthPx = with(density) { sidebarWidth.toPx() }
-    val viewConfiguration = LocalViewConfiguration.current
-
-    Box(
-        modifier = Modifier
-            .fillMaxHeight()
-            .width(sidebarWidth)
-            .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-            .background(SurfaceDark)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
-            )
-            .swipeToDismissSidebar(
-                offsetX = offsetX,
-                sidebarWidthPx = sidebarWidthPx,
-                touchSlop = viewConfiguration.touchSlop,
-                coroutineScope = coroutineScope,
-                onDismissFilter = onDismissFilter
-            )
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 8.dp)
-    ) {
-        TrendingFilterSidebarContent(
-            uiPreferences = uiPreferences,
-            minYearBound = minYearBound,
-            maxYearBound = maxYearBound,
-            viewModel = viewModel
-        )
-    }
-}
-
-private fun Modifier.swipeToDismissSidebar(
-    offsetX: Animatable<Float, AnimationVector1D>,
-    sidebarWidthPx: Float,
-    touchSlop: Float,
-    coroutineScope: CoroutineScope,
-    onDismissFilter: () -> Unit
-): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(pass = PointerEventPass.Initial, requireUnconsumed = false)
-        val velocityTracker = VelocityTracker()
-        velocityTracker.addPosition(down.uptimeMillis, down.position)
-        val pointerId = down.id
-
-        var totalDx = 0f
-        var totalDy = 0f
-        var isHorizontalDrag = false
-
-        while (true) {
-            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-            if (!change.pressed) break
-
-            val currentPos = change.position
-            val prevPos = change.previousPosition
-            val dx = currentPos.x - prevPos.x
-            val dy = currentPos.y - prevPos.y
-            totalDx += dx
-            totalDy += dy
-
-            if (!isHorizontalDrag) {
-                if (abs(totalDx) > touchSlop || abs(totalDy) > touchSlop) {
-                    if (abs(totalDx) > abs(totalDy) && totalDx > 0f) {
-                        isHorizontalDrag = true
-                    } else {
-                        break
-                    }
-                }
-            }
-
-            if (isHorizontalDrag) {
-                velocityTracker.addPosition(change.uptimeMillis, change.position)
-                change.consume()
-                coroutineScope.launch {
-                    val newOffset = (offsetX.value + dx).coerceIn(0f, sidebarWidthPx)
-                    offsetX.snapTo(newOffset)
-                }
-            }
-        }
-
-        if (isHorizontalDrag) {
-            val velocity = velocityTracker.calculateVelocity().x
-            coroutineScope.launch {
-                if (offsetX.value >= sidebarWidthPx * 0.4f || velocity > 600f) {
-                    offsetX.animateTo(sidebarWidthPx, animationSpec = tween(200))
-                    onDismissFilter()
-                } else {
-                    offsetX.animateTo(0f, animationSpec = tween(200))
-                }
-            }
-        }
     }
 }
 

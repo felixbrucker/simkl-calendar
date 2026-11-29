@@ -40,6 +40,7 @@ data class UiPreferences(
     val filterOnlyFinales: Boolean = false,
     val filterOnlyDigitalDvd: Boolean = false,
     val filterShowEarlier: Boolean = false,
+    val calendarFilterSidebarVisible: Boolean = false,
     val trendingExcludeOnMyLists: Boolean = true,
     val trendingShowMovies: Boolean = true,
     val trendingShowTv: Boolean = true,
@@ -70,6 +71,7 @@ class UiRepository @Inject constructor(
         private val KEY_FILTER_ONLY_FINALES = booleanPreferencesKey("filter_only_finales")
         private val KEY_FILTER_ONLY_DIGITAL_DVD = booleanPreferencesKey("filter_only_digital_dvd")
         private val KEY_FILTER_SHOW_EARLIER = booleanPreferencesKey("filter_show_earlier")
+        private val KEY_CALENDAR_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("calendar_filter_sidebar_visible")
         private val KEY_TRENDING_EXCLUDE_ON_MY_LISTS = booleanPreferencesKey("trending_exclude_on_my_lists")
         private val KEY_TRENDING_SHOW_MOVIES = booleanPreferencesKey("trending_show_movies")
         private val KEY_TRENDING_SHOW_TV = booleanPreferencesKey("trending_show_tv")
@@ -97,6 +99,7 @@ class UiRepository @Inject constructor(
             filterOnlyFinales = preferences[KEY_FILTER_ONLY_FINALES] ?: false,
             filterOnlyDigitalDvd = preferences[KEY_FILTER_ONLY_DIGITAL_DVD] ?: false,
             filterShowEarlier = preferences[KEY_FILTER_SHOW_EARLIER] ?: false,
+            calendarFilterSidebarVisible = preferences[KEY_CALENDAR_FILTER_SIDEBAR_VISIBLE] ?: false,
             trendingExcludeOnMyLists = preferences[KEY_TRENDING_EXCLUDE_ON_MY_LISTS] ?: true,
             trendingShowMovies = preferences[KEY_TRENDING_SHOW_MOVIES] ?: true,
             trendingShowTv = preferences[KEY_TRENDING_SHOW_TV] ?: true,
@@ -130,6 +133,7 @@ class UiRepository @Inject constructor(
                 filterOnlyFinales = preferences[KEY_FILTER_ONLY_FINALES] ?: false,
                 filterOnlyDigitalDvd = preferences[KEY_FILTER_ONLY_DIGITAL_DVD] ?: false,
                 filterShowEarlier = preferences[KEY_FILTER_SHOW_EARLIER] ?: false,
+                calendarFilterSidebarVisible = preferences[KEY_CALENDAR_FILTER_SIDEBAR_VISIBLE] ?: false,
                 trendingExcludeOnMyLists = preferences[KEY_TRENDING_EXCLUDE_ON_MY_LISTS] ?: true,
                 trendingShowMovies = preferences[KEY_TRENDING_SHOW_MOVIES] ?: true,
                 trendingShowTv = preferences[KEY_TRENDING_SHOW_TV] ?: true,
@@ -152,6 +156,7 @@ class UiRepository @Inject constructor(
             preferences[KEY_FILTER_ONLY_FINALES] = updated.filterOnlyFinales
             preferences[KEY_FILTER_ONLY_DIGITAL_DVD] = updated.filterOnlyDigitalDvd
             preferences[KEY_FILTER_SHOW_EARLIER] = updated.filterShowEarlier
+            preferences[KEY_CALENDAR_FILTER_SIDEBAR_VISIBLE] = updated.calendarFilterSidebarVisible
             preferences[KEY_TRENDING_EXCLUDE_ON_MY_LISTS] = updated.trendingExcludeOnMyLists
             preferences[KEY_TRENDING_SHOW_MOVIES] = updated.trendingShowMovies
             preferences[KEY_TRENDING_SHOW_TV] = updated.trendingShowTv
@@ -182,6 +187,7 @@ class UiRepository @Inject constructor(
             preferences[KEY_FILTER_ONLY_FINALES] = prefs.filterOnlyFinales
             preferences[KEY_FILTER_ONLY_DIGITAL_DVD] = prefs.filterOnlyDigitalDvd
             preferences[KEY_FILTER_SHOW_EARLIER] = prefs.filterShowEarlier
+            preferences[KEY_CALENDAR_FILTER_SIDEBAR_VISIBLE] = prefs.calendarFilterSidebarVisible
             preferences[KEY_TRENDING_EXCLUDE_ON_MY_LISTS] = prefs.trendingExcludeOnMyLists
             preferences[KEY_TRENDING_SHOW_MOVIES] = prefs.trendingShowMovies
             preferences[KEY_TRENDING_SHOW_TV] = prefs.trendingShowTv

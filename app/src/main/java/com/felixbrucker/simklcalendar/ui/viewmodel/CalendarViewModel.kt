@@ -200,7 +200,7 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
-    fun toggleShowOnlyUnwatchedReleased() {
+    fun toggleShowOnlyUnwatched() {
         viewModelScope.launch {
             uiRepo.updateFilters { it.copy(filterOnlyUnwatched = !it.filterOnlyUnwatched) }
         }
@@ -233,6 +233,12 @@ class CalendarViewModel @Inject constructor(
     fun setShowEarlierReleases(show: Boolean) {
         viewModelScope.launch {
             uiRepo.updateFilters { it.copy(filterShowEarlier = show) }
+        }
+    }
+
+    fun toggleCalendarFilterSidebarVisible() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(calendarFilterSidebarVisible = !it.calendarFilterSidebarVisible) }
         }
     }
 

@@ -207,7 +207,7 @@ class CalendarViewModelTest {
         viewModel.toggleShowTv()
         viewModel.toggleShowAnime()
         viewModel.toggleShowMovies()
-        viewModel.toggleShowOnlyUnwatchedReleased()
+        viewModel.toggleShowOnlyUnwatched()
         viewModel.toggleOnlySeasonPremieres()
         viewModel.toggleOnlySeasonFinales()
         viewModel.toggleOnlyDigitalDvd()

@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -37,14 +36,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,25 +53,21 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.compose.itemKey
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.ViewMode
 import com.felixbrucker.simklcalendar.data.util.PermissionUtil
 import com.felixbrucker.simklcalendar.ui.composable.AnimatedMenuButton
+import com.felixbrucker.simklcalendar.ui.composable.FilterSidebarLayout
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
-import com.felixbrucker.simklcalendar.ui.theme.ErrorRed
 import com.felixbrucker.simklcalendar.ui.theme.YellowAccent
 import java.util.Locale
 import com.felixbrucker.simklcalendar.ui.theme.OutlineVariant
-import com.felixbrucker.simklcalendar.ui.theme.PurpleContainerLight
-import com.felixbrucker.simklcalendar.ui.theme.PurpleContainerSoft
 import com.felixbrucker.simklcalendar.ui.theme.PurpleLight
 import com.felixbrucker.simklcalendar.ui.theme.SurfaceContainer
 import com.felixbrucker.simklcalendar.ui.theme.SurfaceDark
-import com.felixbrucker.simklcalendar.ui.theme.SurfaceGreyDark
-import com.felixbrucker.simklcalendar.ui.theme.SurfacePrimaryVariant
 import com.felixbrucker.simklcalendar.ui.theme.SurfacePurple
 import com.felixbrucker.simklcalendar.ui.theme.SurfacePurpleVariant
 import com.felixbrucker.simklcalendar.ui.theme.TextGreyLight
-import com.felixbrucker.simklcalendar.ui.theme.SurfaceVariantDark
 import com.felixbrucker.simklcalendar.ui.theme.TextGrey
 import com.felixbrucker.simklcalendar.ui.theme.TextPrimary
 import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
@@ -91,7 +80,6 @@ import com.felixbrucker.simklcalendar.ui.composable.WatchlistOverlayPoster
 import com.felixbrucker.simklcalendar.ui.viewmodel.WatchlistTableItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 
@@ -123,39 +111,11 @@ fun MainScreen(
     val isSmallScreen = with(density) { windowInfo.containerSize.width.toDp() } < 600.dp
 
     val uiPreferences by viewModel.uiPreferences.collectAsState()
+    val isFilterSidebarOpen = uiPreferences.calendarFilterSidebarVisible
     val viewMode by viewModel.viewMode.collectAsState()
 
     val calendarListState = rememberLazyListState()
     val tableListState = rememberLazyListState()
-    val activeListState = if (viewMode == ViewMode.CALENDAR) calendarListState else tableListState
-
-    var filterBarHeightPx by remember { mutableFloatStateOf(0f) }
-    var filterBarOffsetPx by remember { mutableFloatStateOf(0f) }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val delta = available.y
-                if (filterBarHeightPx <= 0f) return Offset.Zero
-
-                val oldOffset = filterBarOffsetPx
-                val newOffset = (oldOffset + delta).coerceIn(-filterBarHeightPx, 0f)
-                val consumedY = newOffset - oldOffset
-                filterBarOffsetPx = newOffset
-
-                return Offset(0f, consumedY)
-            }
-        }
-    }
-
-    LaunchedEffect(activeListState) {
-        snapshotFlow { activeListState.firstVisibleItemIndex to activeListState.firstVisibleItemScrollOffset }
-            .collect { (currentIndex, currentOffset) ->
-                if (currentIndex == 0 && currentOffset == 0) {
-                    filterBarOffsetPx = 0f
-                }
-            }
-    }
 
     val username = userToken?.username.takeIf { !it.isNullOrBlank() } ?: "Unknown"
 
@@ -335,6 +295,17 @@ fun MainScreen(
                                 )
                             }
 
+                            IconButton(
+                                onClick = { viewModel.toggleCalendarFilterSidebarVisible() },
+                                modifier = Modifier.testTag("filter_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Filters",
+                                    tint = if (isFilterSidebarOpen) PurpleLight else Color.White
+                                )
+                            }
+
                             if (isSmallScreen) {
                                 MainMobileMenuButton(
                                     onNavigateToTrending = onNavigateToTrending,
@@ -390,176 +361,135 @@ fun MainScreen(
             },
             containerColor = SurfaceDark
         ) { innerPadding ->
-            Box(
+            FilterSidebarLayout(
+                isFilterOpen = isFilterSidebarOpen,
+                onDismissFilter = { viewModel.toggleCalendarFilterSidebarVisible() },
+                sidebarContent = {
+                    CalendarFilterSidebarContent(
+                        viewMode = viewMode,
+                        uiPreferences = uiPreferences,
+                        viewModel = viewModel
+                    )
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                PullToRefreshBox(
-                    isRefreshing = isSyncing,
-                    onRefresh = { viewModel.syncLocalCalendar() },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    val tvFilter = uiPreferences.filterShowTv
-                    val animeFilter = uiPreferences.filterShowAnime
-                    val moviesFilter = uiPreferences.filterShowMovies
-                    val unwatchedFilter = uiPreferences.filterOnlyUnwatched
-                    val premieresOnly = uiPreferences.filterOnlyPremieres
-                    val finalesOnly = uiPreferences.filterOnlyFinales
-                    val digitalDvdOnly = uiPreferences.filterOnlyDigitalDvd
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(nestedScrollConnection)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PullToRefreshBox(
+                        isRefreshing = isSyncing,
+                        onRefresh = { viewModel.syncLocalCalendar() },
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        // Toggles / Chip Filtering Bar (Shown in both views)
-                        MainFilterBar(
-                            viewMode = viewMode,
-                            tvFilter = tvFilter,
-                            animeFilter = animeFilter,
-                            moviesFilter = moviesFilter,
-                            unwatchedFilter = unwatchedFilter,
-                            premieresOnly = premieresOnly,
-                            finalesOnly = finalesOnly,
-                            digitalDvdOnly = digitalDvdOnly,
-                            onToggleShowTv = { viewModel.toggleShowTv() },
-                            onToggleShowAnime = { viewModel.toggleShowAnime() },
-                            onToggleShowMovies = { viewModel.toggleShowMovies() },
-                            onToggleShowOnlyUnwatchedReleased = { viewModel.toggleShowOnlyUnwatchedReleased() },
-                            onToggleOnlySeasonPremieres = { viewModel.toggleOnlySeasonPremieres() },
-                            onToggleOnlySeasonFinales = { viewModel.toggleOnlySeasonFinales() },
-                            onToggleOnlyDigitalDvd = { viewModel.toggleOnlyDigitalDvd() },
-                            modifier = Modifier
-                                .layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints)
-                                    val measuredHeight = placeable.height
-                                    if (measuredHeight > 0 && filterBarHeightPx != measuredHeight.toFloat()) {
-                                        filterBarHeightPx = measuredHeight.toFloat()
-                                        filterBarOffsetPx =
-                                            filterBarOffsetPx.coerceIn(-filterBarHeightPx, 0f)
-                                    }
-
-                                    val layoutHeight =
-                                        (measuredHeight + filterBarOffsetPx.roundToInt()).coerceAtLeast(
-                                            0
-                                        )
-
-                                    layout(placeable.width, layoutHeight) {
-                                        placeable.placeRelative(0, filterBarOffsetPx.roundToInt())
-                                    }
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Search Results Status Pill (when searching)
+                            if (searchQuery.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Results for \"$searchQuery\" ($totalFilteredCalendarItems)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = PurpleLight
+                                    )
+                                    Text(
+                                        text = "Clear",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ErrorPink,
+                                        modifier = Modifier.clickable {
+                                            viewModel.clearSearchQuery()
+                                            isSearchActive = false
+                                            isSearchFocused = false
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                        }
+                                    )
                                 }
-                                .clipToBounds()
-                        )
+                            }
 
-                        // Search Results Status Pill (when searching)
-                        if (searchQuery.isNotBlank()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Results for \"$searchQuery\" ($totalFilteredCalendarItems)",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = PurpleLight
-                                )
-                                Text(
-                                    text = "Clear",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ErrorPink,
-                                    modifier = Modifier.clickable {
-                                        viewModel.clearSearchQuery()
-                                        isSearchActive = false
-                                        isSearchFocused = false
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            // Conditionally render Calendar View or Table View with slide transitions
+                            AnimatedContent(
+                                targetState = viewMode,
+                                transitionSpec = {
+                                    if (targetState == ViewMode.TABLE) {
+                                        slideInHorizontally { width -> width } + fadeIn() togetherWith
+                                            slideOutHorizontally { width -> -width } + fadeOut()
+                                    } else {
+                                        slideInHorizontally { width -> -width } + fadeIn() togetherWith
+                                            slideOutHorizontally { width -> width } + fadeOut()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                label = "view_mode_content_transition"
+                            ) { mode ->
+                                if (mode == ViewMode.CALENDAR) {
+                                    CalendarView(
+                                        viewModel = viewModel,
+                                        onNavigateToShowDetail = onNavigateToReleaseDetail,
+                                        lazyListState = calendarListState,
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                                } else {
+                                    TrackedWatchlistTableView(
+                                        viewModel = viewModel,
+                                        onNavigateToSeriesDetail = onNavigateToWatchlistItemDetail,
+                                        lazyListState = tableListState,
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isApiSearchActive,
+                        enter = fadeIn(animationSpec = tween(250)),
+                        exit = fadeOut(animationSpec = tween(200))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.8f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        isApiSearchActive = false
                                         focusManager.clearFocus()
                                         keyboardController?.hide()
                                     }
                                 )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // Conditionally render Calendar View or Table View with slide transitions
-                        AnimatedContent(
-                            targetState = viewMode,
-                            transitionSpec = {
-                                if (targetState == ViewMode.TABLE) {
-                                    slideInHorizontally { width -> width } + fadeIn() togetherWith
-                                        slideOutHorizontally { width -> -width } + fadeOut()
-                                } else {
-                                    slideInHorizontally { width -> -width } + fadeIn() togetherWith
-                                        slideOutHorizontally { width -> width } + fadeOut()
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            label = "view_mode_content_transition"
-                        ) { mode ->
-                            if (mode == ViewMode.CALENDAR) {
-                                CalendarView(
-                                    viewModel = viewModel,
-                                    onNavigateToShowDetail = onNavigateToReleaseDetail,
-                                    lazyListState = calendarListState,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedVisibilityScope = animatedVisibilityScope
-                                )
-                            } else {
-                                TrackedWatchlistTableView(
-                                    viewModel = viewModel,
-                                    onNavigateToSeriesDetail = onNavigateToWatchlistItemDetail,
-                                    lazyListState = tableListState,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedVisibilityScope = animatedVisibilityScope
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = isApiSearchActive,
-                    enter = fadeIn(animationSpec = tween(250)),
-                    exit = fadeOut(animationSpec = tween(200))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.8f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    isApiSearchActive = false
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
+                        ) {
+                            ApiSearchResultsList(
+                                searchResults = apiSearchResults,
+                                watchlistStatusMap = watchlistStatusMap,
+                                searchQuery = apiSearchQuery,
+                                lastSearchedQuery = apiLastSearchedQuery,
+                                onUpdateDisplayedIds = { apiSearchViewModel.updateDisplayedSimklIds(it) },
+                                onNavigateToDetail = { simklId, mediaType ->
+                                    onNavigateToDetail(simklId, mediaType)
+                                },
+                                onClearSearchQuery = {
+                                    apiSearchViewModel.clearSearchQuery()
                                 }
                             )
-                    ) {
-                        ApiSearchResultsList(
-                            searchResults = apiSearchResults,
-                            watchlistStatusMap = watchlistStatusMap,
-                            searchQuery = apiSearchQuery,
-                            lastSearchedQuery = apiLastSearchedQuery,
-                            onUpdateDisplayedIds = { apiSearchViewModel.updateDisplayedSimklIds(it) },
-                            onNavigateToDetail = { simklId, mediaType ->
-                                onNavigateToDetail(simklId, mediaType)
-                            },
-                            onClearSearchQuery = {
-                                apiSearchViewModel.clearSearchQuery()
-                            }
-                        )
+                        }
                     }
                 }
             }
         }
     }
 }
-
 
 
 @Composable
@@ -698,111 +628,87 @@ private fun MainMobileViewModeToggle(
 }
 
 @Composable
-fun MainFilterBar(
+private fun CalendarFilterSidebarContent(
     viewMode: ViewMode,
-    tvFilter: Boolean,
-    animeFilter: Boolean,
-    moviesFilter: Boolean,
-    unwatchedFilter: Boolean,
-    premieresOnly: Boolean,
-    finalesOnly: Boolean,
-    digitalDvdOnly: Boolean,
-    onToggleShowTv: () -> Unit,
-    onToggleShowAnime: () -> Unit,
-    onToggleShowMovies: () -> Unit,
-    onToggleShowOnlyUnwatchedReleased: () -> Unit,
-    onToggleOnlySeasonPremieres: () -> Unit,
-    onToggleOnlySeasonFinales: () -> Unit,
-    onToggleOnlyDigitalDvd: () -> Unit,
-    modifier: Modifier = Modifier
+    uiPreferences: UiPreferences,
+    viewModel: CalendarViewModel
 ) {
-    FlowRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-            MediaTypeFilterChips(
-                showTv = tvFilter,
-                showAnime = animeFilter,
-                showMovies = moviesFilter,
-                onToggleShowTv = onToggleShowTv,
-                onToggleShowAnime = onToggleShowAnime,
-                onToggleShowMovies = onToggleShowMovies
+        MediaTypeFilterChips(
+            showTv = uiPreferences.filterShowTv,
+            showAnime = uiPreferences.filterShowAnime,
+            showMovies = uiPreferences.filterShowMovies,
+            onToggleShowTv = { viewModel.toggleShowTv() },
+            onToggleShowAnime = { viewModel.toggleShowAnime() },
+            onToggleShowMovies = { viewModel.toggleShowMovies() }
+        )
+        CalendarFilterOptions(
+            viewMode = viewMode,
+            uiPreferences = uiPreferences,
+            viewModel = viewModel
+        )
+    }
+}
+
+
+
+@Composable
+private fun CalendarFilterOptions(
+    viewMode: ViewMode,
+    uiPreferences: UiPreferences,
+    viewModel: CalendarViewModel
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (viewMode == ViewMode.TABLE) {
+            CalendarFilterCheckboxRow(
+                label = "Only Unwatched",
+                checked = uiPreferences.filterOnlyUnwatched,
+                onCheckedChange = { viewModel.toggleShowOnlyUnwatched() }
             )
-
-            // Visual Separator
-            VerticalDivider(
-                modifier = Modifier
-                    .height(24.dp)
-                    .padding(horizontal = 4.dp),
-                color = OutlineVariant
+        }
+        if (viewMode == ViewMode.CALENDAR) {
+            CalendarFilterCheckboxRow(
+                label = "Only Season Premieres",
+                checked = uiPreferences.filterOnlyPremieres,
+                onCheckedChange = { viewModel.toggleOnlySeasonPremieres() }
             )
+            CalendarFilterCheckboxRow(
+                label = "Only Season Finales",
+                checked = uiPreferences.filterOnlyFinales,
+                onCheckedChange = { viewModel.toggleOnlySeasonFinales() }
+            )
+            CalendarFilterCheckboxRow(
+                label = "Has DVD / Digital Release",
+                checked = uiPreferences.filterOnlyDigitalDvd,
+                onCheckedChange = { viewModel.toggleOnlyDigitalDvd() }
+            )
+        }
+    }
+}
 
-            // Unwatched Released Toggle (Only in Table View)
-            if (viewMode == ViewMode.TABLE) {
-                FilterChip(
-                    selected = unwatchedFilter,
-                    onClick = onToggleShowOnlyUnwatchedReleased,
-                    label = { Text("Unwatched") },
-                    leadingIcon = {
-                        if (unwatchedFilter) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize)
-                            )
-                        }
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PurpleLight,
-                        selectedLabelColor = SurfacePurple,
-                        containerColor = SurfaceGreyDark,
-                        labelColor = TextSubtle
-                    )
-                )
-            }
-
-            // Calendar Subtype Filters (Only in Calendar View)
-            if (viewMode == ViewMode.CALENDAR) {
-                FilterChip(
-                    selected = premieresOnly,
-                    onClick = onToggleOnlySeasonPremieres,
-                    label = { Text("Season Premiere") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PurpleContainerLight,
-                        selectedLabelColor = SurfaceVariantDark,
-                        containerColor = SurfaceGreyDark,
-                        labelColor = TextSubtle
-                    )
-                )
-
-                FilterChip(
-                    selected = finalesOnly,
-                    onClick = onToggleOnlySeasonFinales,
-                    label = { Text("Season Finale") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ErrorRed,
-                        selectedLabelColor = Color.White,
-                        containerColor = SurfaceGreyDark,
-                        labelColor = TextSubtle
-                    )
-                )
-
-                FilterChip(
-                    selected = digitalDvdOnly,
-                    onClick = onToggleOnlyDigitalDvd,
-                    label = { Text("Digital / DVD") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SurfacePrimaryVariant,
-                        selectedLabelColor = PurpleContainerSoft,
-                        containerColor = SurfaceGreyDark,
-                        labelColor = TextSubtle
-                    )
-                )
-            }
+@Composable
+private fun CalendarFilterCheckboxRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCheckedChange),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = TextPrimary, fontSize = 14.sp)
+        Checkbox(
+            checked = checked,
+            onCheckedChange = { onCheckedChange() }
+        )
     }
 }
 
