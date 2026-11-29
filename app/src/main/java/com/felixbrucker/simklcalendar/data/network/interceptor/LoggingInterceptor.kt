@@ -1,7 +1,7 @@
 package com.felixbrucker.simklcalendar.data.network.interceptor
 
 import android.annotation.SuppressLint
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
 import com.felixbrucker.simklcalendar.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged

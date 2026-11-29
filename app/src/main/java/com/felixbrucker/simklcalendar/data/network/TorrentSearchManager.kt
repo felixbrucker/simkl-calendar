@@ -1,11 +1,11 @@
 package com.felixbrucker.simklcalendar.data.network
 
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettings
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettingsDao
-import com.felixbrucker.simklcalendar.data.database.TrackedWatchlistItem
-import com.felixbrucker.simklcalendar.data.database.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
+import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
 import com.felixbrucker.simklcalendar.data.model.EpisodeSearchStyle
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository

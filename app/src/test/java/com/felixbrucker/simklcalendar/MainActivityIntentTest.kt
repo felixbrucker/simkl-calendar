@@ -8,10 +8,10 @@ import android.util.Log
 import android.widget.Toast
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
-import com.felixbrucker.simklcalendar.data.database.CalendarItem
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.LocalItemState
-import com.felixbrucker.simklcalendar.data.database.TrackedWatchlistItem
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItem
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.LocalItemState
+import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.util.OAuthEventHub

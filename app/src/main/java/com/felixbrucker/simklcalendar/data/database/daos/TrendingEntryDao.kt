@@ -1,0 +1,87 @@
+package com.felixbrucker.simklcalendar.data.database.daos
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.felixbrucker.simklcalendar.data.database.entities.TrendingEntry
+import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
+import com.felixbrucker.simklcalendar.data.model.MediaType
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TrendingEntryDao {
+    @Transaction
+    @Query("""
+        SELECT te.* FROM trending_entries te
+        LEFT JOIN media_items mi ON te.simklId = mi.simklId
+        WHERE te.mediaType IN (:allowedTypes)
+        AND (
+            (:excludeOnMyLists = 0) OR
+            (te.simklId NOT IN (SELECT simklId FROM watchlist_items))
+        )
+        AND (:minRating <= 0.0 OR mi.rating >= :minRating)
+        AND (:minYear <= 0 OR mi.year >= :minYear)
+        AND (:hasDvd = 0 OR te.mediaType <> 'movie' OR mi.movie_dvdDate IS NOT NULL)
+        AND (
+            (:searchQuery = '' OR :searchQuery IS NULL) OR
+            (
+                mi.title LIKE '%' || :searchQuery || '%' OR
+                mi.titleRomaji LIKE '%' || :searchQuery || '%' OR
+                mi.description LIKE '%' || :searchQuery || '%' OR
+                mi.genres LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.year AS TEXT) LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.series_endYear AS TEXT) LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.anime_endYear AS TEXT) LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.anime_seasonYear AS TEXT) LIKE '%' || :searchQuery || '%'
+            )
+        )
+        ORDER BY te.rank ASC
+    """)
+    fun getFilteredTrendingMediaItemsFlow(
+        allowedTypes: List<MediaType>,
+        excludeOnMyLists: Boolean,
+        minRating: Float,
+        minYear: Int,
+        hasDvd: Boolean,
+        searchQuery: String
+    ): Flow<List<TrendingMediaItem>>
+
+    @Query("SELECT MIN(mi.year) FROM trending_entries te INNER JOIN media_items mi ON te.simklId = mi.simklId WHERE mi.year > 0")
+    fun getMinTrendingYearFlow(): Flow<Int?>
+
+    @Query("SELECT MAX(mi.year) FROM trending_entries te INNER JOIN media_items mi ON te.simklId = mi.simklId WHERE mi.year > 0")
+    fun getMaxTrendingYearFlow(): Flow<Int?>
+
+    @Query("SELECT DISTINCT te.simklId FROM trending_entries te WHERE te.mediaType = :mediaType AND te.simklId NOT IN (SELECT simklId FROM media_items)")
+    suspend fun getTrendingSimklIdsMissingMediaItems(mediaType: MediaType): List<Int>
+
+    @Query("SELECT DISTINCT te.simklId FROM trending_entries te WHERE te.mediaType = :mediaType AND te.simklId NOT IN (SELECT simklId FROM seen_trending_items)")
+    suspend fun getUnseenTrendingSimklIds(mediaType: MediaType): List<Int>
+
+    @Transaction
+    @Query("""
+        SELECT te.* FROM trending_entries te
+        WHERE te.mediaType = :mediaType
+          AND te.simklId NOT IN (SELECT simklId FROM seen_trending_items)
+          AND te.simklId NOT IN (SELECT simklId FROM watchlist_items)
+        ORDER BY te.rank ASC
+    """)
+    suspend fun getUnseenUntrackedTrendingMediaItems(mediaType: MediaType): List<TrendingMediaItem>
+
+    @Transaction
+    suspend fun replaceTrendingEntriesForType(mediaType: MediaType, entries: List<TrendingEntry>) {
+        deleteTrendingEntriesForType(mediaType)
+        insertTrendingEntries(entries)
+    }
+
+    @Query("DELETE FROM trending_entries WHERE mediaType = :mediaType")
+    suspend fun deleteTrendingEntriesForType(mediaType: MediaType)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrendingEntries(entries: List<TrendingEntry>)
+
+    @Query("DELETE FROM trending_entries")
+    suspend fun clearAll()
+}

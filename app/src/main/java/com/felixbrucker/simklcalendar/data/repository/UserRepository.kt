@@ -2,10 +2,10 @@ package com.felixbrucker.simklcalendar.data.repository
 
 import timber.log.Timber
 import com.felixbrucker.simklcalendar.BuildConfig
-import com.felixbrucker.simklcalendar.data.database.CustomSearchLinkDao
-import com.felixbrucker.simklcalendar.data.database.UserToken
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.daos.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.network.AuthenticatedSimklApiService
 import com.felixbrucker.simklcalendar.data.network.OAuthRevokeRequest
 import com.felixbrucker.simklcalendar.data.network.OAuthTokenRequest

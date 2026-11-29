@@ -1,9 +1,9 @@
 package com.felixbrucker.simklcalendar.data.util
 
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.MediaItem
-import com.felixbrucker.simklcalendar.data.database.SeriesStatus
-import com.felixbrucker.simklcalendar.data.database.TrackedWatchlistItem
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.SeriesStatus
+import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.MovieReleaseType
 import java.util.Locale

@@ -6,7 +6,8 @@ import android.net.Uri
 import android.util.Base64
 import android.util.Log
 import java.io.File
-import com.felixbrucker.simklcalendar.data.database.*
+import com.felixbrucker.simklcalendar.data.database.daos.*
+import com.felixbrucker.simklcalendar.data.database.entities.*
 import com.felixbrucker.simklcalendar.data.model.*
 import com.felixbrucker.simklcalendar.data.preferences.*
 import com.felixbrucker.simklcalendar.data.network.*

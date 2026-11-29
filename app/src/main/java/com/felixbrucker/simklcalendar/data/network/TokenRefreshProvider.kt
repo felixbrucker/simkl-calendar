@@ -1,8 +1,8 @@
 package com.felixbrucker.simklcalendar.data.network
 
 import com.felixbrucker.simklcalendar.BuildConfig
-import com.felixbrucker.simklcalendar.data.database.UserToken
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException

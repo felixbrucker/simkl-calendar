@@ -1,10 +1,10 @@
 package com.felixbrucker.simklcalendar
 
 import android.content.Context
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.UserToken
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
-import com.felixbrucker.simklcalendar.data.database.WatchedEpisodeDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchedEpisodeDao
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.AuthenticatedSimklApiService
 import com.felixbrucker.simklcalendar.data.network.PublicSimklApiService

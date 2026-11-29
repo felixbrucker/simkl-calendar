@@ -1,8 +1,8 @@
-package com.felixbrucker.simklcalendar.data.database
+package com.felixbrucker.simklcalendar.data.database.entities
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Embedded
 import androidx.room.Relation
-import androidx.compose.runtime.Immutable
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.extensions.toNormalizedAnimeTitle
 import java.time.Instant

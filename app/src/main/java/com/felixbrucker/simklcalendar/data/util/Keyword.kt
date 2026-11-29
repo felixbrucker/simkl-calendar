@@ -1,6 +1,6 @@
 package com.felixbrucker.simklcalendar.data.util
 
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettings
+import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.getSeasonAndEpisodeTerm
 import com.felixbrucker.simklcalendar.data.util.MediaFormatter.makeEpisodeTerm

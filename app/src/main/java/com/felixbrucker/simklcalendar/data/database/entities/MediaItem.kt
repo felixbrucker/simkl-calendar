@@ -1,4 +1,4 @@
-package com.felixbrucker.simklcalendar.data.database
+package com.felixbrucker.simklcalendar.data.database.entities
 
 import androidx.room.Embedded
 import androidx.room.Entity

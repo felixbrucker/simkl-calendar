@@ -2,7 +2,7 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import android.content.Context
 import android.widget.Toast
-import com.felixbrucker.simklcalendar.data.database.UserToken
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.preferences.AuthPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AuthRepository
 import com.felixbrucker.simklcalendar.data.util.OAuthCallbackEvent

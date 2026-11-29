@@ -2,11 +2,11 @@ package com.felixbrucker.simklcalendar.data.repository
 
 import android.content.Context
 import android.content.Intent
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettings
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettingsDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.network.TorrentSearchManager
 import com.felixbrucker.simklcalendar.data.util.DirectoryUtils

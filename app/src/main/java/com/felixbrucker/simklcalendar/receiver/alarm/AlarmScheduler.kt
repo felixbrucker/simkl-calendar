@@ -6,18 +6,16 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import timber.log.Timber
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.model.MediaType
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
 import androidx.core.net.toUri
-import com.felixbrucker.simklcalendar.data.preferences.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.time.Instant.now
 import java.time.ZoneId
-
-
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

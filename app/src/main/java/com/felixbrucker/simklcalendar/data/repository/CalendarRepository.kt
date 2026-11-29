@@ -1,12 +1,12 @@
 package com.felixbrucker.simklcalendar.data.repository
 
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.SimklCalendarStats
-import com.felixbrucker.simklcalendar.data.database.TrackedWatchlistItem
-import com.felixbrucker.simklcalendar.data.database.WatchlistDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistItem
-import com.felixbrucker.simklcalendar.data.database.WatchlistItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.SimklCalendarStats
+import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
+import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.util.MediaStatusResolver

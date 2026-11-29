@@ -1,6 +1,6 @@
 package com.felixbrucker.simklcalendar.data.network.interceptor
 
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
 import com.felixbrucker.simklcalendar.data.network.RefreshMutexProvider
 import com.felixbrucker.simklcalendar.data.network.TokenRefreshProvider
 import kotlinx.coroutines.runBlocking

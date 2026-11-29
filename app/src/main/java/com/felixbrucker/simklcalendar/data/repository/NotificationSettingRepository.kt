@@ -1,7 +1,7 @@
 package com.felixbrucker.simklcalendar.data.repository
 
-import com.felixbrucker.simklcalendar.data.database.NotificationSetting
-import com.felixbrucker.simklcalendar.data.database.NotificationSettingDao
+import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
+import com.felixbrucker.simklcalendar.data.database.entities.NotificationSetting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext

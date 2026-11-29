@@ -1,9 +1,11 @@
 package com.felixbrucker.simklcalendar.data.util
 
 import java.time.Instant
-import com.felixbrucker.simklcalendar.data.database.CalendarItem
-import com.felixbrucker.simklcalendar.data.database.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.database.TrackedWatchlistItem
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItem
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.SeriesMetadata
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.MovieReleaseType
 import org.junit.Assert.assertEquals
@@ -318,12 +320,12 @@ class MediaFormatterTest {
 
     @Test
     fun testFormatMediaSubtitleWithUnwatchedAndNotAired() {
-        val show = com.felixbrucker.simklcalendar.data.database.MediaItem(
+        val show = MediaItem(
             simklId = 1,
             mediaType = MediaType.TV,
             title = "Test Show",
             year = 2024,
-            seriesMetadata = com.felixbrucker.simklcalendar.data.database.SeriesMetadata(
+            seriesMetadata = SeriesMetadata(
                 seasonsCount = 1,
                 totalEpisodes = 12
             )

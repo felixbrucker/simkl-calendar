@@ -1,6 +1,6 @@
 package com.felixbrucker.simklcalendar.di
 
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
 import com.felixbrucker.simklcalendar.data.network.AuthenticatedSimklApiService
 import com.felixbrucker.simklcalendar.data.network.RefreshMutexProvider
 import com.felixbrucker.simklcalendar.data.network.interceptor.RateLimitInterceptor

@@ -1,11 +1,11 @@
 package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
-import com.felixbrucker.simklcalendar.data.database.EpisodeType
-import com.felixbrucker.simklcalendar.data.database.MediaEpisode
-import com.felixbrucker.simklcalendar.data.database.MediaItem
-import com.felixbrucker.simklcalendar.data.database.MediaItemWithDetails
-import com.felixbrucker.simklcalendar.data.database.WatchlistItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
+import com.felixbrucker.simklcalendar.data.database.entities.EpisodeType
+import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.AuthenticatedSimklApiService
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences

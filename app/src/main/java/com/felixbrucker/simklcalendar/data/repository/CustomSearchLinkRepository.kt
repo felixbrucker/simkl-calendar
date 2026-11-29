@@ -1,7 +1,7 @@
 package com.felixbrucker.simklcalendar.data.repository
 
-import com.felixbrucker.simklcalendar.data.database.CustomSearchLink
-import com.felixbrucker.simklcalendar.data.database.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.daos.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext

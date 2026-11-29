@@ -1,13 +1,13 @@
 package com.felixbrucker.simklcalendar
 
-import com.felixbrucker.simklcalendar.data.database.AnimeType
-import com.felixbrucker.simklcalendar.data.database.MediaItem
-import com.felixbrucker.simklcalendar.data.database.MediaItemDao
-import com.felixbrucker.simklcalendar.data.database.MediaItemWithDetails
-import com.felixbrucker.simklcalendar.data.database.MovieMetadata
-import com.felixbrucker.simklcalendar.data.database.SeriesStatus
-import com.felixbrucker.simklcalendar.data.database.TrendingEntryDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
+import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
+import com.felixbrucker.simklcalendar.data.database.entities.MovieMetadata
+import com.felixbrucker.simklcalendar.data.database.entities.SeriesStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.PublicSimklApiService
 import com.felixbrucker.simklcalendar.data.network.SimklAnimeDetailResponse

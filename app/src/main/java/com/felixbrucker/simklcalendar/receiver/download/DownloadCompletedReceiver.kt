@@ -3,9 +3,9 @@ package com.felixbrucker.simklcalendar.receiver.download
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettingsDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
 import com.felixbrucker.simklcalendar.data.util.Keyword

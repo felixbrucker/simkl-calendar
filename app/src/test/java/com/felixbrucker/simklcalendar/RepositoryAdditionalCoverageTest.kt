@@ -1,7 +1,8 @@
 package com.felixbrucker.simklcalendar
 
 import android.content.Context
-import com.felixbrucker.simklcalendar.data.database.*
+import com.felixbrucker.simklcalendar.data.database.daos.*
+import com.felixbrucker.simklcalendar.data.database.entities.*
 import com.felixbrucker.simklcalendar.data.model.*
 import com.felixbrucker.simklcalendar.data.preferences.*
 import com.felixbrucker.simklcalendar.data.repository.*

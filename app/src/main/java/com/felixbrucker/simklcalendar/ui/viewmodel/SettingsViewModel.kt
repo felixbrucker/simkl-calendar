@@ -3,8 +3,8 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.felixbrucker.simklcalendar.data.backup.SettingsBackupManager
-import com.felixbrucker.simklcalendar.data.database.CustomSearchLink
-import com.felixbrucker.simklcalendar.data.database.UserToken
+import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.model.AppBackupData
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences

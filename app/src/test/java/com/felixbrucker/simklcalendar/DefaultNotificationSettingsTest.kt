@@ -1,6 +1,7 @@
 package com.felixbrucker.simklcalendar.receiver.alarm
 
-import com.felixbrucker.simklcalendar.data.database.*
+import com.felixbrucker.simklcalendar.data.database.daos.*
+import com.felixbrucker.simklcalendar.data.database.entities.*
 import com.felixbrucker.simklcalendar.data.model.*
 import com.felixbrucker.simklcalendar.data.preferences.*
 import org.junit.Assert.*

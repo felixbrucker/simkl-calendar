@@ -1,9 +1,9 @@
 package com.felixbrucker.simklcalendar.data.repository
 
 import timber.log.Timber
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.WatchedEpisode
-import com.felixbrucker.simklcalendar.data.database.WatchedEpisodeDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchedEpisodeDao
+import com.felixbrucker.simklcalendar.data.database.entities.WatchedEpisode
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.AuthenticatedSimklApiService
 import com.felixbrucker.simklcalendar.data.network.SimklIds

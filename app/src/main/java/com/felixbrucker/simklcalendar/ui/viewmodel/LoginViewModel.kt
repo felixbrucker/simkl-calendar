@@ -4,7 +4,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.felixbrucker.simklcalendar.data.database.UserToken
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.preferences.AuthRepository
 import com.felixbrucker.simklcalendar.data.util.OAuthCallbackEvent
 import com.felixbrucker.simklcalendar.data.util.OAuthEventHub

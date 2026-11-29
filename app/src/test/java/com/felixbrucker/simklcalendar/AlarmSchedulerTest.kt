@@ -7,7 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.util.Log
-import com.felixbrucker.simklcalendar.data.database.*
+import com.felixbrucker.simklcalendar.data.database.daos.*
+import com.felixbrucker.simklcalendar.data.database.entities.*
 import com.felixbrucker.simklcalendar.data.model.*
 import com.felixbrucker.simklcalendar.data.preferences.*
 import com.felixbrucker.simklcalendar.receiver.alarm.AlarmScheduler

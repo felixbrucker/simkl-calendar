@@ -1,7 +1,7 @@
 package com.felixbrucker.simklcalendar.data.network.interceptor
 
-import com.felixbrucker.simklcalendar.data.database.UserToken
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf

@@ -1,8 +1,8 @@
 package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import com.felixbrucker.simklcalendar.data.backup.SettingsBackupManager
-import com.felixbrucker.simklcalendar.data.database.CustomSearchLink
-import com.felixbrucker.simklcalendar.data.database.UserToken
+import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
+import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.preferences.*
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository

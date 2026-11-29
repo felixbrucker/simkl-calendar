@@ -1,6 +1,7 @@
 package com.felixbrucker.simklcalendar.data.network
 
-import com.felixbrucker.simklcalendar.data.database.*
+import com.felixbrucker.simklcalendar.data.database.daos.*
+import com.felixbrucker.simklcalendar.data.database.entities.*
 import com.felixbrucker.simklcalendar.data.model.*
 import com.felixbrucker.simklcalendar.data.preferences.*
 import com.felixbrucker.torrent_search_api.*

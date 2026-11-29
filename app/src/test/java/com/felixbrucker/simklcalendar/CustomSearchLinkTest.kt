@@ -1,6 +1,7 @@
 package com.felixbrucker.simklcalendar.data.database
 
 import android.net.Uri
+import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import io.mockk.every
 import io.mockk.mockk

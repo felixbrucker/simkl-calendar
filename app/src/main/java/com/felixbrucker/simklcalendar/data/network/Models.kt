@@ -1,7 +1,7 @@
 package com.felixbrucker.simklcalendar.data.network
 
-import com.felixbrucker.simklcalendar.data.database.AnimeType
-import com.felixbrucker.simklcalendar.data.database.SeriesStatus
+import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
+import com.felixbrucker.simklcalendar.data.database.entities.SeriesStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass

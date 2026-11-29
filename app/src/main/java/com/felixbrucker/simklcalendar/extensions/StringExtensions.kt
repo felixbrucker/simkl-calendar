@@ -2,7 +2,7 @@ package com.felixbrucker.simklcalendar.extensions
 
 import android.text.Html.FROM_HTML_MODE_LEGACY
 import android.text.Html.fromHtml
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettings
+import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.util.PosterSize
 

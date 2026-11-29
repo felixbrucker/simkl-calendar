@@ -2,19 +2,19 @@ package com.felixbrucker.simklcalendar.di
 
 import android.content.Context
 import com.felixbrucker.simklcalendar.data.database.AppDatabase
-import com.felixbrucker.simklcalendar.data.database.CalendarItemDao
-import com.felixbrucker.simklcalendar.data.database.CustomSearchLinkDao
-import com.felixbrucker.simklcalendar.data.database.ActiveNotificationDao
-import com.felixbrucker.simklcalendar.data.database.ActiveTrendingNotificationDao
-import com.felixbrucker.simklcalendar.data.database.ItemDownloadSettingsDao
-import com.felixbrucker.simklcalendar.data.database.MediaItemDao
-import com.felixbrucker.simklcalendar.data.database.NotificationSettingDao
-import com.felixbrucker.simklcalendar.data.database.SeenTrendingItemDao
-import com.felixbrucker.simklcalendar.data.database.TrendingEntryDao
-import com.felixbrucker.simklcalendar.data.database.UserTokenDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistDao
-import com.felixbrucker.simklcalendar.data.database.WatchlistItemDao
-import com.felixbrucker.simklcalendar.data.database.WatchedEpisodeDao
+import com.felixbrucker.simklcalendar.data.database.daos.ActiveNotificationDao
+import com.felixbrucker.simklcalendar.data.database.daos.ActiveTrendingNotificationDao
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
+import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
+import com.felixbrucker.simklcalendar.data.database.daos.SeenTrendingItemDao
+import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
+import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchedEpisodeDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -84,4 +84,3 @@ object DatabaseModule {
     @Singleton
     fun provideSeenTrendingItemDao(db: AppDatabase): SeenTrendingItemDao = db.seenTrendingItemDao()
 }
-
