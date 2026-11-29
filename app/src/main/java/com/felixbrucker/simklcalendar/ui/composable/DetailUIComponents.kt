@@ -31,11 +31,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
@@ -601,8 +602,8 @@ data class DetailHeaderData(
 fun DetailHeader(
     data: DetailHeaderData,
     sharedItemKey: String,
+    onTitleClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onTitleClick: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -710,20 +711,49 @@ private fun DetailHeaderTitleOverlay(
     ) {
         DetailMediaTypeBadge(type = data.type)
         Spacer(modifier = Modifier.height(8.dp))
+        DetailClickableTitle(
+            title = data.title,
+            sharedItemKey = sharedItemKey,
+            onTitleClick = onTitleClick,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope
+        )
+        DetailSubtitles(data = data)
+    }
+}
+
+@Composable
+private fun DetailClickableTitle(
+    title: String,
+    sharedItemKey: String,
+    onTitleClick: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.clickable(onClick = onTitleClick)
+    ) {
         Text(
-            text = data.title,
+            text = title,
             fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color.White,
             modifier = Modifier
+                .weight(1f, fill = false)
                 .sharedElementItem(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
                     key = "title_$sharedItemKey"
                 )
-                .clickable(onClick = onTitleClick)
         )
-        DetailSubtitles(data = data)
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = "View details",
+            tint = PurpleLight,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
