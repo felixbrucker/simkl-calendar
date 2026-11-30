@@ -401,7 +401,6 @@ class SyncRepository @Inject constructor(
                     }
 
                     if (response.code() == 304) {
-                        Timber.tag(TAG).d("Trending for $typeKey not modified (HTTP 304)")
                         syncMetadataRepo.setTrendingLastModifiedAt(lastSyncKey, nowMillis)
                         return@async
                     }
@@ -596,7 +595,6 @@ class SyncRepository @Inject constructor(
                             }
 
                             if (response.code() == 304) {
-                                Timber.tag(TAG).d("Calendar JSON for $year/$month/$endpointType not modified (HTTP 304)")
                                 syncMetadataRepo.setCalendarLastModifiedAt(lastModifiedPrefKey, nowMillis)
                                 return@async null
                             }
