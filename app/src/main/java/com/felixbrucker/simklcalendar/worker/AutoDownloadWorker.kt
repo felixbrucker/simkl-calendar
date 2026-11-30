@@ -98,5 +98,11 @@ class AutoDownloadWorker @AssistedInject constructor(
             val workManager = WorkManager.getInstance(context)
             workManager.enqueue(searchRequest)
         }
+
+        // Periodic workers aren't automatically canceled, we need to cancel ourselves
+        fun cancelLegacyPeriodicWorker(context: Context) {
+            val workManager = WorkManager.getInstance(context)
+            workManager.cancelUniqueWork("simkl_periodic_auto_download")
+        }
     }
 }

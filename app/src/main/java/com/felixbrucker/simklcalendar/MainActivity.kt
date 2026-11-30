@@ -66,6 +66,7 @@ import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
 import com.felixbrucker.simklcalendar.data.util.OAuthEventHub
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.ui.viewmodel.TrendingViewModel
+import com.felixbrucker.simklcalendar.worker.AutoDownloadWorker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
         }
+        AutoDownloadWorker.cancelLegacyPeriodicWorker(this)
 
         downloadRepository.refreshDownloadSubdirectories()
         handleOAuthIntent(intent)
