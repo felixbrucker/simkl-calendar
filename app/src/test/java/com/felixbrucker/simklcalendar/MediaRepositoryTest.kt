@@ -79,7 +79,7 @@ class MediaRepositoryTest {
             year = 2023,
             movieMetadata = MovieMetadata(dvdDate = LocalDate.of(2023, 5, 1))
         )
-        assertEquals(true, pastItem.hasDvd)
+        assertEquals(true, pastItem.hasDvdDigital)
 
         val futureItem = MediaItem(
             simklId = 12346,
@@ -88,7 +88,7 @@ class MediaRepositoryTest {
             year = 2099,
             movieMetadata = MovieMetadata(dvdDate = LocalDate.of(2099, 1, 1))
         )
-        assertEquals(false, futureItem.hasDvd)
+        assertEquals(false, futureItem.hasDvdDigital)
     }
 
     @Test

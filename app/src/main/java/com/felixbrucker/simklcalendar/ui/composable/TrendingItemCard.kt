@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -138,7 +139,9 @@ fun TrendingItemCard(
 
                 // Subtitle string
                 if (mediaItem != null) {
-                    val subtitle = MediaFormatter.formatMediaSubtitle(mediaItem)
+                    val subtitle = remember(mediaItem) {
+                        MediaFormatter.formatMediaSubtitle(mediaItem)
+                    }
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,

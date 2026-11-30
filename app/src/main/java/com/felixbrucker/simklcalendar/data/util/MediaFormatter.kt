@@ -348,8 +348,8 @@ object MediaFormatter {
 
             when (item.mediaType) {
                 MediaType.MOVIE -> {
-                    if (item.hasDvd) {
-                        append(" • Has DVD")
+                    if (item.hasDvdDigital) {
+                        append(" • Has DVD/Digital")
                     }
                     item.movieMetadata?.budget?.takeIf { it > 0 }?.let {
                         append(" • Budget ${formatCurrency(it)}")

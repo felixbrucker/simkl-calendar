@@ -1,5 +1,6 @@
 package com.felixbrucker.simklcalendar.data.database.entities
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
@@ -37,6 +38,7 @@ enum class SeriesStatus(val key: String, val displayName: String) {
     }
 }
 
+@Immutable
 data class MovieMetadata(
     val releaseDate: LocalDate? = null,
     val dvdDate: LocalDate? = null,
@@ -44,6 +46,7 @@ data class MovieMetadata(
     val boxOffice: Long? = null
 )
 
+@Immutable
 data class SeriesMetadata(
     val endYear: Int? = null,
     val seasonsCount: Int? = null,
@@ -51,6 +54,7 @@ data class SeriesMetadata(
     val status: SeriesStatus? = null
 )
 
+@Immutable
 data class AnimeMetadata(
     val animeType: AnimeType? = null,
     val endYear: Int? = null,
@@ -62,6 +66,7 @@ data class AnimeMetadata(
     val season: Int? = null,
 )
 
+@Immutable
 @Entity(
     tableName = "media_items",
     indices = [
@@ -83,5 +88,7 @@ data class MediaItem(
     @Embedded(prefix = "series_") val seriesMetadata: SeriesMetadata? = null,
     @Embedded(prefix = "anime_") val animeMetadata: AnimeMetadata? = null
 ) {
-    val hasDvd: Boolean get() = movieMetadata?.dvdDate != null && movieMetadata.dvdDate <= LocalDate.now()
+    val hasDvdDigital: Boolean by lazy {
+        movieMetadata?.dvdDate != null && movieMetadata.dvdDate <= LocalDate.now()
+    }
 }
