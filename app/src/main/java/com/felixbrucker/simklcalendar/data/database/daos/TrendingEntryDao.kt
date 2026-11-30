@@ -10,6 +10,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 @Dao
@@ -34,7 +35,7 @@ interface TrendingEntryDao {
         )
         AND (:minRating <= 0.0 OR mi.rating >= :minRating)
         AND (:minYear <= 0 OR mi.year >= :minYear)
-        AND (:hasDvd = 0 OR te.mediaType <> 'movie' OR mi.movie_dvdDate IS NOT NULL)
+        AND (:hasDvd = 0 OR te.mediaType <> 'movie' OR (mi.movie_dvdDate IS NOT NULL AND mi.movie_dvdDate <= :currentDate))
         AND (
             (:hasIncludedGenres = 0) OR
             (te.simklId IN (SELECT simklId FROM media_item_genres WHERE genre IN (:includedGenres)))
@@ -64,6 +65,7 @@ interface TrendingEntryDao {
         minRating: Float,
         minYear: Int,
         hasDvd: Boolean,
+        currentDate: LocalDate,
         hasIncludedGenres: Boolean,
         includedGenres: List<String>,
         hasExcludedGenres: Boolean,

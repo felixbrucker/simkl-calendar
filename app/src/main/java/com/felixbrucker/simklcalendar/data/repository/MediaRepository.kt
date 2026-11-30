@@ -68,12 +68,14 @@ class MediaRepository @Inject constructor(
         excludedGenres: Set<String>,
         searchQuery: String
     ): Flow<List<TrendingMediaItem>> {
+        val currentDate = LocalDate.now()
         return trendingEntryDao.getFilteredTrendingMediaItemsFlow(
             allowedTypes = allowedTypes,
             excludeOnMyLists = excludeOnMyLists,
             minRating = minRating,
             minYear = minYear,
             hasDvd = hasDvd,
+            currentDate = currentDate,
             hasIncludedGenres = includedGenres.isNotEmpty(),
             includedGenres = includedGenres.toList(),
             hasExcludedGenres = excludedGenres.isNotEmpty(),

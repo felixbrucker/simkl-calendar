@@ -83,5 +83,5 @@ data class MediaItem(
     @Embedded(prefix = "series_") val seriesMetadata: SeriesMetadata? = null,
     @Embedded(prefix = "anime_") val animeMetadata: AnimeMetadata? = null
 ) {
-    val hasDvd: Boolean get() = movieMetadata?.dvdDate != null
+    val hasDvd: Boolean get() = movieMetadata?.dvdDate != null && movieMetadata.dvdDate <= LocalDate.now()
 }

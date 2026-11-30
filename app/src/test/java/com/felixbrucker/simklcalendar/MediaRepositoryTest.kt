@@ -72,15 +72,23 @@ class MediaRepositoryTest {
 
     @Test
     fun testMediaItemComputedProperties() {
-        val item = MediaItem(
+        val pastItem = MediaItem(
             simklId = 12345,
             mediaType = MediaType.MOVIE,
             title = "Test Movie",
             year = 2023,
             movieMetadata = MovieMetadata(dvdDate = LocalDate.of(2023, 5, 1))
         )
+        assertEquals(true, pastItem.hasDvd)
 
-        assertEquals(true, item.hasDvd)
+        val futureItem = MediaItem(
+            simklId = 12346,
+            mediaType = MediaType.MOVIE,
+            title = "Future Movie",
+            year = 2099,
+            movieMetadata = MovieMetadata(dvdDate = LocalDate.of(2099, 1, 1))
+        )
+        assertEquals(false, futureItem.hasDvd)
     }
 
     @Test
@@ -244,6 +252,7 @@ class MediaRepositoryTest {
                 minRating = any(),
                 minYear = any(),
                 hasDvd = any(),
+                currentDate = any(),
                 hasIncludedGenres = true,
                 includedGenres = listOf("Action"),
                 hasExcludedGenres = true,
@@ -272,6 +281,7 @@ class MediaRepositoryTest {
                 minRating = 7.0f,
                 minYear = 2020,
                 hasDvd = false,
+                currentDate = any(),
                 hasIncludedGenres = true,
                 includedGenres = listOf("Action"),
                 hasExcludedGenres = true,
