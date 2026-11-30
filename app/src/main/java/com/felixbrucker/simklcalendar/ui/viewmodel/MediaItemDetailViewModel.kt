@@ -158,6 +158,15 @@ class MediaItemDetailViewModel @Inject constructor(
 
     private val initialMediaItem = MediaItemHolder.getAndClear()
 
+    val mediaType: StateFlow<MediaType> = savedStateHandle
+        .getStateFlow("mediaType", "")
+        .map { MediaType.fromKey(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = MediaType.fromKey(savedStateHandle.get<String>("mediaType"))
+        )
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val mediaItem: StateFlow<MediaItemWithDetails?> = simklIdFlow
         .flatMapLatest { id ->

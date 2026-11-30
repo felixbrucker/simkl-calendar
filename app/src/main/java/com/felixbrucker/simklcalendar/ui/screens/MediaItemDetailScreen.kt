@@ -8,7 +8,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +50,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -128,6 +135,7 @@ fun MediaItemDetailScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val episodeListUiState by viewModel.episodeListUiState.collectAsState()
     val watchProgressState by viewModel.watchProgressState.collectAsState()
+    val mediaType by viewModel.mediaType.collectAsState()
     var isEpisodesExpanded by rememberSaveable { mutableStateOf(false) }
 
     val notificationSetting by viewModel.getSettingForSimklIdFlow(simklId).collectAsState(null)
@@ -202,9 +210,21 @@ fun MediaItemDetailScreen(
                 .padding(innerPadding)
         ) {
             if (item == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                val infiniteTransition = rememberInfiniteTransition(label = "shimmer")
+                val alpha by infiniteTransition.animateFloat(
+                    initialValue = 0.3f,
+                    targetValue = 0.7f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "alpha"
+                )
+                MediaItemDetailSkeletonContent(
+                    mediaType = mediaType,
+                    alpha = alpha,
+                    modifier = Modifier.fillMaxSize()
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize()
@@ -1851,4 +1871,262 @@ fun MediaDetailActionSection(
             }
         }
     }
+}
+
+@Composable
+fun MediaItemDetailSkeletonContent(
+    mediaType: MediaType,
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            MediaItemSkeletonHeaderWrapper(alpha = alpha)
+        }
+        item {
+            MediaItemSkeletonCardBox(alpha = alpha)
+        }
+        item {
+            MediaItemSkeletonEpisodeRow(alpha = alpha)
+        }
+        item {
+            MediaItemSkeletonCarousels(mediaType = mediaType, alpha = alpha)
+        }
+    }
+}
+
+@Composable
+fun MediaItemSkeletonCarousels(
+    mediaType: MediaType,
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        if (mediaType == MediaType.ANIME) {
+            MediaItemCarouselSkeleton(alpha = alpha)
+        }
+        MediaItemCarouselSkeleton(alpha = alpha)
+        MediaItemCarouselSkeleton(alpha = alpha)
+    }
+}
+
+@Composable
+fun MediaItemCarouselSkeleton(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        MediaItemCarouselTitle(alpha = alpha)
+        MediaItemCarouselRow(alpha = alpha)
+    }
+}
+
+@Composable
+fun MediaItemCarouselTitle(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .width(100.dp)
+            .height(18.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+    )
+}
+
+@Composable
+fun MediaItemCarouselRow(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    // Carousel items row
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(9) {
+            MediaItemCardSkeleton(alpha = alpha)
+        }
+    }
+}
+
+@Composable
+fun MediaItemCardSkeleton(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .width(110.dp)
+            .height(160.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+    )
+}
+
+@Composable
+fun MediaItemSkeletonHeaderWrapper(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val isNarrow = maxWidth < 600.dp
+        if (isNarrow) {
+            MediaItemSkeletonMobileHeader(alpha = alpha)
+        } else {
+            MediaItemSkeletonTabletHeader(alpha = alpha)
+        }
+    }
+}
+
+@Composable
+fun MediaItemSkeletonMobileHeader(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(380.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(OutlineVariant.copy(alpha = alpha))
+        )
+        MediaItemSkeletonInfoColumn(alpha = alpha, modifier = Modifier.fillMaxWidth())
+        MediaItemSkeletonActionBox(alpha = alpha, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+fun MediaItemSkeletonTabletHeader(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        MediaItemSkeletonPosterBox(
+            width = 220.dp,
+            height = 330.dp,
+            alpha = alpha
+        )
+        MediaItemSkeletonInfoColumn(alpha = alpha, modifier = Modifier.weight(1f))
+        MediaItemSkeletonActionBox(alpha = alpha, modifier = Modifier.width(200.dp))
+    }
+}
+
+@Composable
+fun MediaItemSkeletonPosterBox(
+    width: Dp,
+    height: Dp,
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .width(width)
+            .height(height)
+            .clip(RoundedCornerShape(12.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+    )
+}
+
+@Composable
+fun MediaItemSkeletonInfoColumn(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Title
+        Box(modifier = Modifier
+            .fillMaxWidth(0.9f)
+            .height(24.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+        )
+        // Subtitle
+        Box(modifier = Modifier
+            .fillMaxWidth(0.6f)
+            .height(16.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+        )
+        // Genres
+        Box(modifier = Modifier
+            .fillMaxWidth(0.4f)
+            .height(14.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        // Description
+        Box(modifier = Modifier
+            .fillMaxWidth()
+            .height(240.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+        )
+    }
+}
+
+@Composable
+fun MediaItemSkeletonActionBox(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(180.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+    )
+}
+
+@Composable
+fun MediaItemSkeletonCardBox(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(90.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+    )
+}
+
+@Composable
+fun MediaItemSkeletonEpisodeRow(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(OutlineVariant.copy(alpha = alpha))
+    )
 }
