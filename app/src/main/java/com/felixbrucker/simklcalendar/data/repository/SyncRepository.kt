@@ -565,6 +565,7 @@ class SyncRepository @Inject constructor(
         )
 
         val semaphore = Semaphore(16)
+        val syncMetadata = syncMetadataRepo.preferencesFlow.first()
 
         // 3. Parallel API requests with minimal pre-filtering to keep only relevant data in memory
         val fetchedCalendars = coroutineScope {
@@ -574,7 +575,6 @@ class SyncRepository @Inject constructor(
                         val lastModifiedPrefKey = "cal_json_last_mod_${year}_${month}_$endpointType"
                         val lastModifiedHeaderKey = "cal_json_header_${year}_${month}_$endpointType"
 
-                        val syncMetadata = syncMetadataRepo.preferencesFlow.first()
                         val lastModifiedTimestamp = if (forceFullSync) 0L else syncMetadata.calendarLastModifiedAt[lastModifiedPrefKey] ?: 0L
                         val savedHeader = if (forceFullSync) null else syncMetadata.calendarLastModifiedHeader[lastModifiedHeaderKey]
 
