@@ -1889,8 +1889,10 @@ fun MediaItemDetailSkeletonContent(
         item {
             MediaItemSkeletonCardBox(alpha = alpha)
         }
-        item {
-            MediaItemSkeletonEpisodeRow(alpha = alpha)
+        if (mediaType != MediaType.MOVIE) {
+            item {
+                MediaItemSkeletonEpisodeRow(alpha = alpha)
+            }
         }
         item {
             MediaItemSkeletonCarousels(mediaType = mediaType, alpha = alpha)
@@ -2083,7 +2085,7 @@ fun MediaItemSkeletonInfoColumn(
         // Description
         Box(modifier = Modifier
             .fillMaxWidth()
-            .height(240.dp)
+            .height(180.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(OutlineVariant.copy(alpha = alpha))
         )
