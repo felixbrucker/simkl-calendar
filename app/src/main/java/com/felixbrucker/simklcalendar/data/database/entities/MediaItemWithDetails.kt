@@ -6,6 +6,7 @@ import androidx.room.Relation
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.extensions.toNormalizedAnimeTitle
 import java.time.Instant
+import java.time.ZoneId
 
 @Immutable
 data class MediaItemWithDetails(
@@ -64,6 +65,14 @@ data class MediaItemWithDetails(
             } else {
                 baseTitle
             }
+        }
+    }
+
+    val movieReleaseDate by lazy {
+        when {
+            mediaType == MediaType.MOVIE -> movieMetadata?.releaseDate
+            mediaItem.isSingleEpAnimeMovie -> episodes.firstOrNull()?.date?.atZone(ZoneId.systemDefault())?.toLocalDate()
+            else -> null
         }
     }
 }

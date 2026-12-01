@@ -58,7 +58,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
@@ -285,8 +284,7 @@ fun MediaItemDetailScreen(
                         )
                     }
 
-                    val isSingleEpAnimeMovie = item.mediaType == MediaType.ANIME && item.animeMetadata?.animeType == AnimeType.MOVIE && item.animeMetadata?.totalEpisodes == 1
-                    val shouldShowEpisodes = item.mediaType != MediaType.MOVIE && !isSingleEpAnimeMovie
+                    val shouldShowEpisodes = item.mediaType != MediaType.MOVIE && !item.mediaItem.isSingleEpAnimeMovie
                     if (shouldShowEpisodes) {
                         val headerTitle = if (item.mediaType == MediaType.MOVIE) {
                             "Releases (${episodeListUiState.totalCount})"
@@ -1398,7 +1396,7 @@ fun MediaDetailHeaderContent(
                 )
                 MediaDetailInfoColumn(
                     simklId = simklId,
-                    item = item.mediaItem,
+                    itemWithDetails = item,
                     genres = item.genres,
                     watchProgressState = watchProgressState,
                     sharedTransitionScope = sharedTransitionScope,
@@ -1439,7 +1437,7 @@ fun MediaDetailHeaderContent(
                 )
                 MediaDetailInfoColumn(
                     simklId = simklId,
-                    item = item.mediaItem,
+                    itemWithDetails = item,
                     genres = item.genres,
                     watchProgressState = watchProgressState,
                     sharedTransitionScope = sharedTransitionScope,
@@ -1529,13 +1527,14 @@ fun MediaDetailPosterColumn(
 @Composable
 fun MediaDetailInfoColumn(
     simklId: Int,
-    item: MediaItem,
+    itemWithDetails: MediaItemWithDetails,
     genres: List<String>,
     watchProgressState: WatchProgressUiState?,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier
 ) {
+    val item = itemWithDetails.mediaItem
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1606,7 +1605,7 @@ fun MediaDetailInfoColumn(
         }
 
         MediaMovieReleaseDates(
-            releaseDate = item.movieMetadata?.releaseDate,
+            releaseDate = itemWithDetails.movieReleaseDate,
             dvdDate = item.movieMetadata?.dvdDate
         )
 

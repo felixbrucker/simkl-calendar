@@ -91,4 +91,8 @@ data class MediaItem(
     val hasDvdDigital: Boolean by lazy {
         movieMetadata?.dvdDate != null && movieMetadata.dvdDate <= LocalDate.now()
     }
+
+    val isSingleEpAnimeMovie by lazy {
+        mediaType == MediaType.ANIME && animeMetadata?.animeType == AnimeType.MOVIE && animeMetadata.totalEpisodes == 1
+    }
 }
