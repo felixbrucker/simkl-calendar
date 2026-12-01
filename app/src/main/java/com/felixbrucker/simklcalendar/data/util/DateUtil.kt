@@ -250,4 +250,8 @@ object DateUtil {
 
         return parts.joinToString(" ")
     }
+
+    fun formatAsSlashDate(instant: Instant): String {
+        return instant.atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    }
 }

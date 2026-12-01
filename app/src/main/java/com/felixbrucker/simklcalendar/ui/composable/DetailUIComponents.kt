@@ -1379,7 +1379,8 @@ private fun TorrentResultsTableHeader() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Title", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.weight(1f))
-        Text("Size", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(65.dp))
+        Text("Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(65.dp))
+        Text("Size", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(45.dp))
         Text("Seeders", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(45.dp), textAlign = TextAlign.End)
     }
 }
@@ -1393,6 +1394,9 @@ private fun TorrentSearchResultRow(
     val formattedSize = remember(item.sizeInBytes) {
         Formatter.formatFileSize(context, item.sizeInBytes)
     }
+    val formattedDate = remember(item.uploadedAt) {
+        DateUtil.formatAsSlashDate(item.uploadedAt)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1404,16 +1408,21 @@ private fun TorrentSearchResultRow(
             text = item.name,
             fontSize = 11.sp,
             color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = formattedDate,
+            fontSize = 11.sp,
+            color = TextSubtle,
+            modifier = Modifier.width(65.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = formattedSize,
             fontSize = 11.sp,
             color = TextSubtle,
-            modifier = Modifier.width(65.dp)
+            modifier = Modifier.width(45.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
