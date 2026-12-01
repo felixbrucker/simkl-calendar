@@ -1379,7 +1379,7 @@ private fun TorrentResultsTableHeader() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Title", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.weight(1f))
-        Text("Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(65.dp))
+        Text("Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(75.dp))
         Text("Size", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(45.dp))
         Text("Seeders", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(45.dp), textAlign = TextAlign.End)
     }
@@ -1415,7 +1415,7 @@ private fun TorrentSearchResultRow(
             text = formattedDate,
             fontSize = 11.sp,
             color = TextSubtle,
-            modifier = Modifier.width(65.dp)
+            modifier = Modifier.width(75.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
