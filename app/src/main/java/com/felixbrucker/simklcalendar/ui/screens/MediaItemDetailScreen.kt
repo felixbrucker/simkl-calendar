@@ -285,8 +285,8 @@ fun MediaItemDetailScreen(
                         )
                     }
 
-                    val isAnimeMovie = item.mediaType == MediaType.ANIME && item.animeMetadata?.animeType == AnimeType.MOVIE
-                    val shouldShowEpisodes = item.mediaType != MediaType.MOVIE && !isAnimeMovie
+                    val isSingleEpAnimeMovie = item.mediaType == MediaType.ANIME && item.animeMetadata?.animeType == AnimeType.MOVIE && item.animeMetadata?.totalEpisodes == 1
+                    val shouldShowEpisodes = item.mediaType != MediaType.MOVIE && !isSingleEpAnimeMovie
                     if (shouldShowEpisodes) {
                         val headerTitle = if (item.mediaType == MediaType.MOVIE) {
                             "Releases (${episodeListUiState.totalCount})"
