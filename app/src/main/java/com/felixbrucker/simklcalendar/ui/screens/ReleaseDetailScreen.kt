@@ -567,6 +567,10 @@ fun ReleaseDetailScreen(
         val initialSearchTitle = remember(activeItem?.watchlistItem) {
             activeItem?.getSearchTitle() ?: ""
         }
+        val dialogTitle = if (activeItem?.type == MediaType.MOVIE)
+            "Search Movie Manually"
+        else
+            "Search Episode Manually"
 
         if (showEpisodeManualSearchDialog && activeItem != null) {
             ManualSearchDialog(
@@ -575,7 +579,7 @@ fun ReleaseDetailScreen(
                 animeSeasonOrSeason = activeItem.animeSeason ?: activeItem.season,
                 itemSettings = itemSettings,
                 initialIncludeSeason = false,
-                dialogTitle = "Search Episode Manually",
+                dialogTitle = dialogTitle,
                 onPerformSearch = { customTitle ->
                     viewModel.searchTorrents(
                         item = activeItem,
