@@ -1380,7 +1380,7 @@ private fun TorrentResultsTableHeader() {
     ) {
         Text("Title", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.weight(1f))
         Text("Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(75.dp))
-        Text("Size", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(45.dp))
+        Text("Size", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(55.dp))
         Text("Seeders", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextSubtle, modifier = Modifier.width(45.dp), textAlign = TextAlign.End)
     }
 }
@@ -1422,7 +1422,7 @@ private fun TorrentSearchResultRow(
             text = formattedSize,
             fontSize = 11.sp,
             color = TextSubtle,
-            modifier = Modifier.width(45.dp)
+            modifier = Modifier.width(55.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
