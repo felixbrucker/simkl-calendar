@@ -41,6 +41,10 @@ sealed interface RelationType {
         override val key: String = "season $number"
         override val displayName: String = "Season $number"
     }
+    data object Parent : RelationType {
+        override val key: String = "parent"
+        override val displayName: String = "Parent"
+    }
     data object Unknown : RelationType {
         override val key: String = "unknown"
         override val displayName: String = "Unknown"
@@ -50,19 +54,22 @@ sealed interface RelationType {
         fun fromKey(key: String?): RelationType {
             if (key.isNullOrBlank()) return Unknown
             val trimmed = key.trim().lowercase()
+
             if (trimmed.startsWith("season")) {
                 val numStr = trimmed.substringAfter("season").trim()
                 val num = numStr.toIntOrNull() ?: 1
                 return Season(num)
             }
+
             return when (trimmed) {
-                "prequel" -> Prequel
-                "sequel" -> Sequel
-                "summary" -> Summary
-                "side story" -> SideStory
-                "alternative setting" -> AlternativeSetting
-                "same setting" -> SameSetting
-                "other" -> Other
+                Prequel.key -> Prequel
+                Sequel.key -> Sequel
+                Summary.key -> Summary
+                SideStory.key -> SideStory
+                AlternativeSetting.key -> AlternativeSetting
+                SameSetting.key -> SameSetting
+                Other.key -> Other
+                Parent.key -> Parent
                 else -> Unknown
             }
         }
