@@ -23,6 +23,7 @@ import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.PublicSimklApiService
 import com.felixbrucker.simklcalendar.data.util.DateUtil
 import com.felixbrucker.simklcalendar.di.ApplicationScope
+import com.felixbrucker.simklcalendar.extensions.onFirst
 import com.felixbrucker.simklcalendar.extensions.unescapeHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,17 +95,19 @@ class MediaRepository @Inject constructor(
     }
 
     fun getMediaItemStream(simklId: Int, mediaType: MediaType): Flow<MediaItemWithDetails?> {
-        externalScope.launch(Dispatchers.IO) {
-            try {
-                val cached = mediaItemDao.getMediaItem(simklId)
-                if (cached.isExpired()) {
-                    refreshMediaItem(simklId = simklId, mediaType = mediaType)
+        return mediaItemDao
+            .getMediaItemWithDetailsStream(simklId)
+            .onFirst { cached ->
+                externalScope.launch(Dispatchers.IO) {
+                    try {
+                        if (cached.isExpired()) {
+                            refreshMediaItem(simklId = simklId, mediaType = mediaType)
+                        }
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).e(e, "Failed to refresh MediaItem for simklId=$simklId")
+                    }
                 }
-            } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to refresh MediaItem for simklId=$simklId")
             }
-        }
-        return mediaItemDao.getMediaItemWithDetailsStream(simklId)
     }
 
     suspend fun refreshMediaItem(simklId: Int, mediaType: MediaType): MediaItemWithDetails = withContext(Dispatchers.IO) {
@@ -479,6 +482,6 @@ class MediaRepository @Inject constructor(
     }
 }
 
-fun MediaItem?.isExpired(): Boolean {
+fun MediaItemWithDetails?.isExpired(): Boolean {
     return this == null || Duration.between(lastUpdatedAt, Instant.now()).toHours() >= 24
 }
