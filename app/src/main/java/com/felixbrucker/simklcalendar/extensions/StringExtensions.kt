@@ -86,3 +86,12 @@ fun String.asSearchTitleWithSeason(season: Int, type: MediaType, settings: ItemD
         MediaType.MOVIE -> this
     }
 }
+
+private val seasonSuffixRegex = Regex("""(?i)[\s:-]*(?:\(season\s+\d+\)|season\s+\d+)\s*$""")
+fun String?.stripSeasonSuffix(): String? {
+    if (isNullOrBlank()) return null
+
+    return replace(seasonSuffixRegex, "")
+        .trim()
+        .ifBlank { null }
+}

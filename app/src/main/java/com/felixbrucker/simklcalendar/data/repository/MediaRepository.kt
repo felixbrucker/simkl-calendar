@@ -24,6 +24,7 @@ import com.felixbrucker.simklcalendar.data.network.PublicSimklApiService
 import com.felixbrucker.simklcalendar.data.util.DateUtil
 import com.felixbrucker.simklcalendar.di.ApplicationScope
 import com.felixbrucker.simklcalendar.extensions.onFirst
+import com.felixbrucker.simklcalendar.extensions.stripSeasonSuffix
 import com.felixbrucker.simklcalendar.extensions.unescapeHtml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -334,7 +335,11 @@ class MediaRepository @Inject constructor(
         val endYear = parseEndYear(details.yearStartEnd)
         val (seasonQuarter, seasonYear) = parseSeasonNameYear(details.seasonNameYear)
 
-        val (animeTitle, titleRomaji) = parseTitles(details.title, details.enTitle)
+        val (animeTitle, titleRomaji) = parseTitles(
+            details.title,
+            details.enTitle,
+            stripSeasonSuffix = true
+        )
 
         val seasonsCount = episodes.mapNotNull { it.season }
             .filter { it > 0 }
@@ -442,11 +447,19 @@ class MediaRepository @Inject constructor(
         )
     }
 
-    private fun parseTitles(rawTitle: String, rawEnTitle: String?): Pair<String, String?> {
-        val cleanedEn = stripSeasonSuffix(rawEnTitle?.ifBlank { null }?.unescapeHtml())
+    private fun parseTitles(
+        rawTitle: String,
+        rawEnTitle: String?,
+        stripSeasonSuffix: Boolean = false
+    ): Pair<String, String?> {
+        val cleanedEnTitle = if (stripSeasonSuffix) {
+            rawEnTitle?.stripSeasonSuffix()?.unescapeHtml()
+        } else {
+            rawEnTitle?.unescapeHtml()
+        }
         val cleanedTitle = rawTitle.unescapeHtml()
-        val title = cleanedEn ?: cleanedTitle
-        val titleRomaji = if (!cleanedEn.isNullOrBlank()) cleanedTitle else null
+        val title = cleanedEnTitle ?: cleanedTitle
+        val titleRomaji = if (!cleanedEnTitle.isNullOrBlank()) cleanedTitle else null
         return Pair(title, titleRomaji)
     }
 
@@ -473,12 +486,6 @@ class MediaRepository @Inject constructor(
         } else {
             Pair(null, seasonNameYear.toIntOrNull())
         }
-    }
-
-    private fun stripSeasonSuffix(title: String?): String? {
-        if (title.isNullOrBlank()) return null
-        val cleaned = title.replace(Regex("""(?i)[\s:-]*(?:\(season\s+\d+\)|season\s+\d+)\s*$"""), "").trim()
-        return cleaned.ifBlank { null }
     }
 }
 
