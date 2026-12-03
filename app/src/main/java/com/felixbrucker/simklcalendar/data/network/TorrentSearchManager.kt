@@ -16,9 +16,11 @@ import com.felixbrucker.simklcalendar.data.util.contains
 import com.felixbrucker.simklcalendar.extensions.asSearchTitleWithSeason
 import com.felixbrucker.simklcalendar.extensions.ensureAdded
 import com.felixbrucker.torrent_search_api.Category
+import com.felixbrucker.torrent_search_api.NekoBtProvider
 import com.felixbrucker.torrent_search_api.NyaaProvider
 import com.felixbrucker.torrent_search_api.OrderBy
 import com.felixbrucker.torrent_search_api.SearchResultItem
+import com.felixbrucker.torrent_search_api.TorrentProvider
 import com.felixbrucker.torrent_search_api.TpbProvider
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
@@ -26,7 +28,6 @@ import java.time.Instant
 import java.time.Instant.now
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
-
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,7 +44,15 @@ class TorrentSearchManager @Inject constructor(
     }
 
     private val nyaaProvider = NyaaProvider()
+    private val nekoBtProvider = NekoBtProvider()
     private val tpbProvider = TpbProvider()
+
+    private fun resolveProviders(mediaType: MediaType): List<TorrentProvider> {
+        val animeProviders = listOf(nyaaProvider, nekoBtProvider)
+        val videoProviders = listOf(tpbProvider)
+
+        return if (mediaType == MediaType.ANIME) animeProviders else videoProviders
+    }
 
     suspend fun search(
         item: CalendarItemWithWatchlist,
@@ -51,11 +60,12 @@ class TorrentSearchManager @Inject constructor(
     ): List<SearchResultItem> {
         val simklId = item.simklId
         val itemSettings = itemSettingsDao.getSettings(simklId)
+        val effectiveMediaType = itemSettings?.mediaTypeOverride ?: item.type
 
         return searchInternal(
             baseSearchTermBuilder = { makeItemSearchTerm(item, customTitle) },
             releaseDate = item.date,
-            mediaType = item.type,
+            mediaType = effectiveMediaType,
             itemSettings = itemSettings,
             isSeasonSearch = false,
             searchResultFilter = item.makeInvalidAnimeEpisodeFilter(),
@@ -71,6 +81,7 @@ class TorrentSearchManager @Inject constructor(
             ?: throw IllegalStateException("Watchlist item not found for simklId $simklId")
         val itemSettings = itemSettingsDao.getSettings(simklId)
         val itemDate = calendarDao.findLastItemForSimklIdInSeason(simklId, season)?.date ?: now()
+        val effectiveMediaType = itemSettings?.mediaTypeOverride ?: watchlistItem.type
 
         return searchInternal(
             baseSearchTermBuilder = {
@@ -82,7 +93,7 @@ class TorrentSearchManager @Inject constructor(
                 )
             },
             releaseDate = itemDate,
-            mediaType = watchlistItem.type,
+            mediaType = effectiveMediaType,
             itemSettings = itemSettings,
             isSeasonSearch = true,
         )
@@ -97,6 +108,14 @@ class TorrentSearchManager @Inject constructor(
         val baseItem = calendarDao.findFirstItemForSimklId(simklId)
         val itemSettings = itemSettingsDao.getSettings(simklId)
         val itemDate = baseItem?.date ?: now().minus(3, ChronoUnit.MONTHS)
+        val effectiveMediaType = itemSettings?.mediaTypeOverride ?: watchlistItem.type
+
+        val searchFilter = baseItem?.makeInvalidAnimeEpisodeFilter()
+            ?: effectiveMediaType.makeInvalidAnimeEpisodeFilter(
+                settings = itemSettings,
+                season = 1,
+                episode = 1,
+            )
 
         return searchInternal(
             baseSearchTermBuilder = {
@@ -109,15 +128,10 @@ class TorrentSearchManager @Inject constructor(
                 )
             },
             releaseDate = itemDate,
-            mediaType = watchlistItem.type,
+            mediaType = effectiveMediaType,
             itemSettings = itemSettings,
             isSeasonSearch = false,
-            searchResultFilter = baseItem?.makeInvalidAnimeEpisodeFilter()
-                ?: watchlistItem.type.makeInvalidAnimeEpisodeFilter(
-                    settings = itemSettings,
-                    season = 1,
-                    episode = 1,
-                ),
+            searchResultFilter = searchFilter,
         )
     }
 
@@ -154,27 +168,37 @@ class TorrentSearchManager @Inject constructor(
         val quality = itemSettings?.qualityOverride ?: globalQuality
         val term = if (quality.isNotEmpty()) "$baseTerm $quality" else baseTerm
 
-        val provider = if (mediaType == MediaType.ANIME) nyaaProvider else tpbProvider
-        val category = if (mediaType == MediaType.ANIME) Category.ANIME_ENGLISH_TRANSLATED else Category.VIDEO
-
-        Timber.tag(TAG).i("Searching provider ${provider.javaClass.simpleName} with term '$term'")
-
-        val rawResults = provider
-            .search(term = term, category = category, orderBy = OrderBy.SeederDescending)
-            .getOrThrow()
-            .results
-
+        val providers = resolveProviders(mediaType)
         val minSizeBytes = if (isSeasonSearch) prefs.seasonMinSizeBytes else prefs.singleItemMinSizeBytes
         val maxSizeBytes = if (isSeasonSearch) prefs.seasonMaxSizeBytes else prefs.singleItemMaxSizeBytes
 
-        val finalResults = rawResults
-            .excluding(ignoreKeywords)
-            .filterByReleaseDate(releaseDate, RELEASE_DATE_BUFFER_MONTHS)
-            .filterBySize(minSizeBytes, maxSizeBytes)
-            .sortedUsing(preferredKeywords)
-            .let { searchResultFilter(it) }
+        var finalResults: List<SearchResultItem> = emptyList()
 
-        Timber.tag(TAG).i("Torrent search returned ${finalResults.size} results for term '$term' (${rawResults.size} raw results)")
+        for (provider in providers) {
+            val category = if (provider.isAnimeProvider) Category.ANIME_ENGLISH_TRANSLATED else Category.VIDEO
+            val providerName = provider.javaClass.simpleName
+
+            Timber.tag(TAG).d("Searching provider $providerName with term '$term'")
+
+            val rawResults = provider
+                .search(term = term, category = category, orderBy = OrderBy.SeederDescending)
+                .getOrThrow()
+                .results
+
+            val results = rawResults
+                .excluding(ignoreKeywords)
+                .filterByReleaseDate(releaseDate, RELEASE_DATE_BUFFER_MONTHS)
+                .filterBySize(minSizeBytes, maxSizeBytes)
+                .sortedUsing(preferredKeywords)
+                .let { searchResultFilter(it) }
+
+            Timber.tag(TAG).i("Torrent search returned ${results.size} results from provider $providerName for term '$term' (${rawResults.size} raw results)")
+            if (results.isNotEmpty()) {
+                finalResults = results
+                break
+            }
+        }
+
         return finalResults
     }
 }
@@ -193,7 +217,9 @@ internal fun List<SearchResultItem>.filterBySize(
 // Only anime episode search terms are generic enough to match partially, filter out invalid
 // matches
 internal fun CalendarItemWithWatchlist.makeInvalidAnimeEpisodeFilter(): SearchResultFilter {
-    return type.makeInvalidAnimeEpisodeFilter(
+    val effectiveMediaType = downloadSettings?.mediaTypeOverride ?: type
+
+    return effectiveMediaType.makeInvalidAnimeEpisodeFilter(
         settings = downloadSettings,
         season = animeSeason ?: season ?: 1,
         episode = episodeNumber ?: 1
@@ -205,10 +231,11 @@ internal fun MediaType.makeInvalidAnimeEpisodeFilter(
     season: Int,
     episode: Int
 ): SearchResultFilter {
-    if (this != MediaType.ANIME) {
+    val effectiveMediaType = settings?.mediaTypeOverride ?: this
+    if (effectiveMediaType != MediaType.ANIME) {
         return { it }
     }
-    val keyword = Keyword.makeEpisodeVariant(season, episode, this, settings)
+    val keyword = Keyword.makeEpisodeVariant(season, episode, effectiveMediaType, settings)
 
     return { it.including(listOf(keyword)) }
 }
@@ -332,4 +359,8 @@ internal fun makeSeasonSearchTerm(
     return watchlistItem
         .getSearchTitle(settings)
         .asSearchTitleWithSeason(season, watchlistItem.type, settings)
+}
+
+private val TorrentProvider.isAnimeProvider: Boolean get() {
+    return this is NyaaProvider || this is NekoBtProvider
 }

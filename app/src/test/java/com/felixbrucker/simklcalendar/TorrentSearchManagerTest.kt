@@ -34,14 +34,17 @@ class TorrentSearchManagerTest {
         preferencesStateFlow.value = AutoDownloadPreferences()
 
         mockkConstructor(NyaaProvider::class)
+        mockkConstructor(NekoBtProvider::class)
         mockkConstructor(TpbProvider::class)
         coEvery { anyConstructed<NyaaProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
+        coEvery { anyConstructed<NekoBtProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
         coEvery { anyConstructed<TpbProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
     }
 
     @After
     fun tearDown() {
         unmockkConstructor(NyaaProvider::class)
+        unmockkConstructor(NekoBtProvider::class)
         unmockkConstructor(TpbProvider::class)
     }
 
@@ -446,5 +449,59 @@ class TorrentSearchManagerTest {
         coEvery { watchlistDao.getItem(999) } returns null
 
         manager.detectTorrents(999, "Title")
+    }
+
+    @Test
+    fun testFallbackToNextProviderWhenFirstProviderIsEmpty() = runTest {
+        val manager = TorrentSearchManager(calendarDao, watchlistDao, dao, autoDownloadRepository)
+        val calendarItem = CalendarItem("v2_500_1_1", 500, "Ep 1", 1, 1, Instant.now(), null, false, false)
+        val watchlistItem = TrackedWatchlistItem(500, MediaType.ANIME, "Anime Show", null, null)
+        val item = CalendarItemWithWatchlist(calendarItem, watchlistItem, null)
+
+        coEvery { anyConstructed<NyaaProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) } returns Result.success(
+            PaginatedSearchResult(emptyList(), 1, false)
+        )
+        val validResult = mockk<SearchResultItem>()
+        every { validResult.name } returns "Anime Show S01E01"
+        every { validResult.uploadedAt } returns Instant.now()
+        every { validResult.sizeInBytes } returns 500_000_000L
+
+        coEvery { anyConstructed<NekoBtProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) } returns Result.success(
+            PaginatedSearchResult(listOf(validResult), 1, false)
+        )
+
+        val results = manager.search(item)
+
+        assertEquals(1, results.size)
+        assertEquals("Anime Show S01E01", results[0].name)
+        coVerify { anyConstructed<NyaaProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) }
+        coVerify { anyConstructed<NekoBtProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) }
+    }
+
+    @Test
+    fun testTvShowWithMediaTypeOverrideUsesAnimeProviderAndCategoryAndFilter() = runTest {
+        val customSettings = ItemDownloadSettings(
+            simklId = 100,
+            mediaTypeOverride = MediaType.ANIME
+        )
+        coEvery { dao.getSettings(100) } returns customSettings
+        val manager = TorrentSearchManager(calendarDao, watchlistDao, dao, autoDownloadRepository)
+        val calendarItem = CalendarItem("v2_100_1_1", 100, "Pilot", 1, 1, Instant.now(), null, true, false)
+        val watchlistItem = TrackedWatchlistItem(100, MediaType.TV, "Test Show", null, null)
+        val item = CalendarItemWithWatchlist(calendarItem, watchlistItem, null, customSettings)
+
+        val validResult = mockk<SearchResultItem>()
+        every { validResult.name } returns "Test Show S01E01"
+        every { validResult.uploadedAt } returns Instant.now()
+        every { validResult.sizeInBytes } returns 500_000_000L
+
+        coEvery { anyConstructed<NyaaProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) } returns Result.success(
+            PaginatedSearchResult(listOf(validResult), 1, false)
+        )
+
+        val results = manager.search(item)
+
+        assertEquals(1, results.size)
+        coVerify { anyConstructed<NyaaProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) }
     }
 }

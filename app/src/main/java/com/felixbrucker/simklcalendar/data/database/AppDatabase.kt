@@ -61,7 +61,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         RecommendedMediaItem::class,
         MediaItemGenre::class,
     ],
-    version = 46,
+    version = 47,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 7, to = 8),
@@ -98,6 +98,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         AutoMigration(from = 43, to = 44),
         AutoMigration(from = 44, to = 45),
         AutoMigration(from = 45, to = 46, spec = Migration45To46::class),
+        AutoMigration(from = 46, to = 47),
     ]
 )
 @TypeConverters(Converters::class)

@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import com.felixbrucker.simklcalendar.data.model.EpisodeSearchStyle
+import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.squareup.moshi.JsonClass
 
 @Entity(
@@ -28,5 +29,6 @@ data class ItemDownloadSettings(
     val titleOverride: String? = null,
     val seasonOverrides: Map<Int, Int>? = null,
     val downloadSubdirectoryOverride: String? = null,
-    val episodeSearchStyle: EpisodeSearchStyle? = null
+    val episodeSearchStyle: EpisodeSearchStyle? = null,
+    val mediaTypeOverride: MediaType? = null
 )

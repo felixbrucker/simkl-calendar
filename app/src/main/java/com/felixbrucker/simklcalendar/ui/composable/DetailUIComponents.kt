@@ -1057,6 +1057,16 @@ fun DownloadSettingsCard(
                 )
             }
 
+            // Media Type Override
+            Spacer(modifier = Modifier.height(16.dp))
+            MediaTypeOverrideSection(
+                simklId = simklId,
+                defaultMediaType = mediaType,
+                itemSettings = itemSettings,
+                isDownloaderInstalled = isDownloaderInstalled,
+                onSaveItemDownloadSettings = onSaveItemDownloadSettings
+            )
+
             // Season Overrides
             if (mediaType != MediaType.MOVIE) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1238,6 +1248,70 @@ private fun DownloadSubdirectoryChipList(
                 label = { Text(subdir, fontSize = 11.sp) },
                 enabled = isDownloaderInstalled
             )
+        }
+    }
+}
+
+@Composable
+private fun MediaTypeOverrideSection(
+    simklId: Int,
+    defaultMediaType: MediaType,
+    itemSettings: ItemDownloadSettings?,
+    isDownloaderInstalled: Boolean,
+    onSaveItemDownloadSettings: (ItemDownloadSettings) -> Unit,
+) {
+    var mediaTypeExpanded by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Download Media Type", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Treat item as specific media type for searching.", color = TextSubtle, fontSize = 11.sp)
+        }
+        Box {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = SurfaceDark,
+                border = BorderStroke(1.dp, OutlineVariant),
+                modifier = Modifier.clickable(enabled = isDownloaderInstalled) { mediaTypeExpanded = true }
+            ) {
+                val label = itemSettings?.mediaTypeOverride?.displayName ?: "Default (${defaultMediaType.displayName})"
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = label,
+                        color = if (itemSettings?.mediaTypeOverride != null) PurpleLight else Color.White,
+                        fontSize = 12.sp
+                    )
+                    Icon(
+                        Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = if (itemSettings?.mediaTypeOverride != null) PurpleLight else Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = mediaTypeExpanded,
+                onDismissRequest = { mediaTypeExpanded = false },
+                modifier = Modifier.background(SurfaceContainer)
+            ) {
+                val options = listOf<MediaType?>(null) + (MediaType.entries - defaultMediaType)
+                options.forEach { value ->
+                    val itemLabel = value?.displayName ?: "Default"
+                    DropdownMenuItem(
+                        text = { Text(itemLabel, color = Color.White, fontSize = 14.sp) },
+                        onClick = {
+                            onSaveItemDownloadSettings(
+                                (itemSettings ?: ItemDownloadSettings(simklId)).copy(mediaTypeOverride = value)
+                            )
+                            mediaTypeExpanded = false
+                        }
+                    )
+                }
+            }
         }
     }
 }
