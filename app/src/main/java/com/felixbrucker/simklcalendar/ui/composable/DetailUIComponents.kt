@@ -145,6 +145,7 @@ import com.felixbrucker.simklcalendar.ui.theme.YellowAccent
 import com.felixbrucker.simklcalendar.ui.theme.YellowWarning
 import com.felixbrucker.torrent_search_api.SearchResultItem
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @Composable
 fun SeasonOverrideDialog(
@@ -854,6 +855,7 @@ fun DownloadSettingsCard(
     availableSubdirectories: List<String>,
     onSaveItemDownloadSettings: (ItemDownloadSettings) -> Unit,
     onSearchTorrents: (suspend (String) -> List<SearchResultItem>),
+    onError: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val mediaType = watchlistItem.type
@@ -1053,6 +1055,7 @@ fun DownloadSettingsCard(
                         onSaveItemDownloadSettings((itemSettings ?: ItemDownloadSettings(simklId)).copy(titleOverride = detectedTitle.trim().takeIf { it.isNotBlank() }))
                         showDetectDialog = false
                     },
+                    onError = onError,
                     onDismiss = { showDetectDialog = false }
                 )
             }
@@ -1516,6 +1519,7 @@ fun DetectTitleDialog(
     animeSeason: Int?,
     onSearchTorrents: (suspend (String) -> List<SearchResultItem>),
     onSave: (String) -> Unit,
+    onError: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var titleInput by remember { mutableStateOf(initialTitle) }
@@ -1539,8 +1543,15 @@ fun DetectTitleDialog(
         if (effectiveTitle.isNotBlank()) {
             coroutineScope.launch {
                 isLoading = true
-                results = onSearchTorrents(effectiveTitle)
-                isLoading = false
+                try {
+                    results = onSearchTorrents(effectiveTitle)
+                } catch (e: Exception) {
+                    Timber.tag("DetectTitleDialog").e(e, "Error searching torrents")
+                    results = emptyList()
+                    onError(e.message ?: "Error searching torrents")
+                } finally {
+                    isLoading = false
+                }
             }
         }
     }
@@ -1704,6 +1715,7 @@ fun ManualSearchDialog(
     dialogTitle: String = "Search Torrents Manually",
     onPerformSearch: (suspend (title: String) -> List<SearchResultItem>),
     onSelectResult: (SearchResultItem) -> Unit,
+    onError: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var titleInput by remember { mutableStateOf(initialTitle) }
@@ -1725,8 +1737,15 @@ fun ManualSearchDialog(
             }
             coroutineScope.launch {
                 isLoading = true
-                results = onPerformSearch(searchTitle)
-                isLoading = false
+                try {
+                    results = onPerformSearch(searchTitle)
+                } catch (e: Exception) {
+                    Timber.tag("ManualSearchDialog").e(e, "Error performing manual torrent search")
+                    results = emptyList()
+                    onError(e.message ?: "Error searching torrents")
+                } finally {
+                    isLoading = false
+                }
             }
         }
     }

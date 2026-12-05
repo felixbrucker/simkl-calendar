@@ -405,6 +405,7 @@ fun MediaItemDetailScreen(
                                 availableSubdirectories = availableSubdirectories,
                                 onSaveItemDownloadSettings = { viewModel.saveItemDownloadSettings(it) },
                                 onSearchTorrents = { term -> viewModel.detectTorrents(simklId = simklId, customTitle = term) },
+                                onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
@@ -442,6 +443,7 @@ fun MediaItemDetailScreen(
                             }
                         )
                     },
+                    onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                     onDismiss = { viewModel.setManualSearchSeason(null) }
                 )
             }
@@ -473,6 +475,7 @@ fun MediaItemDetailScreen(
                             }
                         )
                     },
+                    onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                     onDismiss = { viewModel.setMovieManualSearchOpen(false) }
                 )
             }
@@ -504,6 +507,7 @@ fun MediaItemDetailScreen(
                             }
                         )
                     },
+                    onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                     onDismiss = { viewModel.setManualSearchCalendarItem(null) }
                 )
             }

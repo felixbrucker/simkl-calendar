@@ -558,6 +558,7 @@ fun ReleaseDetailScreen(
                         availableSubdirectories = availableSubdirectories,
                         onSaveItemDownloadSettings = { viewModel.saveItemDownloadSettings(it) },
                         onSearchTorrents = { term -> viewModel.detectTorrents(simklId = activeItem.simklId, customTitle = term) },
+                        onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
                     )
                 }
@@ -595,6 +596,7 @@ fun ReleaseDetailScreen(
                         }
                     )
                 },
+                onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                 onDismiss = { showEpisodeManualSearchDialog = false }
             )
         }
@@ -626,6 +628,7 @@ fun ReleaseDetailScreen(
                         }
                     )
                 },
+                onError = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                 onDismiss = { manualSearchSeasonNum = null }
             )
         }
