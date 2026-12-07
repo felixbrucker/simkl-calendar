@@ -61,7 +61,7 @@ class SimklApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         Timber.plant(appLogTree)
-        Timber.tag(TAG).i("SimklApplication initialized")
+        Timber.tag(TAG).d("SimklApplication initialized")
 
         applicationScope.launch {
             appSettingsRepo.preferencesFlow

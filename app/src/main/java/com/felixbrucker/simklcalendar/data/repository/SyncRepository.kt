@@ -56,6 +56,7 @@ internal data class SyncResult(
     val hasCalendarItemChanges: Boolean = false,
     val hasWantedItems: Boolean = false,
     val newlyCreatedWatchlistItemIds: Set<Int> = emptySet(),
+    val metrics: List<Pair<String, Int>> = emptyList(),
 )
 
 private data class SyncItemDetailResult(
@@ -67,6 +68,13 @@ private data class FetchedCalendarJson(
     val mediaType: MediaType,
     val relevantEntries: List<SimklV2CalendarEntry>,
     val metadataMap: Map<String, SimklV2Metadata>
+)
+
+private data class BackfillStepResult(
+    val hasCalendarItemChanges: Boolean,
+    val hasWantedItems: Boolean,
+    val insertedCalendarItems: Int,
+    val updatedCalendarItems: Int,
 )
 
 
@@ -98,15 +106,27 @@ class SyncRepository @Inject constructor(
         private const val TAG = "SyncRepository"
     }
 
+    private fun logSyncResult(stepName: String, metrics: List<Pair<String, Int>>, isInfo: Boolean = false) {
+        val activeChanges = metrics.filter { it.second > 0 }.map { "${it.first}=${it.second}" }
+        val summary = if (activeChanges.isEmpty()) "no changes" else activeChanges.joinToString(", ")
+        val message = "$stepName sync completed ($summary)"
+        if (isInfo) {
+            Timber.tag(TAG).i(message)
+        } else {
+            Timber.tag(TAG).d(message)
+        }
+    }
+
     suspend fun syncCalendar(force: Boolean = false) = withContext(Dispatchers.IO) {
         val token = tokenDao.getActiveToken()
         if (token == null || token.accessToken.isEmpty()) {
-            Timber.tag(TAG).w("Skipping syncCalendar: user is not authenticated")
+            Timber.tag(TAG).w("Skipping calendar sync: user is not authenticated")
             return@withContext
         }
+        Timber.tag(TAG).v("Starting calendar sync (force=$force)...")
         val watchlistSyncResult = syncWatchlist(forceFullSync = force)
         val detailsSyncResult = syncWatchlistItemDetails(force = force)
-        refreshTrackedMediaItems()
+        val refreshMetrics = refreshTrackedMediaItems()
         val lastJsonSyncTimestamp = syncMetadataRepo.preferencesFlow.first().lastCalendarJsonSync
         val newlyCreatedIds = watchlistSyncResult.newlyCreatedWatchlistItemIds
         val forceCalendarJsonSync = force || newlyCreatedIds.isNotEmpty()
@@ -125,6 +145,19 @@ class SyncRepository @Inject constructor(
         if (watchlistSyncResult.hasCalendarItemChanges || detailsSyncResult.hasCalendarItemChanges || calendarJsonSyncResult.hasCalendarItemChanges || backfillSyncResult.hasCalendarItemChanges) {
             alarmScheduler.scheduleAllItemsAiredAlarms()
         }
+
+        val allMetrics = watchlistSyncResult.metrics +
+            detailsSyncResult.metrics +
+            refreshMetrics +
+            calendarJsonSyncResult.metrics +
+            backfillSyncResult.metrics
+
+        val aggregatedMetrics = allMetrics
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, values) -> values.sum() }
+            .toList()
+
+        logSyncResult("Calendar", aggregatedMetrics, isInfo = true)
     }
 
     /**
@@ -135,11 +168,19 @@ class SyncRepository @Inject constructor(
     internal suspend fun syncWatchlist(forceFullSync: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
         val token = tokenDao.getActiveToken()
         if (token == null || token.accessToken.isEmpty()) {
-            Timber.tag(TAG).w("Skipping syncWatchlist: user is not authenticated")
+            Timber.tag(TAG).w("Skipping watchlist sync: user is not authenticated")
             return@withContext SyncResult()
         }
+        Timber.tag(TAG).v("Starting watchlist sync (forceFullSync=$forceFullSync)...")
         var changesDetected = false
         val newlyCreatedIds = mutableSetOf<Int>()
+
+        var syncedItemsCount = 0
+        var insertedTrackedCount = 0
+        var updatedTrackedCount = 0
+        var deletedTrackedCount = 0
+        var insertedWatchedCount = 0
+        var deletedWatchedCount = 0
 
         try {
             // Phase 1: Check /sync/activities to see if any library changes occurred
@@ -151,7 +192,7 @@ class SyncRepository @Inject constructor(
             val shouldFetchDeltas = savedTimestamp == null || (currentActivitiesTimestamp != null && currentActivitiesTimestamp != savedTimestamp)
 
             if (shouldFetchDeltas) {
-                Timber.tag(TAG).i("Watchlist Sync: Calling /sync/all-items (forceFullSync=$forceFullSync, saved=$savedTimestamp, current=$currentActivitiesTimestamp)")
+                Timber.tag(TAG).v("Fetching watchlist deltas from /sync/all-items (forceFullSync=$forceFullSync, saved=$savedTimestamp, current=$currentActivitiesTimestamp)")
 
                 val syncResponse = authenticatedSimklApiService.getSyncAllItems(
                     dateFrom = savedTimestamp,
@@ -251,27 +292,29 @@ class SyncRepository @Inject constructor(
                     )
                 }
 
+                syncedItemsCount = allWatchlistItems.size
                 if (allWatchlistItems.isNotEmpty()) {
                     if (savedTimestamp == null) {
                         watchlistItemDao.clearAll()
                     }
                     watchlistItemDao.insertWatchlistItems(allWatchlistItems)
-                    Timber.tag(TAG).i("Synced ${allWatchlistItems.size} WatchlistItem entries into DB")
+                    Timber.tag(TAG).v("Inserted ${allWatchlistItems.size} watchlist items into DB")
                 }
 
-
                 // Remove tracked items no longer in user's active watchlist
+                deletedTrackedCount = trackedToDelete.size
                 if (trackedToDelete.isNotEmpty()) {
                     for (simklId in trackedToDelete) {
                         watchlistDao.deleteItem(simklId)
                     }
-                    Timber.tag(TAG).d("Deleted ${trackedToDelete.size} untracked watchlist items from DB")
+                    Timber.tag(TAG).v("Deleted ${trackedToDelete.size} untracked watchlist items from DB")
                 }
 
+                insertedTrackedCount = trackedToInsert.size
                 if (trackedToInsert.isNotEmpty()) {
                     watchlistDao.insertItems(trackedToInsert.values.toList())
                     newlyCreatedIds.addAll(trackedToInsert.keys)
-                    Timber.tag(TAG).d("Inserted ${trackedToInsert.size} new tracked watchlist items into DB")
+                    Timber.tag(TAG).v("Inserted ${trackedToInsert.size} new tracked watchlist items into DB")
 
                     // Initialize default notification settings for newly inserted shows
                     try {
@@ -294,9 +337,10 @@ class SyncRepository @Inject constructor(
                         Timber.tag(TAG).e(e, "Error initializing default notification settings")
                     }
                 }
+                updatedTrackedCount = trackedToUpdate.size
                 if (trackedToUpdate.isNotEmpty()) {
                     watchlistDao.updateItems(trackedToUpdate.values.toList())
-                    Timber.tag(TAG).d("Updated ${trackedToUpdate.size} changed tracked watchlist items in DB")
+                    Timber.tag(TAG).v("Updated ${trackedToUpdate.size} tracked watchlist items in DB")
                 }
 
                 if (savedTimestamp == null) {
@@ -317,6 +361,7 @@ class SyncRepository @Inject constructor(
                         allWatchedToRemove.addAll(watchedToRemove)
                     }
 
+                    deletedWatchedCount = allWatchedToRemove.size
                     if (allWatchedToRemove.isNotEmpty()) {
                         watchedDao.deleteWatchedEpisodes(allWatchedToRemove)
                         for (removed in allWatchedToRemove) {
@@ -327,10 +372,11 @@ class SyncRepository @Inject constructor(
                                 watchedAt = null
                             )
                         }
-                        Timber.tag(TAG).d("Removed ${allWatchedToRemove.size} WatchedEpisode entities not present in API response")
+                        Timber.tag(TAG).v("Deleted ${allWatchedToRemove.size} watched episodes from DB")
                     }
                 }
 
+                insertedWatchedCount = newWatchedEpisodes.size
                 if (newWatchedEpisodes.isNotEmpty()) {
                     watchedDao.insertWatchedEpisodes(newWatchedEpisodes)
                     for (watched in newWatchedEpisodes) {
@@ -341,6 +387,7 @@ class SyncRepository @Inject constructor(
                             watchedAt = watched.watchedAt
                         )
                     }
+                    Timber.tag(TAG).v("Inserted ${newWatchedEpisodes.size} watched episodes into DB")
                 }
 
                 if (!currentActivitiesTimestamp.isNullOrEmpty()) {
@@ -348,7 +395,7 @@ class SyncRepository @Inject constructor(
                 }
                 changesDetected = true
             } else {
-                Timber.tag(TAG).i("Watchlist Sync: /sync/activities timestamp unchanged ($savedTimestamp), skipping /sync/all-items")
+                Timber.tag(TAG).v("Watchlist /sync/activities timestamp unchanged ($savedTimestamp), skipping delta fetch")
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error during watchlist sync")
@@ -357,13 +404,26 @@ class SyncRepository @Inject constructor(
         // Automatic cleanup of old watched calendar items (> 30 days)
         cleanupOldWatchedCalendarItems()
 
+        val metrics = listOf(
+            "synced_items" to syncedItemsCount,
+            "inserted_tracked_items" to insertedTrackedCount,
+            "updated_tracked_items" to updatedTrackedCount,
+            "deleted_tracked_items" to deletedTrackedCount,
+            "inserted_watched_episodes" to insertedWatchedCount,
+            "deleted_watched_episodes" to deletedWatchedCount,
+        )
+
+        logSyncResult("Watchlist", metrics, isInfo = false)
+
         SyncResult(
             hasWatchlistItemChanges = changesDetected,
             newlyCreatedWatchlistItemIds = newlyCreatedIds,
+            metrics = metrics,
         )
     }
 
     suspend fun syncTrending(force: Boolean = false) = withContext(Dispatchers.IO) {
+        Timber.tag(TAG).v("Starting trending sync (force=$force)...")
         val oneHourMillis = 60 * 60 * 1000L
         val nowMillis = System.currentTimeMillis()
         val mediaTypes = listOf(
@@ -377,7 +437,7 @@ class SyncRepository @Inject constructor(
         val trendingPeriod = appSettings.trendingPeriod
         val semaphore = Semaphore(16)
 
-        coroutineScope {
+        val results = coroutineScope {
             mediaTypes.map { (typeKey, mediaType) ->
                 async {
                     val lastSyncKey = "trending_last_mod_${trendingPeriod}_$typeKey"
@@ -390,7 +450,7 @@ class SyncRepository @Inject constructor(
 
                     val isOverOneHour = (nowMillis - lastSyncTimestamp) >= oneHourMillis
                     if (lastSyncTimestamp > 0L && !isOverOneHour) {
-                        return@async
+                        return@async Triple(0, 0, 0)
                     }
 
                     val response = semaphore.withPermit {
@@ -403,15 +463,15 @@ class SyncRepository @Inject constructor(
 
                     if (response.code() == 304) {
                         syncMetadataRepo.setTrendingLastModifiedAt(lastSyncKey, nowMillis)
-                        return@async
+                        return@async Triple(0, 0, 0)
                     }
 
                     if (!response.isSuccessful) {
                         Timber.tag(TAG).w("HTTP ${response.code()} for trending $typeKey")
-                        return@async
+                        return@async Triple(0, 0, 0)
                     }
 
-                    val trendingItems = response.body() ?: return@async
+                    val trendingItems = response.body() ?: return@async Triple(0, 0, 0)
 
                     val responseHeader = response.headers()["Last-Modified"]
                     val parsedHeaderMillis = DateUtil.parseHttpDateToMillis(responseHeader) ?: nowMillis
@@ -427,6 +487,9 @@ class SyncRepository @Inject constructor(
                     }
 
                     trendingEntryDao.replaceTrendingEntriesForType(mediaType, entries)
+                    if (entries.isNotEmpty()) {
+                        Timber.tag(TAG).v("Replaced ${entries.size} trending entries for $mediaType in DB")
+                    }
 
                     // 1. Immediately refresh expired MediaItems for this mediaType concurrently
                     // using the shared semaphore
@@ -460,6 +523,7 @@ class SyncRepository @Inject constructor(
 
                     // 3. Insert ALL unseen trending items into seen_trending_items (independent of watchlist)
                     val unseenSimklIds = trendingEntryDao.getUnseenTrendingSimklIds(mediaType)
+                    var insertedSeenCount = 0
                     if (unseenSimklIds.isNotEmpty()) {
                         val nowInstant = Instant.ofEpochMilli(nowMillis)
                         val seenItems = unseenSimklIds.map { simklId ->
@@ -470,17 +534,38 @@ class SyncRepository @Inject constructor(
                             )
                         }
                         seenTrendingItemDao.insertSeenTrendingItems(seenItems)
+                        insertedSeenCount = seenItems.size
+                        Timber.tag(TAG).v("Inserted ${seenItems.size} seen trending items into DB")
                     }
 
                     // 4. Post notifications for unseen + untracked items
+                    var postedNotifCount = 0
                     if (shouldNotify && untrackedItems.isNotEmpty()) {
                         for (untrackedItem in untrackedItems) {
                             notificationManager.showTrendingNotification(untrackedItem)
                         }
+                        postedNotifCount = untrackedItems.size
+                        Timber.tag(TAG).v("Posted ${untrackedItems.size} trending notifications for $mediaType")
                     }
+
+                    Triple(entries.size, insertedSeenCount, postedNotifCount)
                 }
             }.awaitAll()
         }
+
+        val totalReplaced = results.sumOf { it.first }
+        val totalSeen = results.sumOf { it.second }
+        val totalNotifications = results.sumOf { it.third }
+
+        logSyncResult(
+            stepName = "Trending",
+            metrics = listOf(
+                "replaced_trending_entries" to totalReplaced,
+                "inserted_seen_trending_items" to totalSeen,
+                "posted_trending_notifications" to totalNotifications,
+            ),
+            isInfo = true
+        )
     }
 
 
@@ -490,10 +575,12 @@ class SyncRepository @Inject constructor(
      * Skips inserting episodes that were already watched over a month ago to prevent calendar backlog clutter.
      */
     internal suspend fun syncCalendarJsons(forceFullSync: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        Timber.tag(TAG).v("Starting calendar JSONs sync (forceFullSync=$forceFullSync)...")
         // 1. Load local tracked items (IDs only for filtering)
         val allTrackedIds = watchlistDao.getAllTrackedIds().toSet()
         if (allTrackedIds.isEmpty()) {
-            Timber.tag(TAG).i("No tracked items in watchlist, skipping calendar json sync.")
+            Timber.tag(TAG).v("No tracked items in watchlist, skipping calendar JSONs sync")
+            logSyncResult("Calendar JSONs", emptyList(), isInfo = false)
             return@withContext SyncResult()
         }
 
@@ -793,33 +880,39 @@ class SyncRepository @Inject constructor(
 
         if (trackedToUpdate.isNotEmpty()) {
             watchlistDao.updateItems(trackedToUpdate.values.toList())
-            Timber.tag(TAG).d("Updated ${trackedToUpdate.size} changed tracked watchlist items with metadata in DB")
+            Timber.tag(TAG).v("Updated ${trackedToUpdate.size} tracked watchlist items with metadata in DB")
         }
 
         if (itemsToInsert.isNotEmpty()) {
             calendarDao.insertCalendarItems(itemsToInsert.values.toList())
             calendarDao.insertLocalItemStates(localStatesToInsert)
+            Timber.tag(TAG).v("Inserted ${itemsToInsert.size} calendar items into DB")
         }
 
         if (itemsToUpdate.isNotEmpty()) {
             calendarDao.updateCalendarItems(itemsToUpdate.values.toList())
+            Timber.tag(TAG).v("Updated ${itemsToUpdate.size} calendar items in DB")
         }
 
         // Cleanup any old watched items from calendar table
         cleanupOldWatchedCalendarItems()
 
         val totalCalendarItemDbChanges = itemsToInsert.size + itemsToUpdate.size
-        if (totalCalendarItemDbChanges == 0) {
-            Timber.tag(TAG).i("Calendar sync complete: no changes detected, skipped DB writes")
-        } else {
-            Timber.tag(TAG).i("Calendar sync complete: applied $totalCalendarItemDbChanges DB mutations (${itemsToInsert.size} inserted, ${itemsToUpdate.size} updated)")
-        }
+
+        val metrics = listOf(
+            "inserted_calendar_items" to itemsToInsert.size,
+            "updated_calendar_items" to itemsToUpdate.size,
+            "updated_tracked_items" to trackedToUpdate.size,
+        )
+
+        logSyncResult("Calendar JSONs", metrics, isInfo = false)
 
         syncMetadataRepo.setLastCalendarJsonSync(nowMillis)
 
         SyncResult(
             hasCalendarItemChanges = totalCalendarItemDbChanges > 0,
             hasWantedItems = localStatesToInsert.any { it.mediaStatus == MediaStatus.WANTED },
+            metrics = metrics,
         )
     }
 
@@ -834,22 +927,34 @@ class SyncRepository @Inject constructor(
         lastSyncTimestamp: Long,
         targetSimklIds: Set<Int> = emptySet()
     ): SyncResult = withContext(Dispatchers.IO) {
+        Timber.tag(TAG).v("Starting backfill sync (targetSimklIdsCount=${targetSimklIds.size})...")
         val userToken = tokenDao.getActiveToken()
-        if (userToken == null || userToken.accessToken.isEmpty()) return@withContext SyncResult()
+        if (userToken == null || userToken.accessToken.isEmpty()) {
+            Timber.tag(TAG).w("Skipping backfill sync: user is not authenticated")
+            return@withContext SyncResult()
+        }
 
         val allTrackedIds = watchlistDao.getTrackedIdsByTypes(listOf(MediaType.TV, MediaType.ANIME))
-        if (allTrackedIds.isEmpty()) return@withContext SyncResult()
+        if (allTrackedIds.isEmpty()) {
+            return@withContext SyncResult()
+        }
 
+        var backfillRan = false
         var hasCalendarItemChanges = false
         var hasWantedItems = false
+        var totalInserted = 0
+        var totalUpdated = 0
 
         if (targetSimklIds.isNotEmpty()) {
             val targetedIds = allTrackedIds.filter { it in targetSimklIds }
             if (targetedIds.isNotEmpty()) {
-                Timber.tag(TAG).i("Starting targeted backfill for ${targetedIds.size} shows...")
+                Timber.tag(TAG).v("Starting targeted backfill for ${targetedIds.size} shows...")
                 val targetedResult = performBackfillForShows(targetedIds)
+                backfillRan = true
                 hasCalendarItemChanges = targetedResult.hasCalendarItemChanges
                 hasWantedItems = targetedResult.hasWantedItems
+                totalInserted += targetedResult.insertedCalendarItems
+                totalUpdated += targetedResult.updatedCalendarItems
             }
         }
 
@@ -867,10 +972,22 @@ class SyncRepository @Inject constructor(
 
         // Logic: Sync when month changed AND more than 1 day since last sync
         if (sameMonth || !moreThanOneDayAgo) {
-            Timber.tag(TAG).i("Full backfill skipped: same month or < 1 day since last sync")
+            Timber.tag(TAG).v("Full backfill skipped: same month or < 1 day since last sync")
+            val metrics = if (backfillRan) {
+                listOf(
+                    "inserted_calendar_items" to totalInserted,
+                    "updated_calendar_items" to totalUpdated,
+                )
+            } else {
+                emptyList()
+            }
+            if (backfillRan) {
+                logSyncResult("Backfill", metrics, isInfo = false)
+            }
             return@withContext SyncResult(
                 hasCalendarItemChanges = hasCalendarItemChanges,
                 hasWantedItems = hasWantedItems,
+                metrics = metrics,
             )
         }
 
@@ -880,20 +997,37 @@ class SyncRepository @Inject constructor(
             allTrackedIds
         }
         if (remainingIds.isNotEmpty()) {
-            Timber.tag(TAG).i("Starting backfill for ${remainingIds.size} shows...")
+            Timber.tag(TAG).v("Starting backfill for ${remainingIds.size} shows...")
             val remainingResult = performBackfillForShows(remainingIds)
+            backfillRan = true
             hasCalendarItemChanges = hasCalendarItemChanges || remainingResult.hasCalendarItemChanges
             hasWantedItems = hasWantedItems || remainingResult.hasWantedItems
+            totalInserted += remainingResult.insertedCalendarItems
+            totalUpdated += remainingResult.updatedCalendarItems
+        }
+
+        val metrics = if (backfillRan) {
+            listOf(
+                "inserted_calendar_items" to totalInserted,
+                "updated_calendar_items" to totalUpdated,
+            )
+        } else {
+            emptyList()
+        }
+
+        if (backfillRan) {
+            logSyncResult("Backfill", metrics, isInfo = false)
         }
 
         SyncResult(
             hasCalendarItemChanges = hasCalendarItemChanges,
             hasWantedItems = hasWantedItems,
+            metrics = metrics,
         )
     }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    private suspend fun performBackfillForShows(trackedIds: List<Int>): SyncResult {
+    private suspend fun performBackfillForShows(trackedIds: List<Int>): BackfillStepResult {
         val now = Instant.now()
         val autoDownloadPrefs = autoDownloadRepo.preferencesFlow.first()
         var hasCalendarItemChanges = false
@@ -1020,10 +1154,12 @@ class SyncRepository @Inject constructor(
                 calendarDao.insertCalendarItems(itemsToInsert.values.toList())
                 calendarDao.insertLocalItemStates(localStatesToInsert)
                 totalInserted += itemsToInsert.size
+                Timber.tag(TAG).v("Inserted ${itemsToInsert.size} backfilled calendar items into DB")
             }
             if (itemsToUpdate.isNotEmpty()) {
                 calendarDao.updateCalendarItems(itemsToUpdate.values.toList())
                 totalUpdated += itemsToUpdate.size
+                Timber.tag(TAG).v("Updated ${itemsToUpdate.size} backfilled calendar items in DB")
             }
 
             if (itemsToInsert.isNotEmpty() || itemsToUpdate.isNotEmpty()) {
@@ -1034,19 +1170,11 @@ class SyncRepository @Inject constructor(
             }
         }
 
-        val totalMutations = totalInserted + totalUpdated
-        if (totalMutations == 0) {
-            Timber.tag(TAG).i("Backfill complete: no changes detected, skipped DB writes")
-        } else {
-            Timber.tag(TAG).i(
-                "Backfill complete: applied $totalMutations DB mutations " +
-                    "($totalInserted inserted, $totalUpdated updated)"
-            )
-        }
-
-        return SyncResult(
+        return BackfillStepResult(
             hasCalendarItemChanges = hasCalendarItemChanges,
             hasWantedItems = hasWantedItems,
+            insertedCalendarItems = totalInserted,
+            updatedCalendarItems = totalUpdated,
         )
     }
 
@@ -1056,6 +1184,7 @@ class SyncRepository @Inject constructor(
      * Processes each media type sequentially to avoid loading all items into memory at once.
      */
     internal suspend fun syncWatchlistItemDetails(force: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        Timber.tag(TAG).v("Starting watchlist item details sync (force=$force)...")
         val now = Instant.now()
         val cutoff = now.minus(7, ChronoUnit.DAYS)
 
@@ -1069,6 +1198,8 @@ class SyncRepository @Inject constructor(
 
         val allCandidateIds = candidateIdsByType.values.flatten()
         if (allCandidateIds.isEmpty()) {
+            Timber.tag(TAG).v("No watchlist items needing details sync")
+            logSyncResult("Watchlist item details", emptyList(), isInfo = false)
             return@withContext SyncResult()
         }
 
@@ -1226,16 +1357,18 @@ class SyncRepository @Inject constructor(
 
         if (trackedToUpdate.isNotEmpty()) {
             watchlistDao.updateItems(trackedToUpdate.values.toList())
-            Timber.tag(TAG).d("Updated ${trackedToUpdate.size} watchlist items with details in DB")
+            Timber.tag(TAG).v("Updated ${trackedToUpdate.size} tracked watchlist items with details in DB")
         }
 
         if (itemsToInsert.isNotEmpty()) {
             calendarDao.insertCalendarItems(itemsToInsert.values.toList())
             calendarDao.insertLocalItemStates(localStatesToInsert)
+            Timber.tag(TAG).v("Inserted ${itemsToInsert.size} calendar items into DB")
         }
 
         if (itemsToUpdate.isNotEmpty()) {
             calendarDao.updateCalendarItems(itemsToUpdate.values.toList())
+            Timber.tag(TAG).v("Updated ${itemsToUpdate.size} calendar items in DB")
         }
 
         if (successfullySyncedIds.isNotEmpty()) {
@@ -1245,29 +1378,46 @@ class SyncRepository @Inject constructor(
         val hasCalendarItemChanges = itemsToInsert.isNotEmpty() || itemsToUpdate.isNotEmpty()
         val hasWantedItems = localStatesToInsert.any { it.mediaStatus == MediaStatus.WANTED }
 
+        val metrics = listOf(
+            "updated_tracked_items" to trackedToUpdate.size,
+            "inserted_calendar_items" to itemsToInsert.size,
+            "updated_calendar_items" to itemsToUpdate.size,
+        )
+
+        logSyncResult("Watchlist item details", metrics, isInfo = false)
+
         SyncResult(
             hasWatchlistItemChanges = trackedToUpdate.isNotEmpty(),
             hasCalendarItemChanges = hasCalendarItemChanges,
             hasWantedItems = hasWantedItems,
+            metrics = metrics,
         )
     }
 
-    private suspend fun refreshTrackedMediaItems() = coroutineScope {
+    private suspend fun refreshTrackedMediaItems(): List<Pair<String, Int>> = coroutineScope {
+        Timber.tag(TAG).v("Starting refresh of tracked media items...")
         val semaphore = Semaphore(16)
-        MediaType.entries.flatMap { mediaType ->
+        val results = MediaType.entries.flatMap { mediaType ->
             val simklIdsToRefresh = watchlistDao.getTrackedSimklIdsRequiringMediaItemRefresh(mediaType)
             simklIdsToRefresh.map { simklId ->
                 async {
                     semaphore.withPermit {
                         try {
                             mediaRepository.refreshMediaItem(simklId = simklId, mediaType = mediaType)
+                            1
                         } catch (e: Exception) {
                             Timber.tag(TAG).e(e, "Error refreshing media item for tracked simklId=$simklId")
+                            0
                         }
                     }
                 }
             }
         }.awaitAll()
+
+        val totalRefreshed = results.sum()
+        val metrics = listOf("refreshed_media_items" to totalRefreshed)
+        logSyncResult("Tracked media items", metrics, isInfo = false)
+        metrics
     }
 
     private fun processCalendarItem(
@@ -1315,7 +1465,7 @@ class SyncRepository @Inject constructor(
             val cutoff = Instant.now().minus(cutoffDays, ChronoUnit.DAYS)
             val deletedCount = calendarDao.deleteWatchedItemsOlderThan(cutoff)
             if (deletedCount > 0) {
-                Timber.tag(TAG).i("Cleaned up $deletedCount old watched calendar items (watched over $cutoffDays days ago)")
+                Timber.tag(TAG).d("Deleted $deletedCount old watched calendar items from DB")
             }
             deletedCount
         } catch (e: Exception) {
@@ -1328,7 +1478,7 @@ class SyncRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             watchlistDao.deleteItem(simklId)
             watchlistItemDao.deleteWatchlistItem(simklId)
-            Timber.tag(TAG).i("Removed watchlist item and related data for simklId=$simklId")
+            Timber.tag(TAG).d("Removed watchlist item and related data for simklId=$simklId")
         }
     }
 }
