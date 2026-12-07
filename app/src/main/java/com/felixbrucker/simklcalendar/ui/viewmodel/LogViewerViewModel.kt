@@ -32,7 +32,7 @@ class LogViewerViewModel @Inject constructor(
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val _selectedPriorities = MutableStateFlow(
-        setOf(Log.DEBUG, Log.INFO, Log.WARN, Log.ERROR)
+        setOf(Log.INFO, Log.WARN, Log.ERROR)
     )
     val selectedPriorities: StateFlow<Set<Int>> = _selectedPriorities.asStateFlow()
 
