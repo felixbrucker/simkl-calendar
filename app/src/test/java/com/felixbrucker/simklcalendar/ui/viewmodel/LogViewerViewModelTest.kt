@@ -53,7 +53,7 @@ class LogViewerViewModelTest {
     }
 
     @Test
-    fun testAllLogsAndClearLogs() = runTest {
+    fun testIsLogsEmptyTotalLogsCountAndClearLogs() = runTest {
         val logRepository = LogRepository(context, moshi, backgroundScope)
         advanceUntilIdle()
 
@@ -63,16 +63,18 @@ class LogViewerViewModelTest {
         val viewModel = LogViewerViewModel(logRepository)
         advanceUntilIdle()
 
-        val logsBeforeClear = viewModel.allLogs.value
-        val sizeBefore = logsBeforeClear.size
+        val sizeBefore = viewModel.totalLogsCount.value
+        val isEmptyBefore = viewModel.isLogsEmpty.value
         viewModel.clearLogs()
         advanceUntilIdle()
 
-        val logsAfterClear = viewModel.allLogs.value
-        val sizeAfter = logsAfterClear.size
+        val sizeAfter = viewModel.totalLogsCount.value
+        val isEmptyAfter = viewModel.isLogsEmpty.value
 
         assertEquals(1, sizeBefore)
+        assertEquals(false, isEmptyBefore)
         assertEquals(0, sizeAfter)
+        assertEquals(true, isEmptyAfter)
     }
 
     @Test

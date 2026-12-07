@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -26,7 +27,23 @@ class LogViewerViewModel @Inject constructor(
         var defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
     }
 
-    val allLogs: StateFlow<List<LogEntry>> = logRepository.logsFlow
+    val isLogsEmpty: StateFlow<Boolean> = logRepository.logsFlow
+        .map { it.isEmpty() }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = true
+        )
+
+    val totalLogsCount: StateFlow<Int> = logRepository.logsFlow
+        .map { it.size }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = 0
+        )
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()

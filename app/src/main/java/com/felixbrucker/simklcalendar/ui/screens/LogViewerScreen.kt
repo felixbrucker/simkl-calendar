@@ -140,7 +140,8 @@ fun LogViewerScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    val allLogs by viewModel.allLogs.collectAsState()
+    val isLogsEmpty by viewModel.isLogsEmpty.collectAsState()
+    val totalLogsCount by viewModel.totalLogsCount.collectAsState()
     val filteredLogs by viewModel.filteredLogs.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedPriorities by viewModel.selectedPriorities.collectAsState()
@@ -200,7 +201,8 @@ fun LogViewerScreen(
 
     LogViewerScaffold(
         modifier = modifier,
-        allLogs = allLogs,
+        isLogsEmpty = isLogsEmpty,
+        totalLogsCount = totalLogsCount,
         filteredLogs = filteredLogs,
         searchQuery = searchQuery,
         listState = listState,
@@ -302,7 +304,8 @@ fun LogViewerEffects(
 @Composable
 fun LogViewerScaffold(
     modifier: Modifier,
-    allLogs: List<LogEntry>,
+    isLogsEmpty: Boolean,
+    totalLogsCount: Int,
     filteredLogs: List<LogEntry>,
     searchQuery: String,
     listState: LazyListState,
@@ -348,12 +351,12 @@ fun LogViewerScaffold(
     ) { innerPadding ->
         LogViewerContentContainer(
             innerPadding = innerPadding,
-            allLogs = allLogs,
+            isLogsEmpty = isLogsEmpty,
             filteredLogs = filteredLogs,
             listState = listState,
             nestedScrollConnection = nestedScrollConnection,
             filteredLogsCount = filteredLogs.size,
-            totalLogsCount = allLogs.size,
+            totalLogsCount = totalLogsCount,
             topControlsHeightPx = topControlsHeightPx,
             topControlsOffsetPx = topControlsOffsetPx,
             onJumpToBottom = onJumpToBottom,
@@ -562,7 +565,7 @@ fun LogViewerPriorityFilterChip(
 @Composable
 fun LogViewerContentContainer(
     innerPadding: PaddingValues,
-    allLogs: List<LogEntry>,
+    isLogsEmpty: Boolean,
     filteredLogs: List<LogEntry>,
     listState: LazyListState,
     nestedScrollConnection: NestedScrollConnection,
@@ -593,7 +596,7 @@ fun LogViewerContentContainer(
         )
 
         if (filteredLogs.isEmpty()) {
-            LogEmptyView(isLogsEmpty = allLogs.isEmpty())
+            LogEmptyView(isLogsEmpty = isLogsEmpty)
         } else {
             LogViewerList(
                 filteredLogs = filteredLogs,
