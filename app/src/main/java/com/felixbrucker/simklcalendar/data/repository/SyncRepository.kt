@@ -47,6 +47,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import javax.inject.Inject
@@ -581,7 +582,7 @@ class SyncRepository @Inject constructor(
         val semaphore = Semaphore(16)
 
         // Step 1: Refresh media items for all watchlist items (2-month cutoff)
-        val watchlistCutoff = Instant.now().minus(2, ChronoUnit.MONTHS)
+        val watchlistCutoff = OffsetDateTime.now().minusMonths(2).toInstant()
         val step1Results = coroutineScope {
             MediaType.entries.flatMap { mediaType ->
                 val idsToRefresh = if (force) {
@@ -607,7 +608,7 @@ class SyncRepository @Inject constructor(
         val step1RefreshedCount = step1Results.sum()
 
         // Step 2: Refresh media items for discover candidate items (1-month cutoff)
-        val candidateCutoff = Instant.now().minus(1, ChronoUnit.MONTHS)
+        val candidateCutoff = OffsetDateTime.now().minusMonths(1).toInstant()
         val candidates = mediaItemDao.getDiscoverCandidateSimklIdsRequiringRefresh(
             cutoff = candidateCutoff
         )

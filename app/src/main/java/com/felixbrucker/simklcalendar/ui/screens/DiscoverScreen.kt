@@ -295,11 +295,14 @@ private fun DiscoverFilterSidebarContent(
             onMinRatingChanged = { viewModel.setDiscoverMinRating(it) }
         )
 
-        FilterRowMinYear(
+        FilterRowYearRange(
             minYear = uiPreferences.discoverMinYear,
+            maxYear = uiPreferences.discoverMaxYear,
             minYearBound = minYearBound,
             maxYearBound = maxYearBound,
-            onMinYearChanged = { viewModel.setDiscoverMinYear(it) }
+            onYearRangeChanged = { minYear, maxYear ->
+                viewModel.setDiscoverYearRange(minYear, maxYear)
+            }
         )
 
         FilterRowGenres(

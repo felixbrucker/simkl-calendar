@@ -36,6 +36,7 @@ import timber.log.Timber
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,6 +69,7 @@ class MediaRepository @Inject constructor(
         allowedTypes: List<MediaType>,
         minRating: Float,
         minYear: Int,
+        maxYear: Int,
         hasDvd: Boolean,
         includedGenres: Set<String>,
         excludedGenres: Set<String>,
@@ -78,6 +80,7 @@ class MediaRepository @Inject constructor(
             allowedTypes = allowedTypes,
             minRating = minRating,
             minYear = minYear,
+            maxYear = maxYear,
             hasDvd = hasDvd,
             currentDate = currentDate,
             hasIncludedGenres = includedGenres.isNotEmpty(),
@@ -115,7 +118,7 @@ class MediaRepository @Inject constructor(
     }
 
     suspend fun pruneExpiredMediaItems(months: Long = 3): Int = withContext(Dispatchers.IO) {
-        val cutoff = Instant.now().minus(months, ChronoUnit.MONTHS)
+        val cutoff = OffsetDateTime.now().minusMonths(months).toInstant()
         val deletedCount = mediaItemDao.deleteExpiredMediaItems(cutoff)
         if (deletedCount > 0) {
             Timber.tag(TAG).i("Pruned $deletedCount expired MediaItem entities older than $months months")

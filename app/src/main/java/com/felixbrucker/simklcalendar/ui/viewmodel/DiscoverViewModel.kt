@@ -61,6 +61,7 @@ class DiscoverViewModel @Inject constructor(
         val allowedTypes: List<MediaType>,
         val minRating: Float,
         val minYear: Int,
+        val maxYear: Int,
         val hasDvd: Boolean,
         val includedGenres: Set<String>,
         val excludedGenres: Set<String>
@@ -80,6 +81,7 @@ class DiscoverViewModel @Inject constructor(
             allowedTypes = allowedTypes,
             minRating = prefs.discoverMinRating,
             minYear = prefs.discoverMinYear,
+            maxYear = prefs.discoverMaxYear,
             hasDvd = prefs.discoverHasDvd,
             includedGenres = prefs.discoverIncludedGenres,
             excludedGenres = prefs.discoverExcludedGenres
@@ -90,6 +92,7 @@ class DiscoverViewModel @Inject constructor(
             allowedTypes = filterState.allowedTypes,
             minRating = filterState.minRating,
             minYear = filterState.minYear,
+            maxYear = filterState.maxYear,
             hasDvd = filterState.hasDvd,
             includedGenres = filterState.includedGenres,
             excludedGenres = filterState.excludedGenres,
@@ -140,9 +143,9 @@ class DiscoverViewModel @Inject constructor(
         }
     }
 
-    fun setDiscoverMinYear(year: Int) {
+    fun setDiscoverYearRange(minYear: Int, maxYear: Int) {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverMinYear = year) }
+            uiRepo.updateFilters { it.copy(discoverMinYear = minYear, discoverMaxYear = maxYear) }
         }
     }
 

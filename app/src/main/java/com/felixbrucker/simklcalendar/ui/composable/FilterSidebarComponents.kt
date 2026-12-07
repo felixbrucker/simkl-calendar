@@ -196,6 +196,88 @@ fun FilterRowMinYear(
 }
 
 @Composable
+fun FilterRowYearRange(
+    minYear: Int,
+    maxYear: Int,
+    minYearBound: Int,
+    maxYearBound: Int,
+    onYearRangeChanged: (Int, Int) -> Unit
+) {
+    val effectiveMin = minOf(minYearBound, maxYearBound)
+    val effectiveMax = maxOf(minYearBound, maxYearBound)
+    val currentMin = if (minYear <= 0) effectiveMin else minYear.coerceIn(effectiveMin, effectiveMax)
+    val currentMax = if (maxYear <= 0) effectiveMax else maxYear.coerceIn(effectiveMin, effectiveMax)
+
+    val steps = (effectiveMax - effectiveMin - 1).coerceAtLeast(0)
+    val actualSteps = if (steps > 100) 0 else steps
+    val trackRange = effectiveMin.toFloat()..effectiveMax.toFloat()
+
+    val rangeSliderState = rememberRangeSliderState(
+        startValue = currentMin.toFloat(),
+        endValue = currentMax.toFloat(),
+        steps = actualSteps,
+        trackRange = trackRange
+    )
+
+    val rangeText = rememberYearRangeText(
+        start = rangeSliderState.startValue,
+        end = rangeSliderState.endValue,
+        minYear = minYear,
+        maxYear = maxYear,
+        effectiveMin = effectiveMin,
+        effectiveMax = effectiveMax
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        YearRangeHeader(rangeText = rangeText)
+        RangeSlider(
+            state = rangeSliderState,
+            onValueChange = { range ->
+                rangeSliderState.startValue = range.start
+                rangeSliderState.endValue = range.endInclusive
+            },
+            onValueChangeFinished = {
+                val startVal = rangeSliderState.startValue
+                val endVal = rangeSliderState.endValue
+                val newMin = if (startVal <= effectiveMin.toFloat()) 0 else startVal.toInt()
+                val newMax = if (endVal >= effectiveMax.toFloat()) 0 else endVal.toInt()
+                onYearRangeChanged(newMin, newMax)
+            },
+            colors = SliderDefaults.colors(
+                thumbColor = PurpleLight,
+                activeTrackColor = PurpleLight,
+                inactiveTrackColor = TextGrey
+            )
+        )
+    }
+}
+
+@Composable
+private fun rememberYearRangeText(
+    start: Float,
+    end: Float,
+    minYear: Int,
+    maxYear: Int,
+    effectiveMin: Int,
+    effectiveMax: Int
+): String = remember(start, end, minYear, maxYear, effectiveMin, effectiveMax) {
+    val minStr = if (start <= effectiveMin.toFloat() && minYear <= 0) "Any" else start.toInt().toString()
+    val maxStr = if (end >= effectiveMax.toFloat() && maxYear <= 0) "Any" else end.toInt().toString()
+    if (minStr == "Any" && maxStr == "Any") "Any" else "$minStr – $maxStr"
+}
+
+@Composable
+private fun YearRangeHeader(rangeText: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text("Release Year Range", color = TextPrimary, fontSize = 14.sp)
+        Text(text = rangeText, color = PurpleLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 fun FilterRowHasDvd(
     hasDvd: Boolean,
     onHasDvdToggled: () -> Unit

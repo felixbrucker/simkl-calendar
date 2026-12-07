@@ -57,6 +57,7 @@ data class UiPreferences(
     val discoverShowAnime: Boolean = true,
     val discoverMinRating: Float = 0f,
     val discoverMinYear: Int = 0,
+    val discoverMaxYear: Int = 0,
     val discoverHasDvd: Boolean = false,
     val discoverFilterSidebarVisible: Boolean = false,
     val discoverIncludedGenres: Set<String> = emptySet(),
@@ -98,6 +99,7 @@ class UiRepository @Inject constructor(
         private val KEY_DISCOVER_SHOW_ANIME = booleanPreferencesKey("discover_show_anime")
         private val KEY_DISCOVER_MIN_RATING = floatPreferencesKey("discover_min_rating")
         private val KEY_DISCOVER_MIN_YEAR = intPreferencesKey("discover_min_year")
+        private val KEY_DISCOVER_MAX_YEAR = intPreferencesKey("discover_max_year")
         private val KEY_DISCOVER_HAS_DVD = booleanPreferencesKey("discover_has_dvd")
         private val KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("discover_filter_sidebar_visible")
         private val KEY_DISCOVER_INCLUDED_GENRES = stringSetPreferencesKey("discover_included_genres")
@@ -136,6 +138,7 @@ class UiRepository @Inject constructor(
             discoverShowAnime = preferences[KEY_DISCOVER_SHOW_ANIME] ?: true,
             discoverMinRating = preferences[KEY_DISCOVER_MIN_RATING] ?: 0f,
             discoverMinYear = preferences[KEY_DISCOVER_MIN_YEAR] ?: 0,
+            discoverMaxYear = preferences[KEY_DISCOVER_MAX_YEAR] ?: 0,
             discoverHasDvd = preferences[KEY_DISCOVER_HAS_DVD] ?: false,
             discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
             discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
@@ -180,6 +183,7 @@ class UiRepository @Inject constructor(
                 discoverShowAnime = preferences[KEY_DISCOVER_SHOW_ANIME] ?: true,
                 discoverMinRating = preferences[KEY_DISCOVER_MIN_RATING] ?: 0f,
                 discoverMinYear = preferences[KEY_DISCOVER_MIN_YEAR] ?: 0,
+                discoverMaxYear = preferences[KEY_DISCOVER_MAX_YEAR] ?: 0,
                 discoverHasDvd = preferences[KEY_DISCOVER_HAS_DVD] ?: false,
                 discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
                 discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
@@ -213,6 +217,7 @@ class UiRepository @Inject constructor(
             preferences[KEY_DISCOVER_SHOW_ANIME] = updated.discoverShowAnime
             preferences[KEY_DISCOVER_MIN_RATING] = updated.discoverMinRating
             preferences[KEY_DISCOVER_MIN_YEAR] = updated.discoverMinYear
+            preferences[KEY_DISCOVER_MAX_YEAR] = updated.discoverMaxYear
             preferences[KEY_DISCOVER_HAS_DVD] = updated.discoverHasDvd
             preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] = updated.discoverFilterSidebarVisible
             preferences[KEY_DISCOVER_INCLUDED_GENRES] = updated.discoverIncludedGenres
@@ -254,6 +259,7 @@ class UiRepository @Inject constructor(
             preferences[KEY_DISCOVER_SHOW_ANIME] = prefs.discoverShowAnime
             preferences[KEY_DISCOVER_MIN_RATING] = prefs.discoverMinRating
             preferences[KEY_DISCOVER_MIN_YEAR] = prefs.discoverMinYear
+            preferences[KEY_DISCOVER_MAX_YEAR] = prefs.discoverMaxYear
             preferences[KEY_DISCOVER_HAS_DVD] = prefs.discoverHasDvd
             preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] = prefs.discoverFilterSidebarVisible
             preferences[KEY_DISCOVER_INCLUDED_GENRES] = prefs.discoverIncludedGenres

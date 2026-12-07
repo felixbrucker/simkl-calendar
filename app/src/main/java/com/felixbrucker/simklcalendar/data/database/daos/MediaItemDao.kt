@@ -109,6 +109,7 @@ interface MediaItemDao {
         WHERE mi.mediaType IN (:allowedTypes)
         AND (:minRating <= 0.0 OR (mi.rating IS NOT NULL AND mi.rating >= :minRating))
         AND (:minYear <= 0 OR (mi.year IS NOT NULL AND mi.year >= :minYear))
+        AND (:maxYear <= 0 OR (mi.year IS NOT NULL AND mi.year <= :maxYear))
         AND (:hasDvd = 0 OR mi.mediaType <> 'movie' OR (mi.movie_dvdDate IS NOT NULL AND mi.movie_dvdDate <= :currentDate))
         AND (
             (:hasIncludedGenres = 0) OR
@@ -137,6 +138,7 @@ interface MediaItemDao {
         allowedTypes: List<MediaType>,
         minRating: Float,
         minYear: Int,
+        maxYear: Int,
         hasDvd: Boolean,
         currentDate: LocalDate,
         hasIncludedGenres: Boolean,
