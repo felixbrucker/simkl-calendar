@@ -847,6 +847,7 @@ class MediaItemDetailViewModel @Inject constructor(
                     isCompleted = isCompleted
                 )
                 onResult(true, message)
+                syncRepository.syncCalendar()
             } else {
                 val errorMsg = result.exceptionOrNull()?.message ?: "Failed to mark season as watched"
                 onResult(false, errorMsg)
@@ -897,6 +898,7 @@ class MediaItemDetailViewModel @Inject constructor(
             if (result.isSuccess) {
                 val message = MediaFormatter.formatMovieWatchedToast(showTitle)
                 onResult(true, message)
+                syncRepository.syncCalendar()
             } else {
                 val errorMsg = result.exceptionOrNull()?.message ?: "Failed to mark movie as watched"
                 onResult(false, errorMsg)
