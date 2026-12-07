@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
@@ -284,6 +285,16 @@ private fun DiscoverFilterSidebarContent(
             onToggleShowAnime = { viewModel.toggleShowAnime() },
             onToggleShowMovies = { viewModel.toggleShowMovies() }
         )
+
+        if (uiPreferences.discoverShowAnime) {
+            val selectedAnimeTypes = remember(uiPreferences.discoverSelectedAnimeTypes) {
+                uiPreferences.discoverSelectedAnimeTypes.map { AnimeType.fromKey(it) }.toSet()
+            }
+            FilterRowAnimeTypes(
+                selectedAnimeTypes = selectedAnimeTypes,
+                onToggleAnimeType = { viewModel.toggleAnimeType(it) }
+            )
+        }
 
         FilterRowHasDvd(
             hasDvd = uiPreferences.discoverHasDvd,

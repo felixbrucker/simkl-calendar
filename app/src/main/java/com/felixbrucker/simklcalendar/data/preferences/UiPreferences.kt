@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -62,6 +63,7 @@ data class UiPreferences(
     val discoverFilterSidebarVisible: Boolean = false,
     val discoverIncludedGenres: Set<String> = emptySet(),
     val discoverExcludedGenres: Set<String> = emptySet(),
+    val discoverSelectedAnimeTypes: Set<String> = AnimeType.entries.map { it.key }.toSet(),
     val hideWatchlistItemsInSimilar: Boolean = false,
     val hideWatchlistItemsInRecommended: Boolean = false
 )
@@ -104,11 +106,13 @@ class UiRepository @Inject constructor(
         private val KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("discover_filter_sidebar_visible")
         private val KEY_DISCOVER_INCLUDED_GENRES = stringSetPreferencesKey("discover_included_genres")
         private val KEY_DISCOVER_EXCLUDED_GENRES = stringSetPreferencesKey("discover_excluded_genres")
+        private val KEY_DISCOVER_SELECTED_ANIME_TYPES = stringSetPreferencesKey("discover_selected_anime_types")
         private val KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR = booleanPreferencesKey("hide_watchlist_items_in_similar")
         private val KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED = booleanPreferencesKey("hide_watchlist_items_in_recommended")
     }
 
     val preferencesFlow: Flow<UiPreferences> = dataStore.data.map { preferences ->
+        val defaultAnimeTypes = AnimeType.entries.map { it.key }.toSet()
         UiPreferences(
             viewMode = preferences[KEY_VIEW_MODE]?.let {
                 try { ViewMode.valueOf(it) } catch (_: Exception) { ViewMode.CALENDAR }
@@ -143,6 +147,7 @@ class UiRepository @Inject constructor(
             discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
             discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
             discoverExcludedGenres = preferences[KEY_DISCOVER_EXCLUDED_GENRES] ?: emptySet(),
+            discoverSelectedAnimeTypes = preferences[KEY_DISCOVER_SELECTED_ANIME_TYPES] ?: defaultAnimeTypes,
             hideWatchlistItemsInSimilar = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] ?: false,
             hideWatchlistItemsInRecommended = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] ?: false
         )
@@ -154,6 +159,7 @@ class UiRepository @Inject constructor(
 
     suspend fun updateFilters(transform: (UiPreferences) -> UiPreferences) {
         dataStore.edit { preferences ->
+            val defaultAnimeTypes = AnimeType.entries.map { it.key }.toSet()
             val current = UiPreferences(
                 viewMode = preferences[KEY_VIEW_MODE]?.let {
                     try { ViewMode.valueOf(it) } catch (_: Exception) { ViewMode.CALENDAR }
@@ -188,6 +194,7 @@ class UiRepository @Inject constructor(
                 discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
                 discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
                 discoverExcludedGenres = preferences[KEY_DISCOVER_EXCLUDED_GENRES] ?: emptySet(),
+                discoverSelectedAnimeTypes = preferences[KEY_DISCOVER_SELECTED_ANIME_TYPES] ?: defaultAnimeTypes,
                 hideWatchlistItemsInSimilar = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] ?: false,
                 hideWatchlistItemsInRecommended = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] ?: false
             )
@@ -222,6 +229,7 @@ class UiRepository @Inject constructor(
             preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] = updated.discoverFilterSidebarVisible
             preferences[KEY_DISCOVER_INCLUDED_GENRES] = updated.discoverIncludedGenres
             preferences[KEY_DISCOVER_EXCLUDED_GENRES] = updated.discoverExcludedGenres
+            preferences[KEY_DISCOVER_SELECTED_ANIME_TYPES] = updated.discoverSelectedAnimeTypes
             preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] = updated.hideWatchlistItemsInSimilar
             preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] = updated.hideWatchlistItemsInRecommended
         }
@@ -264,6 +272,7 @@ class UiRepository @Inject constructor(
             preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] = prefs.discoverFilterSidebarVisible
             preferences[KEY_DISCOVER_INCLUDED_GENRES] = prefs.discoverIncludedGenres
             preferences[KEY_DISCOVER_EXCLUDED_GENRES] = prefs.discoverExcludedGenres
+            preferences[KEY_DISCOVER_SELECTED_ANIME_TYPES] = prefs.discoverSelectedAnimeTypes
         }
     }
 }

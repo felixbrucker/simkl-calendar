@@ -72,9 +72,14 @@ class MediaRepository @Inject constructor(
         hasDvd: Boolean,
         includedGenres: Set<String>,
         excludedGenres: Set<String>,
+        selectedAnimeTypes: Set<AnimeType>,
         searchQuery: String
     ): Flow<List<MediaItemWithDetails>> {
         val currentDate = LocalDate.now()
+        val allAnimeTypeKeys = AnimeType.entries.map { it.key }.toSet()
+        val selectedKeys = selectedAnimeTypes.map { it.key }
+        val hasAnimeTypeFilter = selectedKeys.size < allAnimeTypeKeys.size
+
         return mediaItemDao.getFilteredDiscoverMediaItemsFlow(
             allowedTypes = allowedTypes,
             minRating = minRating,
@@ -86,6 +91,8 @@ class MediaRepository @Inject constructor(
             includedGenres = includedGenres.toList(),
             hasExcludedGenres = excludedGenres.isNotEmpty(),
             excludedGenres = excludedGenres.toList(),
+            hasAnimeTypeFilter = hasAnimeTypeFilter,
+            selectedAnimeTypes = selectedKeys,
             searchQuery = searchQuery
         ).flowOn(Dispatchers.IO)
     }

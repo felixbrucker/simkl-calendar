@@ -1,7 +1,11 @@
 package com.felixbrucker.simklcalendar.ui.composable
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.ui.theme.*
 
 @Composable
@@ -294,5 +299,99 @@ fun FilterRowHasDvd(
             checked = hasDvd,
             onCheckedChange = { onHasDvdToggled() }
         )
+    }
+}
+
+@Composable
+fun FilterRowAnimeTypes(
+    selectedAnimeTypes: Set<AnimeType>,
+    onToggleAnimeType: (AnimeType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val allTypes = remember { AnimeType.entries.filter { it != AnimeType.UNKNOWN } }
+    val isAllSelected = selectedAnimeTypes.containsAll(allTypes)
+    val labelText = rememberAnimeTypesLabel(selectedAnimeTypes, isAllSelected)
+    val textFieldState = rememberTextFieldState(labelText)
+
+    LaunchedEffect(labelText) {
+        textFieldState.setTextAndPlaceCursorAtEnd(labelText)
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Anime Types",
+            color = TextPrimary,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f)
+        )
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it }
+        ) {
+            CustomOutlinedTextField(
+                state = textFieldState,
+                readOnly = true,
+                modifier = Modifier
+                    .widthIn(max = 170.dp)
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = OutlineVariant,
+                    unfocusedBorderColor = OutlineVariant,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary,
+                    focusedContainerColor = SurfaceContainer,
+                    unfocusedContainerColor = SurfaceContainer
+                ),
+                shape = RoundedCornerShape(8.dp),
+                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+                contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 0.dp, bottom = 0.dp),
+                minHeight = 36.dp,
+                minWidth = 70.dp,
+                focusedBorderThickness = 1.dp,
+                unfocusedBorderThickness = 1.dp
+            )
+
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.background(SurfaceContainer)
+            ) {
+                allTypes.forEach { type ->
+                    val isChecked = type in selectedAnimeTypes
+                    DropdownMenuItem(
+                        text = { Text(type.displayName, color = TextPrimary) },
+                        leadingIcon = {
+                            Checkbox(
+                                checked = isChecked,
+                                onCheckedChange = null
+                            )
+                        },
+                        onClick = { onToggleAnimeType(type) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberAnimeTypesLabel(
+    selectedAnimeTypes: Set<AnimeType>,
+    isAllSelected: Boolean
+): String = remember(selectedAnimeTypes, isAllSelected) {
+    when {
+        selectedAnimeTypes.isEmpty() -> "None selected"
+        isAllSelected -> "All Types (${selectedAnimeTypes.size})"
+        selectedAnimeTypes.size == 1 -> selectedAnimeTypes.first().displayName
+        else -> "${selectedAnimeTypes.size} Types Selected"
     }
 }

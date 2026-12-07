@@ -75,6 +75,8 @@ fun CustomOutlinedTextField(
     interactionSource: MutableInteractionSource? = null,
     minWidth: Dp = OutlinedTextFieldDefaults.MinWidth,
     minHeight: Dp = OutlinedTextFieldDefaults.MinHeight,
+    focusedBorderThickness: Dp = OutlinedTextFieldDefaults.FocusedBorderThickness,
+    unfocusedBorderThickness: Dp = OutlinedTextFieldDefaults.UnfocusedBorderThickness,
 ) {
     @Suppress("NAME_SHADOWING")
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
@@ -138,6 +140,8 @@ fun CustomOutlinedTextField(
                         interactionSource = interactionSource,
                         colors = colors,
                         shape = shape,
+                        focusedBorderThickness = focusedBorderThickness,
+                        unfocusedBorderThickness = unfocusedBorderThickness,
                     )
                 },
             ),

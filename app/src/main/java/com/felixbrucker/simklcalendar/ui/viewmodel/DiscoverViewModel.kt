@@ -2,6 +2,7 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
@@ -64,7 +65,8 @@ class DiscoverViewModel @Inject constructor(
         val maxYear: Int,
         val hasDvd: Boolean,
         val includedGenres: Set<String>,
-        val excludedGenres: Set<String>
+        val excludedGenres: Set<String>,
+        val selectedAnimeTypes: Set<AnimeType>
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,6 +79,7 @@ class DiscoverViewModel @Inject constructor(
             if (prefs.discoverShowAnime) add(MediaType.ANIME)
             if (prefs.discoverShowMovies) add(MediaType.MOVIE)
         }
+        val animeTypes = prefs.discoverSelectedAnimeTypes.map { AnimeType.fromKey(it) }.toSet()
         val filterState = DiscoverFilterState(
             allowedTypes = allowedTypes,
             minRating = prefs.discoverMinRating,
@@ -84,7 +87,8 @@ class DiscoverViewModel @Inject constructor(
             maxYear = prefs.discoverMaxYear,
             hasDvd = prefs.discoverHasDvd,
             includedGenres = prefs.discoverIncludedGenres,
-            excludedGenres = prefs.discoverExcludedGenres
+            excludedGenres = prefs.discoverExcludedGenres,
+            selectedAnimeTypes = animeTypes
         )
         Pair(filterState, query.trim())
     }.flatMapLatest { (filterState, query) ->
@@ -96,6 +100,7 @@ class DiscoverViewModel @Inject constructor(
             hasDvd = filterState.hasDvd,
             includedGenres = filterState.includedGenres,
             excludedGenres = filterState.excludedGenres,
+            selectedAnimeTypes = filterState.selectedAnimeTypes,
             searchQuery = query
         )
     }
@@ -134,6 +139,20 @@ class DiscoverViewModel @Inject constructor(
     fun toggleShowAnime() {
         viewModelScope.launch {
             uiRepo.updateFilters { it.copy(discoverShowAnime = !it.discoverShowAnime) }
+        }
+    }
+
+    fun toggleAnimeType(type: AnimeType) {
+        viewModelScope.launch {
+            uiRepo.updateFilters { current ->
+                val currentSet = current.discoverSelectedAnimeTypes.toMutableSet()
+                if (type.key in currentSet) {
+                    currentSet.remove(type.key)
+                } else {
+                    currentSet.add(type.key)
+                }
+                current.copy(discoverSelectedAnimeTypes = currentSet)
+            }
         }
     }
 

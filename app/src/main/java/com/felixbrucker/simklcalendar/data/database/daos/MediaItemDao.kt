@@ -122,6 +122,12 @@ interface MediaItemDao {
             (mi.simklId NOT IN (SELECT simklId FROM media_item_genres WHERE genre IN (:excludedGenres)))
         )
         AND (
+            (:hasAnimeTypeFilter = 0) OR
+            (mi.mediaType <> 'anime') OR
+            (mi.anime_animeType IS NULL AND 'unknown' IN (:selectedAnimeTypes)) OR
+            (mi.anime_animeType IN (:selectedAnimeTypes))
+        )
+        AND (
             (:searchQuery = '' OR :searchQuery IS NULL) OR
             (
                 mi.title LIKE '%' || :searchQuery || '%' OR
@@ -147,6 +153,8 @@ interface MediaItemDao {
         includedGenres: List<String>,
         hasExcludedGenres: Boolean,
         excludedGenres: List<String>,
+        hasAnimeTypeFilter: Boolean,
+        selectedAnimeTypes: List<String>,
         searchQuery: String
     ): Flow<List<MediaItemWithDetails>>
 
