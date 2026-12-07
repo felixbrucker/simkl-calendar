@@ -310,22 +310,22 @@ fun MainScreen(
                                 )
                             } else {
                                 IconButton(
-                                    onClick = onNavigateToDiscover,
-                                    modifier = Modifier.testTag("discover_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Radar,
-                                        contentDescription = "Discover",
-                                        tint = Color.White
-                                    )
-                                }
-                                IconButton(
                                     onClick = onNavigateToTrending,
                                     modifier = Modifier.testTag("trending_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                         contentDescription = "Trending",
+                                        tint = Color.White
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onNavigateToDiscover,
+                                    modifier = Modifier.testTag("discover_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Radar,
+                                        contentDescription = "Discover",
                                         tint = Color.White
                                     )
                                 }
