@@ -37,8 +37,10 @@ interface TrendingEntryDao {
         AND (:minYear <= 0 OR mi.year >= :minYear)
         AND (:hasDvd = 0 OR te.mediaType <> 'movie' OR (mi.movie_dvdDate IS NOT NULL AND mi.movie_dvdDate <= :currentDate))
         AND (
-            (:hasIncludedGenres = 0) OR
-            (te.simklId IN (SELECT simklId FROM media_item_genres WHERE genre IN (:includedGenres)))
+            (:includedGenresCount = 0) OR
+            (
+                (SELECT COUNT(DISTINCT genre) FROM media_item_genres WHERE simklId = te.simklId AND genre IN (:includedGenres)) = :includedGenresCount
+            )
         )
         AND (
             (:hasExcludedGenres = 0) OR
@@ -66,7 +68,7 @@ interface TrendingEntryDao {
         minYear: Int,
         hasDvd: Boolean,
         currentDate: LocalDate,
-        hasIncludedGenres: Boolean,
+        includedGenresCount: Int,
         includedGenres: List<String>,
         hasExcludedGenres: Boolean,
         excludedGenres: List<String>,

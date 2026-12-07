@@ -37,7 +37,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -83,7 +82,7 @@ class MediaRepository @Inject constructor(
             maxYear = maxYear,
             hasDvd = hasDvd,
             currentDate = currentDate,
-            hasIncludedGenres = includedGenres.isNotEmpty(),
+            includedGenresCount = includedGenres.size,
             includedGenres = includedGenres.toList(),
             hasExcludedGenres = excludedGenres.isNotEmpty(),
             excludedGenres = excludedGenres.toList(),
@@ -109,7 +108,7 @@ class MediaRepository @Inject constructor(
             minYear = minYear,
             hasDvd = hasDvd,
             currentDate = currentDate,
-            hasIncludedGenres = includedGenres.isNotEmpty(),
+            includedGenresCount = includedGenres.size,
             includedGenres = includedGenres.toList(),
             hasExcludedGenres = excludedGenres.isNotEmpty(),
             excludedGenres = excludedGenres.toList(),
