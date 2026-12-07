@@ -52,6 +52,15 @@ data class UiPreferences(
     val trendingFilterSidebarVisible: Boolean = false,
     val trendingIncludedGenres: Set<String> = emptySet(),
     val trendingExcludedGenres: Set<String> = emptySet(),
+    val discoverShowMovies: Boolean = true,
+    val discoverShowTv: Boolean = true,
+    val discoverShowAnime: Boolean = true,
+    val discoverMinRating: Float = 0f,
+    val discoverMinYear: Int = 0,
+    val discoverHasDvd: Boolean = false,
+    val discoverFilterSidebarVisible: Boolean = false,
+    val discoverIncludedGenres: Set<String> = emptySet(),
+    val discoverExcludedGenres: Set<String> = emptySet(),
     val hideWatchlistItemsInSimilar: Boolean = false,
     val hideWatchlistItemsInRecommended: Boolean = false
 )
@@ -84,6 +93,15 @@ class UiRepository @Inject constructor(
         private val KEY_TRENDING_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("trending_filter_sidebar_visible")
         private val KEY_TRENDING_INCLUDED_GENRES = stringSetPreferencesKey("trending_included_genres")
         private val KEY_TRENDING_EXCLUDED_GENRES = stringSetPreferencesKey("trending_excluded_genres")
+        private val KEY_DISCOVER_SHOW_MOVIES = booleanPreferencesKey("discover_show_movies")
+        private val KEY_DISCOVER_SHOW_TV = booleanPreferencesKey("discover_show_tv")
+        private val KEY_DISCOVER_SHOW_ANIME = booleanPreferencesKey("discover_show_anime")
+        private val KEY_DISCOVER_MIN_RATING = floatPreferencesKey("discover_min_rating")
+        private val KEY_DISCOVER_MIN_YEAR = intPreferencesKey("discover_min_year")
+        private val KEY_DISCOVER_HAS_DVD = booleanPreferencesKey("discover_has_dvd")
+        private val KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("discover_filter_sidebar_visible")
+        private val KEY_DISCOVER_INCLUDED_GENRES = stringSetPreferencesKey("discover_included_genres")
+        private val KEY_DISCOVER_EXCLUDED_GENRES = stringSetPreferencesKey("discover_excluded_genres")
         private val KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR = booleanPreferencesKey("hide_watchlist_items_in_similar")
         private val KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED = booleanPreferencesKey("hide_watchlist_items_in_recommended")
     }
@@ -113,6 +131,15 @@ class UiRepository @Inject constructor(
             trendingFilterSidebarVisible = preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] ?: false,
             trendingIncludedGenres = preferences[KEY_TRENDING_INCLUDED_GENRES] ?: emptySet(),
             trendingExcludedGenres = preferences[KEY_TRENDING_EXCLUDED_GENRES] ?: emptySet(),
+            discoverShowMovies = preferences[KEY_DISCOVER_SHOW_MOVIES] ?: true,
+            discoverShowTv = preferences[KEY_DISCOVER_SHOW_TV] ?: true,
+            discoverShowAnime = preferences[KEY_DISCOVER_SHOW_ANIME] ?: true,
+            discoverMinRating = preferences[KEY_DISCOVER_MIN_RATING] ?: 0f,
+            discoverMinYear = preferences[KEY_DISCOVER_MIN_YEAR] ?: 0,
+            discoverHasDvd = preferences[KEY_DISCOVER_HAS_DVD] ?: false,
+            discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
+            discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
+            discoverExcludedGenres = preferences[KEY_DISCOVER_EXCLUDED_GENRES] ?: emptySet(),
             hideWatchlistItemsInSimilar = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] ?: false,
             hideWatchlistItemsInRecommended = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] ?: false
         )
@@ -148,6 +175,15 @@ class UiRepository @Inject constructor(
                 trendingFilterSidebarVisible = preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] ?: false,
                 trendingIncludedGenres = preferences[KEY_TRENDING_INCLUDED_GENRES] ?: emptySet(),
                 trendingExcludedGenres = preferences[KEY_TRENDING_EXCLUDED_GENRES] ?: emptySet(),
+                discoverShowMovies = preferences[KEY_DISCOVER_SHOW_MOVIES] ?: true,
+                discoverShowTv = preferences[KEY_DISCOVER_SHOW_TV] ?: true,
+                discoverShowAnime = preferences[KEY_DISCOVER_SHOW_ANIME] ?: true,
+                discoverMinRating = preferences[KEY_DISCOVER_MIN_RATING] ?: 0f,
+                discoverMinYear = preferences[KEY_DISCOVER_MIN_YEAR] ?: 0,
+                discoverHasDvd = preferences[KEY_DISCOVER_HAS_DVD] ?: false,
+                discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
+                discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
+                discoverExcludedGenres = preferences[KEY_DISCOVER_EXCLUDED_GENRES] ?: emptySet(),
                 hideWatchlistItemsInSimilar = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] ?: false,
                 hideWatchlistItemsInRecommended = preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] ?: false
             )
@@ -172,6 +208,15 @@ class UiRepository @Inject constructor(
             preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] = updated.trendingFilterSidebarVisible
             preferences[KEY_TRENDING_INCLUDED_GENRES] = updated.trendingIncludedGenres
             preferences[KEY_TRENDING_EXCLUDED_GENRES] = updated.trendingExcludedGenres
+            preferences[KEY_DISCOVER_SHOW_MOVIES] = updated.discoverShowMovies
+            preferences[KEY_DISCOVER_SHOW_TV] = updated.discoverShowTv
+            preferences[KEY_DISCOVER_SHOW_ANIME] = updated.discoverShowAnime
+            preferences[KEY_DISCOVER_MIN_RATING] = updated.discoverMinRating
+            preferences[KEY_DISCOVER_MIN_YEAR] = updated.discoverMinYear
+            preferences[KEY_DISCOVER_HAS_DVD] = updated.discoverHasDvd
+            preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] = updated.discoverFilterSidebarVisible
+            preferences[KEY_DISCOVER_INCLUDED_GENRES] = updated.discoverIncludedGenres
+            preferences[KEY_DISCOVER_EXCLUDED_GENRES] = updated.discoverExcludedGenres
             preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR] = updated.hideWatchlistItemsInSimilar
             preferences[KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED] = updated.hideWatchlistItemsInRecommended
         }
@@ -204,6 +249,15 @@ class UiRepository @Inject constructor(
             preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] = prefs.trendingFilterSidebarVisible
             preferences[KEY_TRENDING_INCLUDED_GENRES] = prefs.trendingIncludedGenres
             preferences[KEY_TRENDING_EXCLUDED_GENRES] = prefs.trendingExcludedGenres
+            preferences[KEY_DISCOVER_SHOW_MOVIES] = prefs.discoverShowMovies
+            preferences[KEY_DISCOVER_SHOW_TV] = prefs.discoverShowTv
+            preferences[KEY_DISCOVER_SHOW_ANIME] = prefs.discoverShowAnime
+            preferences[KEY_DISCOVER_MIN_RATING] = prefs.discoverMinRating
+            preferences[KEY_DISCOVER_MIN_YEAR] = prefs.discoverMinYear
+            preferences[KEY_DISCOVER_HAS_DVD] = prefs.discoverHasDvd
+            preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] = prefs.discoverFilterSidebarVisible
+            preferences[KEY_DISCOVER_INCLUDED_GENRES] = prefs.discoverIncludedGenres
+            preferences[KEY_DISCOVER_EXCLUDED_GENRES] = prefs.discoverExcludedGenres
         }
     }
 }

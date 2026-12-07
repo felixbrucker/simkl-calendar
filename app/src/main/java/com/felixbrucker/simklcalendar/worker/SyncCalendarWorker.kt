@@ -47,7 +47,10 @@ class SyncCalendarWorker @AssistedInject constructor(
                 syncRepository.syncTrending()
             }
 
-            // Step 3: Prune expired MediaItems older than 3 months
+            // Step 3: Perform discover synchronization
+            syncRepository.syncDiscover()
+
+            // Step 4: Prune expired MediaItems older than 3 months
             mediaRepository.pruneExpiredMediaItems()
 
             Timber.tag(TAG).i("Periodic calendar synchronization succeeded")

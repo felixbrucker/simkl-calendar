@@ -1,0 +1,205 @@
+package com.felixbrucker.simklcalendar.ui.composable
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
+import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
+import com.felixbrucker.simklcalendar.data.util.MediaFormatter
+import com.felixbrucker.simklcalendar.data.util.displayTitle
+import com.felixbrucker.simklcalendar.ui.theme.*
+import java.util.Locale
+
+@Composable
+fun MediaItemCard(
+    simklId: Int,
+    mediaType: MediaType,
+    itemWithDetails: MediaItemWithDetails?,
+    watchlistStatus: WatchlistStatus?,
+    onItemClick: (Int, MediaType) -> Unit,
+    modifier: Modifier = Modifier,
+    rank: Int? = null,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null
+) {
+    val mediaItem = itemWithDetails?.mediaItem
+
+    val density = LocalDensity.current
+    val isTablet = with(density) { LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp }
+
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceContainer),
+        border = BorderStroke(1.dp, OutlineVariant),
+        modifier = modifier
+            .sharedBoundsItem(
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                key = "container_$simklId"
+            )
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable { onItemClick(simklId, mediaType) }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Big centered ranking number in front of the poster (for tablet layout when rank is present)
+            if (isTablet && rank != null) {
+                Box(
+                    modifier = Modifier.size(width = 40.dp, height = 130.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "$rank",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = PurpleLight
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+
+            // Unified Poster Column: Image Top + Bottom Media Type Banner extending poster
+            Column(
+                modifier = Modifier
+                    .sharedBoundsItem(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        key = "poster_$simklId"
+                    )
+                    .width(75.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                WatchlistOverlayPosterWithBadge(
+                    posterFragment = mediaItem?.poster,
+                    contentDescription = "${mediaItem?.title ?: "Media"} Poster",
+                    mediaType = mediaType,
+                    watchlistStatus = watchlistStatus,
+                    modifier = Modifier.width(75.dp),
+                    posterHeight = 110.dp,
+                    iconSize = 24.dp
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                // Title
+                Text(
+                    text = mediaItem?.displayTitle ?: mediaItem?.title ?: "Loading...",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.sharedElementItem(
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        key = "title_$simklId"
+                    )
+                )
+
+                if (!mediaItem?.titleRomaji.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = mediaItem.titleRomaji,
+                        fontSize = 13.sp,
+                        color = TextSubtle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // Subtitle string
+                if (mediaItem != null) {
+                    val subtitle = remember(mediaItem) {
+                        MediaFormatter.formatMediaSubtitle(mediaItem)
+                    }
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.sp,
+                            color = TextSubtle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Genres
+                val genres = itemWithDetails?.genres
+                if (!genres.isNullOrEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = genres.joinToString(" • "),
+                        fontSize = 10.sp,
+                        color = PurpleLight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Summary / Description (ellipsed)
+                if (!mediaItem?.description.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = mediaItem.description,
+                        fontSize = 12.sp,
+                        color = TextGrey,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Footer with Rating
+                if (mediaItem?.rating != null && mediaItem.rating > 0f) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = YellowAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%.1f", mediaItem.rating),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

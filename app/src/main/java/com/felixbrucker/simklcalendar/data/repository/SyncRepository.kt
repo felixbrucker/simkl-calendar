@@ -2,6 +2,7 @@ package com.felixbrucker.simklcalendar.data.repository
 
 import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
+import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
 import com.felixbrucker.simklcalendar.data.database.daos.SeenTrendingItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
@@ -97,6 +98,7 @@ class SyncRepository @Inject constructor(
     private val alarmScheduler: AlarmScheduler,
     private val trendingEntryDao: TrendingEntryDao,
     private val watchlistItemDao: WatchlistItemDao,
+    private val mediaItemDao: MediaItemDao,
     private val seenTrendingItemDao: SeenTrendingItemDao,
     private val mediaRepository: MediaRepository,
     private val notificationManager: NotificationManager,
@@ -566,6 +568,75 @@ class SyncRepository @Inject constructor(
             ),
             isInfo = true
         )
+    }
+
+    /**
+     * Synchronizes discover items in two steps:
+     * Step 1: Refresh media items for all watchlist items that haven't been updated in 2 weeks (14 days).
+     * Step 2: Refresh media items for discover candidates (related/similar/recommended of watchlist items
+     * not currently on any watchlist) that haven't been updated in 24 hours.
+     */
+    suspend fun syncDiscover(force: Boolean = false) = withContext(Dispatchers.IO) {
+        Timber.tag(TAG).v("Starting discover sync (force=$force)...")
+        val semaphore = Semaphore(16)
+
+        // Step 1: Refresh media items for all watchlist items (2-month cutoff)
+        val watchlistCutoff = Instant.now().minus(2, ChronoUnit.MONTHS)
+        val step1Results = coroutineScope {
+            MediaType.entries.flatMap { mediaType ->
+                val idsToRefresh = if (force) {
+                    watchlistItemDao.getWatchlistSimklIdsByType(mediaType)
+                } else {
+                    watchlistItemDao.getWatchlistSimklIdsRequiringMediaItemRefresh(mediaType, watchlistCutoff)
+                }
+                idsToRefresh.map { simklId ->
+                    async {
+                        semaphore.withPermit {
+                            try {
+                                mediaRepository.refreshMediaItem(simklId = simklId, mediaType = mediaType)
+                                1
+                            } catch (e: Exception) {
+                                Timber.tag(TAG).e(e, "Error refreshing media item for watchlist item simklId=$simklId in discover sync")
+                                0
+                            }
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        val step1RefreshedCount = step1Results.sum()
+
+        // Step 2: Refresh media items for discover candidate items (1-month cutoff)
+        val candidateCutoff = Instant.now().minus(1, ChronoUnit.MONTHS)
+        val candidates = mediaItemDao.getDiscoverCandidateSimklIdsRequiringRefresh(
+            cutoff = candidateCutoff
+        )
+
+        val step2Results = coroutineScope {
+            candidates.map { candidate ->
+                async {
+                    semaphore.withPermit {
+                        try {
+                            mediaRepository.refreshMediaItem(
+                                simklId = candidate.simklId,
+                                mediaType = candidate.mediaType
+                            )
+                            1
+                        } catch (e: Exception) {
+                            Timber.tag(TAG).e(e, "Error refreshing media item for discover candidate simklId=${candidate.simklId} in discover sync step 2")
+                            0
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        val step2RefreshedCount = step2Results.sum()
+
+        val metrics = listOf(
+            "refreshed_watchlist_media_items" to step1RefreshedCount,
+            "refreshed_discover_media_items" to step2RefreshedCount
+        )
+        logSyncResult("Discover", metrics, isInfo = true)
     }
 
 

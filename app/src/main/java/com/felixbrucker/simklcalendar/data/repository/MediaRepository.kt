@@ -60,6 +60,34 @@ class MediaRepository @Inject constructor(
     val maxTrendingYearFlow: Flow<Int?> = trendingEntryDao.getMaxTrendingYearFlow().flowOn(Dispatchers.IO)
     val availableTrendingGenresFlow: Flow<List<String>> = trendingEntryDao.getAvailableTrendingGenresFlow().flowOn(Dispatchers.IO)
 
+    val minDiscoverYearFlow: Flow<Int?> = mediaItemDao.getMinDiscoverYearFlow().flowOn(Dispatchers.IO)
+    val maxDiscoverYearFlow: Flow<Int?> = mediaItemDao.getMaxDiscoverYearFlow().flowOn(Dispatchers.IO)
+    val availableDiscoverGenresFlow: Flow<List<String>> = mediaItemDao.getAvailableDiscoverGenresFlow().flowOn(Dispatchers.IO)
+
+    fun getFilteredDiscoverMediaItemsFlow(
+        allowedTypes: List<MediaType>,
+        minRating: Float,
+        minYear: Int,
+        hasDvd: Boolean,
+        includedGenres: Set<String>,
+        excludedGenres: Set<String>,
+        searchQuery: String
+    ): Flow<List<MediaItemWithDetails>> {
+        val currentDate = LocalDate.now()
+        return mediaItemDao.getFilteredDiscoverMediaItemsFlow(
+            allowedTypes = allowedTypes,
+            minRating = minRating,
+            minYear = minYear,
+            hasDvd = hasDvd,
+            currentDate = currentDate,
+            hasIncludedGenres = includedGenres.isNotEmpty(),
+            includedGenres = includedGenres.toList(),
+            hasExcludedGenres = excludedGenres.isNotEmpty(),
+            excludedGenres = excludedGenres.toList(),
+            searchQuery = searchQuery
+        ).flowOn(Dispatchers.IO)
+    }
+
     fun getFilteredTrendingMediaItemsFlow(
         allowedTypes: List<MediaType>,
         excludeOnMyLists: Boolean,
@@ -87,7 +115,7 @@ class MediaRepository @Inject constructor(
     }
 
     suspend fun pruneExpiredMediaItems(months: Long = 3): Int = withContext(Dispatchers.IO) {
-        val cutoff = Instant.now().minus(months * 30, ChronoUnit.DAYS)
+        val cutoff = Instant.now().minus(months, ChronoUnit.MONTHS)
         val deletedCount = mediaItemDao.deleteExpiredMediaItems(cutoff)
         if (deletedCount > 0) {
             Timber.tag(TAG).i("Pruned $deletedCount expired MediaItem entities older than $months months")

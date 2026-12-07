@@ -95,6 +95,7 @@ class RatingsSyncTest {
             alarmScheduler = alarmScheduler,
             trendingEntryDao = mockk(relaxed = true),
             watchlistItemDao = mockk(relaxed = true),
+            mediaItemDao = mockk(relaxed = true),
             seenTrendingItemDao = mockk(relaxed = true),
             mediaRepository = mockk(relaxed = true),
             notificationManager = mockk(relaxed = true)

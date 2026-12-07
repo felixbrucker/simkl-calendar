@@ -6,8 +6,6 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -25,9 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import com.felixbrucker.simklcalendar.ui.composable.FilterRowGenres
+import com.felixbrucker.simklcalendar.ui.composable.FilterRowHasDvd
+import com.felixbrucker.simklcalendar.ui.composable.FilterRowMinRating
+import com.felixbrucker.simklcalendar.ui.composable.FilterRowMinYear
 import com.felixbrucker.simklcalendar.ui.composable.FilterSidebarLayout
 import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
 import androidx.compose.ui.text.font.FontWeight
@@ -310,126 +311,28 @@ private fun TrendingFilterSidebarContent(
             viewModel = viewModel
         )
 
-        TrendingFilterRowHasDvd(
+        FilterRowHasDvd(
             hasDvd = uiPreferences.trendingHasDvd,
-            viewModel = viewModel
+            onHasDvdToggled = { viewModel.toggleTrendingHasDvd() }
         )
 
-        TrendingFilterRowMinRating(
+        FilterRowMinRating(
             minRating = uiPreferences.trendingMinRating,
-            viewModel = viewModel
+            onMinRatingChanged = { viewModel.setTrendingMinRating(it) }
         )
 
-        TrendingFilterRowMinYear(
+        FilterRowMinYear(
             minYear = uiPreferences.trendingMinYear,
             minYearBound = minYearBound,
             maxYearBound = maxYearBound,
-            viewModel = viewModel
+            onMinYearChanged = { viewModel.setTrendingMinYear(it) }
         )
 
-        TrendingFilterRowGenres(
+        FilterRowGenres(
             availableGenres = availableGenres,
             includedGenres = uiPreferences.trendingIncludedGenres,
             excludedGenres = uiPreferences.trendingExcludedGenres,
             onCycleGenre = { viewModel.cycleGenreFilter(it) }
-        )
-    }
-}
-
-@Composable
-private fun TrendingFilterRowGenres(
-    availableGenres: List<String>,
-    includedGenres: Set<String>,
-    excludedGenres: Set<String>,
-    onCycleGenre: (String) -> Unit
-) {
-    if (availableGenres.isEmpty()) return
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "Genres",
-            color = TextPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        val rows = remember(availableGenres) { availableGenres.chunked(2) }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            rows.forEach { pair ->
-                GenreRow(
-                    pair = pair,
-                    includedGenres = includedGenres,
-                    excludedGenres = excludedGenres,
-                    onCycleGenre = onCycleGenre
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GenreRow(
-    pair: List<String>,
-    includedGenres: Set<String>,
-    excludedGenres: Set<String>,
-    onCycleGenre: (String) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        pair.forEach { genre ->
-            val state = when (genre) {
-                in includedGenres -> ToggleableState.On
-                in excludedGenres -> ToggleableState.Indeterminate
-                else -> ToggleableState.Off
-            }
-            GenreFilterItem(
-                genre = genre,
-                state = state,
-                onToggle = { onCycleGenre(genre) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-        if (pair.size == 1) {
-            Spacer(modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun GenreFilterItem(
-    genre: String,
-    state: ToggleableState,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val checkboxColors = when (state) {
-        ToggleableState.On -> CheckboxDefaults.colors(checkedColor = PurpleLight, checkmarkColor = Color.Black)
-        ToggleableState.Indeterminate -> CheckboxDefaults.colors(checkedColor = ErrorRed, checkmarkColor = Color.White)
-        ToggleableState.Off -> CheckboxDefaults.colors(uncheckedColor = TextGrey)
-    }
-    Row(
-        modifier = modifier
-            .clickable(onClick = onToggle)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        TriStateCheckbox(
-            state = state,
-            onClick = onToggle,
-            colors = checkboxColors
-        )
-        Text(
-            text = genre,
-            color = when (state) {
-                ToggleableState.On -> PurpleLight
-                ToggleableState.Indeterminate -> ErrorPink
-                ToggleableState.Off -> TextPrimary
-            },
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -489,108 +392,6 @@ private fun TrendingFilterRowExcludeList(
         Checkbox(
             checked = excludeOnMyLists,
             onCheckedChange = { viewModel.toggleExcludeOnMyLists() }
-        )
-    }
-}
-
-@Composable
-private fun TrendingFilterRowMinRating(
-    minRating: Float,
-    viewModel: TrendingViewModel
-) {
-    var sliderValue by remember(minRating) { mutableFloatStateOf(minRating) }
-    val minRatingSliderState = key(minRating) {
-        rememberSliderState(
-            value = sliderValue,
-            steps = 19,
-            trackRange = 0f..10f
-        )
-    }
-    minRatingSliderState.value = sliderValue
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Minimum Rating", color = TextPrimary, fontSize = 14.sp)
-            Text(
-                text = if (sliderValue <= 0f) "Any" else String.format(LocalLocale.current.platformLocale, "%.1f", sliderValue),
-                color = PurpleLight,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Slider(
-            state = minRatingSliderState,
-            onValueChange = { sliderValue = it },
-            onValueChangeFinished = { viewModel.setTrendingMinRating(sliderValue) },
-            colors = SliderDefaults.colors(thumbColor = PurpleLight, activeTrackColor = PurpleLight)
-        )
-    }
-}
-
-@Composable
-private fun TrendingFilterRowMinYear(
-    minYear: Int,
-    minYearBound: Int,
-    maxYearBound: Int,
-    viewModel: TrendingViewModel
-) {
-    val effectiveMin = minOf(minYearBound, maxYearBound)
-    val effectiveMax = maxOf(minYearBound, maxYearBound)
-    val initialVal = if (minYear <= 0) effectiveMin.toFloat() else minYear.toFloat().coerceIn(effectiveMin.toFloat(), effectiveMax.toFloat())
-    var sliderVal by remember(minYear, effectiveMin, effectiveMax) { mutableFloatStateOf(initialVal) }
-    val steps = (effectiveMax - effectiveMin - 1).coerceAtLeast(0)
-    val actualSteps = if (steps > 100) 0 else steps
-    val trackRange = effectiveMin.toFloat()..effectiveMax.toFloat()
-    val minYearSliderState = key(effectiveMin, effectiveMax, actualSteps) {
-        rememberSliderState(
-            value = sliderVal,
-            steps = actualSteps,
-            trackRange = trackRange
-        )
-    }
-    minYearSliderState.value = sliderVal
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Minimum Year", color = TextPrimary, fontSize = 14.sp)
-            Text(
-                text = if (sliderVal <= effectiveMin.toFloat() && minYear <= 0) "Any" else sliderVal.toInt().toString(),
-                color = PurpleLight,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Slider(
-            state = minYearSliderState,
-            onValueChange = { sliderVal = it },
-            onValueChangeFinished = { viewModel.setTrendingMinYear(sliderVal.toInt()) },
-            colors = SliderDefaults.colors(thumbColor = PurpleLight, activeTrackColor = PurpleLight)
-        )
-    }
-}
-
-@Composable
-private fun TrendingFilterRowHasDvd(
-    hasDvd: Boolean,
-    viewModel: TrendingViewModel
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = { viewModel.toggleTrendingHasDvd() }),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Has DVD / Digital Release", color = TextPrimary, fontSize = 14.sp)
-        Checkbox(
-            checked = hasDvd,
-            onCheckedChange = { viewModel.toggleTrendingHasDvd() }
         )
     }
 }

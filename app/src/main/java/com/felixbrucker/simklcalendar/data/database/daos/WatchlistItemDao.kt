@@ -5,7 +5,9 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
+import com.felixbrucker.simklcalendar.data.model.MediaType
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 @Dao
 interface WatchlistItemDao {
@@ -17,6 +19,21 @@ interface WatchlistItemDao {
 
     @Query("SELECT simklId FROM watchlist_items")
     suspend fun getAllWatchlistSimklIds(): List<Int>
+
+    @Query("SELECT simklId FROM watchlist_items WHERE mediaType = :mediaType")
+    suspend fun getWatchlistSimklIdsByType(mediaType: MediaType): List<Int>
+
+    @Query("""
+        SELECT DISTINCT wi.simklId 
+        FROM watchlist_items wi 
+        LEFT JOIN media_items mi ON wi.simklId = mi.simklId 
+        WHERE wi.mediaType = :mediaType 
+          AND (mi.simklId IS NULL OR mi.lastUpdatedAt < :cutoff)
+    """)
+    suspend fun getWatchlistSimklIdsRequiringMediaItemRefresh(
+        mediaType: MediaType,
+        cutoff: Instant
+    ): List<Int>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWatchlistItems(items: List<WatchlistItem>)

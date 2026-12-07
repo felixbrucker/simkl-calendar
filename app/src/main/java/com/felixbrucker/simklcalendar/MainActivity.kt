@@ -43,6 +43,8 @@ import com.felixbrucker.simklcalendar.ui.screens.MainScreen
 import com.felixbrucker.simklcalendar.ui.screens.LoginScreen
 import com.felixbrucker.simklcalendar.ui.screens.ReleaseDetailScreen
 import com.felixbrucker.simklcalendar.ui.screens.TrendingScreen
+import com.felixbrucker.simklcalendar.ui.screens.DiscoverScreen
+import com.felixbrucker.simklcalendar.ui.viewmodel.DiscoverViewModel
 import com.felixbrucker.simklcalendar.ui.screens.MediaItemDetailScreen
 import com.felixbrucker.simklcalendar.ui.screens.SettingsScreen
 import com.felixbrucker.simklcalendar.ui.screens.SettingsCategory
@@ -365,7 +367,9 @@ fun SimklCalendarApp(
                     initialState.destination.route?.startsWith("settings") == true ||
                     initialState.destination.route?.startsWith("log_viewer") == true ||
                     (initialState.destination.route?.startsWith("trending") == true && targetState.destination.route?.startsWith("media_item") != true) ||
-                    (targetState.destination.route?.startsWith("trending") == true && initialState.destination.route?.startsWith("media_item") != true)
+                    (targetState.destination.route?.startsWith("trending") == true && initialState.destination.route?.startsWith("media_item") != true) ||
+                    (initialState.destination.route?.startsWith("discover") == true && targetState.destination.route?.startsWith("media_item") != true) ||
+                    (targetState.destination.route?.startsWith("discover") == true && initialState.destination.route?.startsWith("media_item") != true)
                 val isDetailToDetail =
                     (initialState.destination.route?.startsWith("release_detail") == true &&
                      targetState.destination.route?.startsWith("media_item") == true) ||
@@ -385,7 +389,9 @@ fun SimklCalendarApp(
                     initialState.destination.route?.startsWith("settings") == true ||
                     initialState.destination.route?.startsWith("log_viewer") == true ||
                     (initialState.destination.route?.startsWith("trending") == true && targetState.destination.route?.startsWith("media_item") != true) ||
-                    (targetState.destination.route?.startsWith("trending") == true && initialState.destination.route?.startsWith("media_item") != true)
+                    (targetState.destination.route?.startsWith("trending") == true && initialState.destination.route?.startsWith("media_item") != true) ||
+                    (initialState.destination.route?.startsWith("discover") == true && targetState.destination.route?.startsWith("media_item") != true) ||
+                    (targetState.destination.route?.startsWith("discover") == true && initialState.destination.route?.startsWith("media_item") != true)
                 val isDetailToDetail =
                     (initialState.destination.route?.startsWith("release_detail") == true &&
                      targetState.destination.route?.startsWith("media_item") == true) ||
@@ -453,6 +459,11 @@ fun SimklCalendarApp(
                             launchSingleTop = true
                         }
                     },
+                    onNavigateToDiscover = {
+                        navController.navigate("discover") {
+                            launchSingleTop = true
+                        }
+                    },
                     onNavigateToReleaseDetail = { item ->
                         viewModel.setSelectedCalendarItem(item)
                         val encodedKey = URLEncoder.encode(item.primaryKey, "UTF-8")
@@ -481,6 +492,25 @@ fun SimklCalendarApp(
                 val trendingViewModel: TrendingViewModel = hiltViewModel()
                 TrendingScreen(
                     viewModel = trendingViewModel,
+                    onNavigateBack = { navController.popBackStackSafely() },
+                    onNavigateToDetail = { simklId, mediaType ->
+                        navController.navigate("media_item/$simklId/${mediaType.key}")
+                    },
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@composable
+                )
+            }
+
+            // 6.1 Discover Screen
+            composable(
+                route = "discover",
+                enterTransition = { slideInFromRight },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { slideOutToRight },
+            ) {
+                val discoverViewModel: DiscoverViewModel = hiltViewModel()
+                DiscoverScreen(
+                    viewModel = discoverViewModel,
                     onNavigateBack = { navController.popBackStackSafely() },
                     onNavigateToDetail = { simklId, mediaType ->
                         navController.navigate("media_item/$simklId/${mediaType.key}")

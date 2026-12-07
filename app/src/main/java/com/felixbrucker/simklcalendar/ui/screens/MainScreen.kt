@@ -89,6 +89,7 @@ fun MainScreen(
     viewModel: CalendarViewModel,
     onNavigateToSettings: () -> Unit,
     onNavigateToTrending: () -> Unit,
+    onNavigateToDiscover: () -> Unit,
     onNavigateToReleaseDetail: (CalendarItemWithWatchlist) -> Unit,
     onNavigateToWatchlistItemDetail: (WatchlistTableItem) -> Unit,
     onNavigateToDetail: (Int, MediaType) -> Unit,
@@ -296,6 +297,7 @@ fun MainScreen(
                             if (isSmallScreen) {
                                 MainMobileMenuButton(
                                     onNavigateToTrending = onNavigateToTrending,
+                                    onNavigateToDiscover = onNavigateToDiscover,
                                     onNavigateToSettings = onNavigateToSettings,
                                     onOpenApiSearch = {
                                         isApiSearchActive = true
@@ -307,6 +309,16 @@ fun MainScreen(
                                     }
                                 )
                             } else {
+                                IconButton(
+                                    onClick = onNavigateToDiscover,
+                                    modifier = Modifier.testTag("discover_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Radar,
+                                        contentDescription = "Discover",
+                                        tint = Color.White
+                                    )
+                                }
                                 IconButton(
                                     onClick = onNavigateToTrending,
                                     modifier = Modifier.testTag("trending_button")
@@ -1273,6 +1285,7 @@ fun ApiSearchResultsLazyColumn(
 @Composable
 private fun MainMobileMenuButton(
     onNavigateToTrending: () -> Unit,
+    onNavigateToDiscover: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onOpenApiSearch: () -> Unit
 ) {
@@ -1288,6 +1301,7 @@ private fun MainMobileMenuButton(
             expanded = menuExpanded,
             onDismiss = { menuExpanded = false },
             onNavigateToTrending = onNavigateToTrending,
+            onNavigateToDiscover = onNavigateToDiscover,
             onNavigateToSettings = onNavigateToSettings,
             onOpenApiSearch = onOpenApiSearch
         )
@@ -1299,6 +1313,7 @@ private fun MainMobileDropdownMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     onNavigateToTrending: () -> Unit,
+    onNavigateToDiscover: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onOpenApiSearch: () -> Unit
 ) {
@@ -1316,6 +1331,20 @@ private fun MainMobileDropdownMenu(
             leadingIcon = {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                    contentDescription = null,
+                    tint = PurpleLight
+                )
+            }
+        )
+        DropdownMenuItem(
+            text = { Text("Discover", color = TextPrimary) },
+            onClick = {
+                onDismiss()
+                onNavigateToDiscover()
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Radar,
                     contentDescription = null,
                     tint = PurpleLight
                 )

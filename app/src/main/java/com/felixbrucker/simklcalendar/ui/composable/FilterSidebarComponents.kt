@@ -1,0 +1,216 @@
+package com.felixbrucker.simklcalendar.ui.composable
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.felixbrucker.simklcalendar.ui.theme.*
+
+@Composable
+fun FilterRowGenres(
+    availableGenres: List<String>,
+    includedGenres: Set<String>,
+    excludedGenres: Set<String>,
+    onCycleGenre: (String) -> Unit
+) {
+    if (availableGenres.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "Genres",
+            color = TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        val rows = remember(availableGenres) { availableGenres.chunked(2) }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            rows.forEach { pair ->
+                GenreRow(
+                    pair = pair,
+                    includedGenres = includedGenres,
+                    excludedGenres = excludedGenres,
+                    onCycleGenre = onCycleGenre
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenreRow(
+    pair: List<String>,
+    includedGenres: Set<String>,
+    excludedGenres: Set<String>,
+    onCycleGenre: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        pair.forEach { genre ->
+            val state = when (genre) {
+                in includedGenres -> ToggleableState.On
+                in excludedGenres -> ToggleableState.Indeterminate
+                else -> ToggleableState.Off
+            }
+            GenreFilterItem(
+                genre = genre,
+                state = state,
+                onToggle = { onCycleGenre(genre) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (pair.size == 1) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun GenreFilterItem(
+    genre: String,
+    state: ToggleableState,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val checkboxColors = when (state) {
+        ToggleableState.On -> CheckboxDefaults.colors(checkedColor = PurpleLight, checkmarkColor = Color.Black)
+        ToggleableState.Indeterminate -> CheckboxDefaults.colors(checkedColor = ErrorRed, checkmarkColor = Color.White)
+        ToggleableState.Off -> CheckboxDefaults.colors(uncheckedColor = TextGrey)
+    }
+    Row(
+        modifier = modifier
+            .clickable(onClick = onToggle)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        TriStateCheckbox(
+            state = state,
+            onClick = onToggle,
+            colors = checkboxColors
+        )
+        Text(
+            text = genre,
+            color = when (state) {
+                ToggleableState.On -> PurpleLight
+                ToggleableState.Indeterminate -> ErrorPink
+                ToggleableState.Off -> TextPrimary
+            },
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun FilterRowMinRating(
+    minRating: Float,
+    onMinRatingChanged: (Float) -> Unit
+) {
+    var sliderValue by remember(minRating) { mutableFloatStateOf(minRating) }
+    val minRatingSliderState = key(minRating) {
+        rememberSliderState(
+            value = sliderValue,
+            steps = 19,
+            trackRange = 0f..10f
+        )
+    }
+    minRatingSliderState.value = sliderValue
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Minimum Rating", color = TextPrimary, fontSize = 14.sp)
+            Text(
+                text = if (sliderValue <= 0f) "Any" else String.format(LocalLocale.current.platformLocale, "%.1f", sliderValue),
+                color = PurpleLight,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Slider(
+            state = minRatingSliderState,
+            onValueChange = { sliderValue = it },
+            onValueChangeFinished = { onMinRatingChanged(sliderValue) },
+            colors = SliderDefaults.colors(thumbColor = PurpleLight, activeTrackColor = PurpleLight)
+        )
+    }
+}
+
+@Composable
+fun FilterRowMinYear(
+    minYear: Int,
+    minYearBound: Int,
+    maxYearBound: Int,
+    onMinYearChanged: (Int) -> Unit
+) {
+    val effectiveMin = minOf(minYearBound, maxYearBound)
+    val effectiveMax = maxOf(minYearBound, maxYearBound)
+    val initialVal = if (minYear <= 0) effectiveMin.toFloat() else minYear.toFloat().coerceIn(effectiveMin.toFloat(), effectiveMax.toFloat())
+    var sliderVal by remember(minYear, effectiveMin, effectiveMax) { mutableFloatStateOf(initialVal) }
+    val steps = (effectiveMax - effectiveMin - 1).coerceAtLeast(0)
+    val actualSteps = if (steps > 100) 0 else steps
+    val trackRange = effectiveMin.toFloat()..effectiveMax.toFloat()
+    val minYearSliderState = key(effectiveMin, effectiveMax, actualSteps) {
+        rememberSliderState(
+            value = sliderVal,
+            steps = actualSteps,
+            trackRange = trackRange
+        )
+    }
+    minYearSliderState.value = sliderVal
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Minimum Year", color = TextPrimary, fontSize = 14.sp)
+            Text(
+                text = if (sliderVal <= effectiveMin.toFloat() && minYear <= 0) "Any" else sliderVal.toInt().toString(),
+                color = PurpleLight,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Slider(
+            state = minYearSliderState,
+            onValueChange = { sliderVal = it },
+            onValueChangeFinished = { onMinYearChanged(sliderVal.toInt()) },
+            colors = SliderDefaults.colors(thumbColor = PurpleLight, activeTrackColor = PurpleLight)
+        )
+    }
+}
+
+@Composable
+fun FilterRowHasDvd(
+    hasDvd: Boolean,
+    onHasDvdToggled: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onHasDvdToggled),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Has DVD / Digital Release", color = TextPrimary, fontSize = 14.sp)
+        Checkbox(
+            checked = hasDvd,
+            onCheckedChange = { onHasDvdToggled() }
+        )
+    }
+}

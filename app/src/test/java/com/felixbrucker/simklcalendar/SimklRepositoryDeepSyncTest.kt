@@ -29,6 +29,8 @@ class SimklRepositoryDeepSyncTest {
     private lateinit var calendarDao: CalendarItemDao
     private lateinit var settingDao: NotificationSettingDao
     private lateinit var watchlistDao: WatchlistDao
+    private lateinit var watchlistItemDao: WatchlistItemDao
+    private lateinit var mediaItemDao: MediaItemDao
     private lateinit var watchedDao: WatchedEpisodeDao
     private lateinit var customSearchLinkDao: CustomSearchLinkDao
     private lateinit var itemDownloadSettingsDao: ItemDownloadSettingsDao
@@ -56,6 +58,8 @@ class SimklRepositoryDeepSyncTest {
         calendarDao = mockk(relaxed = true)
         settingDao = mockk(relaxed = true)
         watchlistDao = mockk(relaxed = true)
+        watchlistItemDao = mockk(relaxed = true)
+        mediaItemDao = mockk(relaxed = true)
         watchedDao = mockk(relaxed = true)
         customSearchLinkDao = mockk(relaxed = true)
         itemDownloadSettingsDao = mockk(relaxed = true)
@@ -104,7 +108,8 @@ class SimklRepositoryDeepSyncTest {
             mediaStatusResolver = mediaStatusResolver,
             alarmScheduler = mockk(relaxed = true),
             trendingEntryDao = mockk(relaxed = true),
-            watchlistItemDao = mockk(relaxed = true),
+            watchlistItemDao = watchlistItemDao,
+            mediaItemDao = mediaItemDao,
             seenTrendingItemDao = mockk(relaxed = true),
             mediaRepository = mediaRepository,
             notificationManager = mockk(relaxed = true)
@@ -513,5 +518,24 @@ class SimklRepositoryDeepSyncTest {
 
         coVerify(exactly = 1) { mediaRepository.refreshMediaItem(101, MediaType.TV) }
         coVerify(exactly = 1) { mediaRepository.refreshMediaItem(202, MediaType.MOVIE) }
+    }
+
+    @Test
+    fun testSyncDiscoverRefreshesWatchlistAndCandidateItems() = runTest {
+        coEvery { watchlistItemDao.getWatchlistSimklIdsRequiringMediaItemRefresh(MediaType.TV, any()) } returns listOf(101)
+        coEvery { watchlistItemDao.getWatchlistSimklIdsRequiringMediaItemRefresh(MediaType.ANIME, any()) } returns emptyList()
+        coEvery { watchlistItemDao.getWatchlistSimklIdsRequiringMediaItemRefresh(MediaType.MOVIE, any()) } returns emptyList()
+
+        val candidates = listOf(
+            DiscoverCandidate(simklId = 501, mediaType = MediaType.TV),
+            DiscoverCandidate(simklId = 502, mediaType = MediaType.MOVIE)
+        )
+        coEvery { mediaItemDao.getDiscoverCandidateSimklIdsRequiringRefresh(any()) } returns candidates
+
+        syncRepository.syncDiscover(force = false)
+
+        coVerify(exactly = 1) { mediaRepository.refreshMediaItem(101, MediaType.TV) }
+        coVerify(exactly = 1) { mediaRepository.refreshMediaItem(501, MediaType.TV) }
+        coVerify(exactly = 1) { mediaRepository.refreshMediaItem(502, MediaType.MOVIE) }
     }
 }

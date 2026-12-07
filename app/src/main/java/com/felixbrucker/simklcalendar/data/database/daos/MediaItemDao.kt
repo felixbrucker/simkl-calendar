@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.felixbrucker.simklcalendar.data.database.entities.DiscoverCandidate
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemGenre
@@ -13,8 +14,10 @@ import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetail
 import com.felixbrucker.simklcalendar.data.database.entities.RecommendedMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.RelatedMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.SimilarMediaItem
+import com.felixbrucker.simklcalendar.data.model.MediaType
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import java.time.LocalDate
 
 @Dao
 interface MediaItemDao {
@@ -79,4 +82,73 @@ interface MediaItemDao {
 
     @Query("DELETE FROM media_items WHERE lastUpdatedAt < :cutoff")
     suspend fun deleteExpiredMediaItems(cutoff: Instant): Int
+
+    @Query("""
+        SELECT DISTINCT dc.simklId, dc.mediaType
+        FROM discover_candidates dc
+        LEFT JOIN media_items mi ON dc.simklId = mi.simklId
+        WHERE (mi.simklId IS NULL OR mi.lastUpdatedAt < :cutoff)
+    """)
+    suspend fun getDiscoverCandidateSimklIdsRequiringRefresh(
+        cutoff: Instant
+    ): List<DiscoverCandidate>
+
+    @Query("""
+        SELECT DISTINCT mig.genre
+        FROM media_item_genres mig
+        INNER JOIN discover_candidates dc ON mig.simklId = dc.simklId
+        WHERE mig.genre IS NOT NULL AND mig.genre <> ''
+        ORDER BY mig.genre ASC
+    """)
+    fun getAvailableDiscoverGenresFlow(): Flow<List<String>>
+
+    @Transaction
+    @Query("""
+        SELECT mi.* FROM discover_candidates dc
+        INNER JOIN media_items mi ON dc.simklId = mi.simklId
+        WHERE mi.mediaType IN (:allowedTypes)
+        AND (:minRating <= 0.0 OR (mi.rating IS NOT NULL AND mi.rating >= :minRating))
+        AND (:minYear <= 0 OR (mi.year IS NOT NULL AND mi.year >= :minYear))
+        AND (:hasDvd = 0 OR mi.mediaType <> 'movie' OR (mi.movie_dvdDate IS NOT NULL AND mi.movie_dvdDate <= :currentDate))
+        AND (
+            (:hasIncludedGenres = 0) OR
+            (mi.simklId IN (SELECT simklId FROM media_item_genres WHERE genre IN (:includedGenres)))
+        )
+        AND (
+            (:hasExcludedGenres = 0) OR
+            (mi.simklId NOT IN (SELECT simklId FROM media_item_genres WHERE genre IN (:excludedGenres)))
+        )
+        AND (
+            (:searchQuery = '' OR :searchQuery IS NULL) OR
+            (
+                mi.title LIKE '%' || :searchQuery || '%' OR
+                mi.titleRomaji LIKE '%' || :searchQuery || '%' OR
+                mi.description LIKE '%' || :searchQuery || '%' OR
+                mi.simklId IN (SELECT simklId FROM media_item_genres WHERE genre LIKE '%' || :searchQuery || '%') OR
+                CAST(mi.year AS TEXT) LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.series_endYear AS TEXT) LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.anime_endYear AS TEXT) LIKE '%' || :searchQuery || '%' OR
+                CAST(mi.anime_seasonYear AS TEXT) LIKE '%' || :searchQuery || '%'
+            )
+        )
+        ORDER BY COALESCE(mi.rating, 0.0) DESC
+    """)
+    fun getFilteredDiscoverMediaItemsFlow(
+        allowedTypes: List<MediaType>,
+        minRating: Float,
+        minYear: Int,
+        hasDvd: Boolean,
+        currentDate: LocalDate,
+        hasIncludedGenres: Boolean,
+        includedGenres: List<String>,
+        hasExcludedGenres: Boolean,
+        excludedGenres: List<String>,
+        searchQuery: String
+    ): Flow<List<MediaItemWithDetails>>
+
+    @Query("SELECT MIN(mi.year) FROM discover_candidates dc INNER JOIN media_items mi ON dc.simklId = mi.simklId WHERE mi.year > 0")
+    fun getMinDiscoverYearFlow(): Flow<Int?>
+
+    @Query("SELECT MAX(mi.year) FROM discover_candidates dc INNER JOIN media_items mi ON dc.simklId = mi.simklId WHERE mi.year > 0")
+    fun getMaxDiscoverYearFlow(): Flow<Int?>
 }

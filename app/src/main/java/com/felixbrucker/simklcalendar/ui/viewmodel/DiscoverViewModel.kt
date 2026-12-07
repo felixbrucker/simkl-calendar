@@ -1,0 +1,188 @@
+package com.felixbrucker.simklcalendar.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
+import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.UiRepository
+import com.felixbrucker.simklcalendar.data.repository.MediaRepository
+import com.felixbrucker.simklcalendar.data.repository.SyncRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.time.LocalDate
+import javax.inject.Inject
+
+@HiltViewModel
+class DiscoverViewModel @Inject constructor(
+    private val uiRepo: UiRepository,
+    private val mediaRepository: MediaRepository,
+    private val syncRepository: SyncRepository,
+    defaultDispatcher: CoroutineDispatcher
+) : ViewModel() {
+
+    val uiPreferences: StateFlow<UiPreferences> = uiRepo.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiPreferences())
+
+    companion object {
+        private const val TAG = "DiscoverViewModel"
+    }
+
+    val minDiscoverYear: StateFlow<Int> = mediaRepository.minDiscoverYearFlow
+        .map { it ?: 1950 }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1950)
+
+    val maxDiscoverYear: StateFlow<Int> = mediaRepository.maxDiscoverYearFlow
+        .map { it ?: LocalDate.now().year }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LocalDate.now().year)
+
+    val availableGenres: StateFlow<List<String>> = mediaRepository.availableDiscoverGenresFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun clearSearchQuery() {
+        _searchQuery.value = ""
+    }
+
+    data class DiscoverFilterState(
+        val allowedTypes: List<MediaType>,
+        val minRating: Float,
+        val minYear: Int,
+        val hasDvd: Boolean,
+        val includedGenres: Set<String>,
+        val excludedGenres: Set<String>
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val discoverMediaItems: StateFlow<List<MediaItemWithDetails>> = combine(
+        uiPreferences,
+        searchQuery
+    ) { prefs, query ->
+        val allowedTypes = buildList {
+            if (prefs.discoverShowTv) add(MediaType.TV)
+            if (prefs.discoverShowAnime) add(MediaType.ANIME)
+            if (prefs.discoverShowMovies) add(MediaType.MOVIE)
+        }
+        val filterState = DiscoverFilterState(
+            allowedTypes = allowedTypes,
+            minRating = prefs.discoverMinRating,
+            minYear = prefs.discoverMinYear,
+            hasDvd = prefs.discoverHasDvd,
+            includedGenres = prefs.discoverIncludedGenres,
+            excludedGenres = prefs.discoverExcludedGenres
+        )
+        Pair(filterState, query.trim())
+    }.flatMapLatest { (filterState, query) ->
+        mediaRepository.getFilteredDiscoverMediaItemsFlow(
+            allowedTypes = filterState.allowedTypes,
+            minRating = filterState.minRating,
+            minYear = filterState.minYear,
+            hasDvd = filterState.hasDvd,
+            includedGenres = filterState.includedGenres,
+            excludedGenres = filterState.excludedGenres,
+            searchQuery = query
+        )
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        refreshDiscover()
+    }
+
+    fun refreshDiscover() {
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                syncRepository.syncDiscover()
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to sync discover items")
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    fun toggleShowMovies() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverShowMovies = !it.discoverShowMovies) }
+        }
+    }
+
+    fun toggleShowTv() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverShowTv = !it.discoverShowTv) }
+        }
+    }
+
+    fun toggleShowAnime() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverShowAnime = !it.discoverShowAnime) }
+        }
+    }
+
+    fun setDiscoverMinRating(rating: Float) {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverMinRating = rating) }
+        }
+    }
+
+    fun setDiscoverMinYear(year: Int) {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverMinYear = year) }
+        }
+    }
+
+    fun toggleDiscoverHasDvd() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverHasDvd = !it.discoverHasDvd) }
+        }
+    }
+
+    fun toggleDiscoverFilterSidebarVisible() {
+        viewModelScope.launch {
+            uiRepo.updateFilters { it.copy(discoverFilterSidebarVisible = !it.discoverFilterSidebarVisible) }
+        }
+    }
+
+    fun cycleGenreFilter(genre: String) {
+        viewModelScope.launch {
+            uiRepo.updateFilters { current ->
+                val isIncluded = genre in current.discoverIncludedGenres
+                val isExcluded = genre in current.discoverExcludedGenres
+                val newIncluded = current.discoverIncludedGenres.toMutableSet()
+                val newExcluded = current.discoverExcludedGenres.toMutableSet()
+
+                when {
+                    !isIncluded && !isExcluded -> {
+                        newIncluded.add(genre)
+                    }
+                    isIncluded -> {
+                        newIncluded.remove(genre)
+                        newExcluded.add(genre)
+                    }
+                    else -> {
+                        newExcluded.remove(genre)
+                    }
+                }
+                current.copy(
+                    discoverIncludedGenres = newIncluded,
+                    discoverExcludedGenres = newExcluded
+                )
+            }
+        }
+    }
+}
