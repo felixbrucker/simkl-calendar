@@ -37,6 +37,7 @@ class SimklRepositoryDeepSyncTest {
 
     private lateinit var userRepository: UserRepository
     private lateinit var syncRepository: SyncRepository
+    private lateinit var mediaRepository: MediaRepository
 
     private lateinit var appSettingsRepo: AppSettingsRepository
     private lateinit var autoDownloadRepo: AutoDownloadRepository
@@ -60,6 +61,7 @@ class SimklRepositoryDeepSyncTest {
         itemDownloadSettingsDao = mockk(relaxed = true)
         publicApiService = mockk(relaxed = true)
         authenticatedApiService = mockk(relaxed = true)
+        mediaRepository = mockk(relaxed = true)
 
         appSettingsRepo = mockk(relaxed = true)
         autoDownloadRepo = mockk(relaxed = true)
@@ -104,7 +106,7 @@ class SimklRepositoryDeepSyncTest {
             trendingEntryDao = mockk(relaxed = true),
             watchlistItemDao = mockk(relaxed = true),
             seenTrendingItemDao = mockk(relaxed = true),
-            mediaRepository = mockk(relaxed = true),
+            mediaRepository = mediaRepository,
             notificationManager = mockk(relaxed = true)
         )
 
@@ -498,5 +500,18 @@ class SimklRepositoryDeepSyncTest {
         coVerify { publicApiService.getMovieDetails(303) }
         coVerify { publicApiService.getMovieDetails(304) }
         assertEquals(2, size)
+    }
+
+    @Test
+    fun testSyncCalendarRefreshesMediaItemsForTrackedWatchlistItems() = runTest {
+        coEvery { tokenDao.getActiveToken() } returns UserToken(1, "token_123", "User")
+        coEvery { watchlistDao.getTrackedSimklIdsRequiringMediaItemRefresh(MediaType.TV, any()) } returns listOf(101)
+        coEvery { watchlistDao.getTrackedSimklIdsRequiringMediaItemRefresh(MediaType.ANIME, any()) } returns emptyList()
+        coEvery { watchlistDao.getTrackedSimklIdsRequiringMediaItemRefresh(MediaType.MOVIE, any()) } returns listOf(202)
+
+        syncRepository.syncCalendar()
+
+        coVerify(exactly = 1) { mediaRepository.refreshMediaItem(101, MediaType.TV) }
+        coVerify(exactly = 1) { mediaRepository.refreshMediaItem(202, MediaType.MOVIE) }
     }
 }

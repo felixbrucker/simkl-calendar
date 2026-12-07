@@ -106,6 +106,7 @@ class SyncRepository @Inject constructor(
         }
         val watchlistSyncResult = syncWatchlist(forceFullSync = force)
         val detailsSyncResult = syncWatchlistItemDetails(force = force)
+        refreshTrackedMediaItems()
         val lastJsonSyncTimestamp = syncMetadataRepo.preferencesFlow.first().lastCalendarJsonSync
         val newlyCreatedIds = watchlistSyncResult.newlyCreatedWatchlistItemIds
         val forceCalendarJsonSync = force || newlyCreatedIds.isNotEmpty()
@@ -1249,6 +1250,24 @@ class SyncRepository @Inject constructor(
             hasCalendarItemChanges = hasCalendarItemChanges,
             hasWantedItems = hasWantedItems,
         )
+    }
+
+    private suspend fun refreshTrackedMediaItems() = coroutineScope {
+        val semaphore = Semaphore(16)
+        MediaType.entries.flatMap { mediaType ->
+            val simklIdsToRefresh = watchlistDao.getTrackedSimklIdsRequiringMediaItemRefresh(mediaType)
+            simklIdsToRefresh.map { simklId ->
+                async {
+                    semaphore.withPermit {
+                        try {
+                            mediaRepository.refreshMediaItem(simklId = simklId, mediaType = mediaType)
+                        } catch (e: Exception) {
+                            Timber.tag(TAG).e(e, "Error refreshing media item for tracked simklId=$simklId")
+                        }
+                    }
+                }
+            }
+        }.awaitAll()
     }
 
     private fun processCalendarItem(

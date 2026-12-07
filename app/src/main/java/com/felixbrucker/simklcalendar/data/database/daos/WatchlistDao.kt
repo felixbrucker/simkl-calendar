@@ -9,6 +9,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistIte
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 @Dao
 interface WatchlistDao {
@@ -35,6 +36,18 @@ interface WatchlistDao {
 
     @Query("SELECT simklId FROM tracked_watchlist_items WHERE type = :type AND (lastSyncedAt IS NULL OR lastSyncedAt < :cutoff)")
     suspend fun getItemIdsNeedingSync(type: MediaType, cutoff: Instant): List<Int>
+
+    @Query("""
+        SELECT DISTINCT twi.simklId 
+        FROM tracked_watchlist_items twi 
+        LEFT JOIN media_items mi ON twi.simklId = mi.simklId 
+        WHERE twi.type = :mediaType 
+          AND (mi.simklId IS NULL OR mi.lastUpdatedAt < :cutoff)
+    """)
+    suspend fun getTrackedSimklIdsRequiringMediaItemRefresh(
+        mediaType: MediaType,
+        cutoff: Instant = Instant.now().minus(24, ChronoUnit.HOURS)
+    ): List<Int>
 
     @Query("UPDATE tracked_watchlist_items SET lastSyncedAt = :lastSyncedAt WHERE simklId IN (:simklIds)")
     suspend fun updateLastSyncedAt(simklIds: List<Int>, lastSyncedAt: Instant)
