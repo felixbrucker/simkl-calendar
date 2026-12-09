@@ -17,7 +17,10 @@ import com.felixbrucker.simklcalendar.data.model.MediaType
             onUpdate = ForeignKey.CASCADE,
         )
     ],
-    indices = [Index(value = ["simklId"])]
+    indices = [
+        Index(value = ["simklId"]),
+        Index(value = ["recommendedSimklId"])
+    ]
 )
 data class RecommendedMediaItem(
     val simklId: Int,

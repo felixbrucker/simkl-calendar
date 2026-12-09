@@ -88,7 +88,10 @@ sealed interface RelationType {
             onUpdate = ForeignKey.CASCADE,
         )
     ],
-    indices = [Index(value = ["simklId"])]
+    indices = [
+        Index(value = ["simklId"]),
+        Index(value = ["relatedSimklId"])
+    ]
 )
 data class RelatedMediaItem(
     val simklId: Int,

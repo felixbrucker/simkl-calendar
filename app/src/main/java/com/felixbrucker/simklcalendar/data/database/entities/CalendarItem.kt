@@ -29,7 +29,8 @@ import kotlin.math.abs
     indices = [
         Index(value = ["simklId"]),
         Index(value = ["date"]),
-        Index(value = ["watchedAt"])
+        Index(value = ["watchedAt"]),
+        Index(value = ["simklId", "season"])
     ]
 )
 data class CalendarItem(

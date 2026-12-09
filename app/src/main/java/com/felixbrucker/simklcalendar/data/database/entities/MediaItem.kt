@@ -71,7 +71,10 @@ data class AnimeMetadata(
     tableName = "media_items",
     indices = [
         Index(value = ["simklId"], unique = true),
-        Index(value = ["lastUpdatedAt"])
+        Index(value = ["lastUpdatedAt"]),
+        Index(value = ["mediaType"]),
+        Index(value = ["rating"]),
+        Index(value = ["year"])
     ]
 )
 data class MediaItem(
