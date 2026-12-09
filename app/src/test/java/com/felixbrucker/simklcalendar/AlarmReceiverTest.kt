@@ -14,6 +14,7 @@ import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.receiver.alarm.AlarmReceiver
 import com.felixbrucker.simklcalendar.receiver.notification.NotificationManager as AppNotificationManager
+import com.felixbrucker.simklcalendar.worker.AutoDownloadWorker
 import com.felixbrucker.torrent_search_api.PaginatedSearchResult
 import com.felixbrucker.torrent_search_api.TpbProvider
 import io.mockk.*
@@ -101,6 +102,9 @@ class AlarmReceiverTest {
         coEvery { downloadRepositoryMock.searchAndDownloadItem(any()) } returns Result.success("taskId")
         coEvery { downloadRepositoryMock.searchAndDownloadSeason(any(), any()) } returns Unit
 
+        mockkObject(AutoDownloadWorker.Companion)
+        every { AutoDownloadWorker.enqueueImmediateSearch(any()) } returns Unit
+
         every { autoDownloadRepo.preferencesFlow } returns flowOf(AutoDownloadPreferences())
         every { notificationRepo.preferencesFlow } returns flowOf(NotificationPreferences())
     }
@@ -109,6 +113,7 @@ class AlarmReceiverTest {
     fun tearDown() {
         unmockkConstructor(TpbProvider::class)
         unmockkStatic(Log::class)
+        unmockkObject(AutoDownloadWorker.Companion)
     }
 
     @Test
@@ -294,7 +299,7 @@ class AlarmReceiverTest {
     }
 
     @Test
-    fun testOnReceiveUnbindsTorrentService() {
+    fun testOnReceiveEnqueuesImmediateSearchWhenStatusIsWanted() {
         val receiver = spyk(AlarmReceiver())
         val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
         every { receiver.goAsync() } returns pendingResult
@@ -303,13 +308,13 @@ class AlarmReceiverTest {
         every { intent.getStringExtra(AlarmReceiver.EXTRA_ITEM_PRIMARY_KEY) } returns "v2_100_1_1"
         val calItem = CalendarItem("v2_100_1_1", 100, "Pilot", 1, 1, Instant.now(), null, false, false, false, null)
         val watchItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
-        val item = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_1", MediaStatus.NOT_AIRED_YET))
+        val item = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_1", MediaStatus.WANTED))
         coEvery { calendarDao.findItem("v2_100_1_1") } returns item
         coEvery { settingDao.getSettingForSimklId(100) } returns NotificationSetting(100, notifyEveryEpisode = true, notifyAiredLastEpisode = false)
 
         receiver.onReceive(context, intent)
 
-        verify(timeout = 3000) { torrentServiceHelper.unbind() }
+        verify(timeout = 3000) { AutoDownloadWorker.enqueueImmediateSearch(context) }
     }
 
     @Test
@@ -334,10 +339,11 @@ class AlarmReceiverTest {
 
         coVerify(timeout = 3000) { repositoryMock.updateItemAiredStatus(any()) }
         coVerify(timeout = 3000) { notificationManager.showNotification(any()) }
+        verify(timeout = 3000) { AutoDownloadWorker.enqueueImmediateSearch(context) }
     }
 
     @Test
-    fun testOnReceiveSeasonFinaleTriggersSeasonUnwatchedDownloads() {
+    fun testOnReceiveSeasonFinaleMarksSeasonUnwatchedAsWanted() {
         val receiver = spyk(AlarmReceiver())
         val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
         every { receiver.goAsync() } returns pendingResult
@@ -348,39 +354,22 @@ class AlarmReceiverTest {
         val calItemFinale = CalendarItem("v2_100_1_12", 100, "Finale", 1, 12, pastDate, null, false, true, false, null)
         val watchItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
         val itemFinale = CalendarItemWithWatchlist(calItemFinale, watchItem, LocalItemState("v2_100_1_12", MediaStatus.NOT_AIRED_YET))
-        val settings = ItemDownloadSettings(simklId = 100, downloadSeasonUnwatched = true)
-        coEvery { itemDownloadSettingsDao.getSettings(100) } returns settings
+        val unwatchedItem = CalendarItemWithWatchlist(
+            CalendarItem("v2_100_1_1", 100, "Episode 1", 1, 1, pastDate, null, false, false, false, null),
+            watchItem,
+            LocalItemState("v2_100_1_1", MediaStatus.NOT_AIRED_YET)
+        )
+        coEvery { autoDownloadRepo.preferencesFlow } returns flowOf(AutoDownloadPreferences(autoDownloadSeasonUnwatchedTv = true))
         coEvery { calendarDao.findItem("v2_100_1_12") } returns itemFinale
-        coEvery { calendarDao.getUnwatchedDownloadableSeasonItems(100, 1) } returns emptyList()
+        coEvery { calendarDao.getUnwatchedDownloadableSeasonItems(100, 1) } returns listOf(unwatchedItem)
 
         receiver.onReceive(context, intent)
 
-        coVerify(timeout = 3000) { downloadRepositoryMock.searchAndDownloadSeason(100, 1) }
+        coVerify(timeout = 3000) { calendarDao.updateMediaStatus("v2_100_1_1", MediaStatus.WANTED) }
     }
 
     @Test
-    fun testOnReceiveUpdatesNotificationAfterSearchAndDownload() {
-        val receiver = spyk(AlarmReceiver())
-        val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
-        every { receiver.goAsync() } returns pendingResult
-        val intent = mockk<Intent>()
-        every { intent.action } returns AlarmReceiver.ACTION_ITEM_AIRED_ALARM
-        every { intent.getStringExtra(AlarmReceiver.EXTRA_ITEM_PRIMARY_KEY) } returns "v2_100_1_1"
-        val calItem = CalendarItem("v2_100_1_1", 100, "Pilot", 1, 1, Instant.now(), null, false, false, false, null)
-        val watchItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
-        val itemInitial = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_1", MediaStatus.WANTED))
-        val itemFinal = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_1", MediaStatus.DOWNLOADING))
-        coEvery { calendarDao.findItem("v2_100_1_1") } returns itemInitial andThen itemInitial andThen itemFinal
-        coEvery { settingDao.getSettingForSimklId(100) } returns NotificationSetting(100, notifyEveryEpisode = true, notifyAiredLastEpisode = false)
-
-        receiver.onReceive(context, intent)
-
-        verify(timeout = 3000) { pendingResult.finish() }
-        coVerify { notificationManager.updateNotification(itemFinal) }
-    }
-
-    @Test
-    fun testOnReceiveDoesNotUpdateNotificationWhenNoSearchOrDownloadOccurred() {
+    fun testOnReceiveDoesNotEnqueueImmediateSearchWhenStatusIsNotWanted() {
         val receiver = spyk(AlarmReceiver())
         val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
         every { receiver.goAsync() } returns pendingResult
@@ -395,6 +384,6 @@ class AlarmReceiverTest {
 
         receiver.onReceive(context, intent)
 
-        coVerify(exactly = 0) { notificationManager.updateNotification(any()) }
+        verify(exactly = 0) { AutoDownloadWorker.enqueueImmediateSearch(any()) }
     }
 }

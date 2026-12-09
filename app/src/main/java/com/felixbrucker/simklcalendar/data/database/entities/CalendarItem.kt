@@ -10,6 +10,7 @@ import androidx.room.Relation
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.MovieReleaseType
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import java.time.Instant
 import java.time.Instant.now
 import kotlin.math.abs
@@ -115,6 +116,14 @@ data class CalendarItemWithWatchlist(
         require(watchlistItem != null) { "WatchlistItem not found for simklId $simklId" }
 
         return watchlistItem.getSearchTitle(downloadSettings)
+    }
+
+    fun isDownloadSeasonUnwatchedEnabled(autoDownloadPreferences: AutoDownloadPreferences): Boolean {
+        return downloadSettings?.downloadSeasonUnwatched ?: when (type) {
+            MediaType.TV -> autoDownloadPreferences.autoDownloadSeasonUnwatchedTv
+            MediaType.ANIME -> autoDownloadPreferences.autoDownloadSeasonUnwatchedAnime
+            MediaType.MOVIE -> false
+        }
     }
 }
 

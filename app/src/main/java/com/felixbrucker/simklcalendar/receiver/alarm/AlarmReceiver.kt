@@ -16,6 +16,7 @@ import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
 import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.receiver.notification.NotificationManager
+import com.felixbrucker.simklcalendar.worker.AutoDownloadWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
@@ -72,7 +73,7 @@ class AlarmReceiver: BroadcastReceiver() {
         val pendingResult = goAsync()
         scope.launch {
             try {
-                onItemAired(itemPrimaryKey)
+                onItemAired(itemPrimaryKey, context)
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Error processing item aired alarm for key=$itemPrimaryKey")
             } finally {
@@ -81,7 +82,7 @@ class AlarmReceiver: BroadcastReceiver() {
         }
     }
 
-    private suspend fun onItemAired(itemPrimaryKey: String) {
+    private suspend fun onItemAired(itemPrimaryKey: String, context: Context) {
         var item = calendarItemDao.findItem(itemPrimaryKey)
         if (item == null) {
             Timber.tag(TAG).w("Item for key=$itemPrimaryKey not found in database")
@@ -96,7 +97,25 @@ class AlarmReceiver: BroadcastReceiver() {
         // Refetch for status change
         item = calendarItemDao.findItem(itemPrimaryKey) ?: return
 
-        // Second, check if we should post a notification for this item
+        // Second, check if this is a season finale and whether all items in the season should be
+        // marked as wanted
+        val calendarItem = item.calendarItem
+        if (calendarItem.isSeasonFinale && calendarItem.season != null && item.type != MediaType.MOVIE) {
+            val autoDownloadPrefs = autoDownloadRepo.preferencesFlow.first()
+            val isDownloadSeasonUnwatchedEnabled = item.isDownloadSeasonUnwatchedEnabled(autoDownloadPrefs)
+            if (isDownloadSeasonUnwatchedEnabled) {
+                Timber.tag(TAG).i("Season finale aired for '${item.title}' (season=${calendarItem.season}), marking unwatched episodes as WANTED")
+                val unwatchedItems = calendarItemDao.getUnwatchedDownloadableSeasonItems(
+                    simklId = item.simklId,
+                    season = calendarItem.season
+                )
+                unwatchedItems.forEach { item ->
+                    calendarItemDao.updateMediaStatus(item.primaryKey, MediaStatus.WANTED)
+                }
+            }
+        }
+
+        // Third, check if we should post a notification for this item
         val shouldPostNotification = shouldPostNotificationForItem(item)
         if (shouldPostNotification) {
             Timber.tag(TAG).i("Posting notification for '${item.title}'")
@@ -106,39 +125,11 @@ class AlarmReceiver: BroadcastReceiver() {
             Timber.tag(TAG).d("Skipping notification for '${item.title}' based on user preferences or notification state")
         }
 
-        var didSearchAndDownload = false
-        // Lastly, search and download torrents if configured
-        try {
-            if (item.mediaStatus == MediaStatus.WANTED) {
-                Timber.tag(TAG).i("Searching and downloading WANTED episode for '${item.title}'")
-                downloadRepository.searchAndDownloadItem(item)
-                didSearchAndDownload = true
-            }
-
-            val calendarItem = item.calendarItem
-            if (calendarItem.isSeasonFinale && calendarItem.season != null && item.type != MediaType.MOVIE) {
-                val settings = itemDownloadSettingsDao.getSettings(item.simklId)
-                val autoDownloadPrefs = autoDownloadRepo.preferencesFlow.first()
-                val isDownloadSeasonUnwatchedEnabled = settings?.downloadSeasonUnwatched ?: when (item.type) {
-                    MediaType.TV -> autoDownloadPrefs.autoDownloadSeasonUnwatchedTv
-                    MediaType.ANIME -> autoDownloadPrefs.autoDownloadSeasonUnwatchedAnime
-                    MediaType.MOVIE -> false
-                }
-                if (isDownloadSeasonUnwatchedEnabled) {
-                    Timber.tag(TAG).i("Season finale aired for '${item.title}', downloading unwatched season ${calendarItem.season}")
-                    downloadRepository.searchAndDownloadSeason(item.simklId, calendarItem.season)
-                    didSearchAndDownload = true
-                }
-            }
-        } finally {
-            torrentServiceHelper.unbind()
-        }
-
-        if (didSearchAndDownload) {
-            val finalItem = calendarItemDao.findItem(itemPrimaryKey)
-            if (finalItem != null) {
-                notificationManager.updateNotification(finalItem)
-            }
+        // Lastly, trigger batch search and download for all WANTED items in the background, as this
+        // can take longer than the 10-second limit for receivers. Updating the notification
+        // is done in the repository.
+        if (item.mediaStatus == MediaStatus.WANTED) {
+            AutoDownloadWorker.enqueueImmediateSearch(context)
         }
     }
 
