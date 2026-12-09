@@ -83,7 +83,7 @@ abstract class BaseLoggingInterceptor: Interceptor {
         val transformedLog = transformLog(logBuffer.toString())
         if (transformedLog.isNotEmpty()) {
             if (response.isSuccessful || response.code == 304) {
-                Timber.tag(TAG).d(transformedLog)
+                Timber.tag(TAG).v(transformedLog)
             } else {
                 Timber.tag(TAG).e(transformedLog)
             }
