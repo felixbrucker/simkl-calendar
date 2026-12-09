@@ -26,6 +26,7 @@ data class Keyword(
                 variants = listOf(
                     " $episodeTerm ",
                     " ${episodeTerm}v",
+                    " ${episodeTerm}.",
                     seasonAndEpisodeTerm
                 ),
                 ignoreCase = true
