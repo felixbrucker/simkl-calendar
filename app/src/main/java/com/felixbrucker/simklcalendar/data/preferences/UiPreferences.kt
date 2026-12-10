@@ -1,6 +1,7 @@
 package com.felixbrucker.simklcalendar.data.preferences
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.MutablePreferences
@@ -49,17 +50,23 @@ class UiRepository @Inject constructor(
         .map { MediaItemDetailUiPreferences.from(it) }
         .distinctUntilChanged()
 
+    val logViewerPreferencesFlow: Flow<LogViewerUiPreferences> = dataStore.data
+        .map { LogViewerUiPreferences.from(it) }
+        .distinctUntilChanged()
+
     val preferencesFlow: Flow<UiPreferences> = combine(
         mainPreferencesFlow,
         trendingPreferencesFlow,
         discoverPreferencesFlow,
-        mediaItemDetailPreferencesFlow
-    ) { main, trending, discover, mediaItemDetail ->
+        mediaItemDetailPreferencesFlow,
+        logViewerPreferencesFlow
+    ) { main, trending, discover, mediaItemDetail, logViewer ->
         UiPreferences(
             main = main,
             trending = trending,
             discover = discover,
-            mediaItemDetail = mediaItemDetail
+            mediaItemDetail = mediaItemDetail,
+            logViewer = logViewer
         )
     }.distinctUntilChanged()
 
@@ -94,6 +101,14 @@ class UiRepository @Inject constructor(
     suspend fun updateMediaItemDetailFilters(transform: (MediaItemDetailUiPreferences) -> MediaItemDetailUiPreferences) {
         dataStore.edit { preferences ->
             val current = MediaItemDetailUiPreferences.from(preferences)
+            val updated = transform(current)
+            preferences.updateWith(updated)
+        }
+    }
+
+    suspend fun updateLogViewerFilters(transform: (LogViewerUiPreferences) -> LogViewerUiPreferences) {
+        dataStore.edit { preferences ->
+            val current = LogViewerUiPreferences.from(preferences)
             val updated = transform(current)
             preferences.updateWith(updated)
         }
@@ -144,6 +159,10 @@ private val KEY_DISCOVER_EXCLUDED_GENRES = stringSetPreferencesKey("discover_exc
 private val KEY_DISCOVER_SELECTED_ANIME_TYPES = stringSetPreferencesKey("discover_selected_anime_types")
 private val KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR = booleanPreferencesKey("hide_watchlist_items_in_similar")
 private val KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED = booleanPreferencesKey("hide_watchlist_items_in_recommended")
+private val KEY_LOG_VIEWER_SELECTED_PRIORITIES = stringSetPreferencesKey("log_viewer_selected_priorities")
+private val KEY_LOG_VIEWER_INCLUDED_TAGS = stringSetPreferencesKey("log_viewer_included_tags")
+private val KEY_LOG_VIEWER_EXCLUDED_TAGS = stringSetPreferencesKey("log_viewer_excluded_tags")
+private val KEY_LOG_VIEWER_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("log_viewer_filter_sidebar_visible")
 
 @JsonClass(generateAdapter = false)
 enum class ViewMode {
@@ -313,11 +332,41 @@ fun MutablePreferences.updateWith(prefs: MediaItemDetailUiPreferences) {
 }
 
 @JsonClass(generateAdapter = true)
+data class LogViewerUiPreferences(
+    val logViewerSelectedPriorities: Set<Int> = setOf(Log.INFO, Log.WARN, Log.ERROR),
+    val logViewerIncludedTags: Set<String> = emptySet(),
+    val logViewerExcludedTags: Set<String> = emptySet(),
+    val logViewerFilterSidebarVisible: Boolean = false
+) {
+    companion object {
+        fun from(preferences: Preferences): LogViewerUiPreferences {
+            val defaultPriorities = setOf(Log.INFO, Log.WARN, Log.ERROR)
+            val prioritiesString = preferences[KEY_LOG_VIEWER_SELECTED_PRIORITIES]
+            val priorities = prioritiesString?.mapNotNull { it.toIntOrNull() }?.toSet() ?: defaultPriorities
+            return LogViewerUiPreferences(
+                logViewerSelectedPriorities = priorities,
+                logViewerIncludedTags = preferences[KEY_LOG_VIEWER_INCLUDED_TAGS] ?: emptySet(),
+                logViewerExcludedTags = preferences[KEY_LOG_VIEWER_EXCLUDED_TAGS] ?: emptySet(),
+                logViewerFilterSidebarVisible = preferences[KEY_LOG_VIEWER_FILTER_SIDEBAR_VISIBLE] ?: false
+            )
+        }
+    }
+}
+
+fun MutablePreferences.updateWith(prefs: LogViewerUiPreferences) {
+    this[KEY_LOG_VIEWER_SELECTED_PRIORITIES] = prefs.logViewerSelectedPriorities.map { it.toString() }.toSet()
+    this[KEY_LOG_VIEWER_INCLUDED_TAGS] = prefs.logViewerIncludedTags
+    this[KEY_LOG_VIEWER_EXCLUDED_TAGS] = prefs.logViewerExcludedTags
+    this[KEY_LOG_VIEWER_FILTER_SIDEBAR_VISIBLE] = prefs.logViewerFilterSidebarVisible
+}
+
+@JsonClass(generateAdapter = true)
 data class UiPreferences(
     val main: MainUiPreferences = MainUiPreferences(),
     val trending: TrendingUiPreferences = TrendingUiPreferences(),
     val discover: DiscoverUiPreferences = DiscoverUiPreferences(),
-    val mediaItemDetail: MediaItemDetailUiPreferences = MediaItemDetailUiPreferences()
+    val mediaItemDetail: MediaItemDetailUiPreferences = MediaItemDetailUiPreferences(),
+    val logViewer: LogViewerUiPreferences = LogViewerUiPreferences()
 ) {
     companion object {
         fun from(preferences: Preferences): UiPreferences {
@@ -325,7 +374,8 @@ data class UiPreferences(
                 main = MainUiPreferences.from(preferences),
                 trending = TrendingUiPreferences.from(preferences),
                 discover = DiscoverUiPreferences.from(preferences),
-                mediaItemDetail = MediaItemDetailUiPreferences.from(preferences)
+                mediaItemDetail = MediaItemDetailUiPreferences.from(preferences),
+                logViewer = LogViewerUiPreferences.from(preferences)
             )
         }
     }
@@ -336,4 +386,5 @@ fun MutablePreferences.updateWith(prefs: UiPreferences) {
     updateWith(prefs.trending)
     updateWith(prefs.discover)
     updateWith(prefs.mediaItemDetail)
+    updateWith(prefs.logViewer)
 }

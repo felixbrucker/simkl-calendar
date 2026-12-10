@@ -4,13 +4,17 @@ import android.content.Context
 import android.util.Log
 import com.felixbrucker.simklcalendar.data.logging.LogEntry
 import com.felixbrucker.simklcalendar.data.logging.LogRepository
+import com.felixbrucker.simklcalendar.data.preferences.LogViewerUiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.squareup.moshi.Moshi
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -34,6 +38,9 @@ class LogViewerViewModelTest {
     private lateinit var context: Context
     private lateinit var moshi: Moshi
 
+    private val uiRepo: UiRepository = mockk(relaxed = true)
+    private val logViewerUiPreferencesFlow = MutableStateFlow(LogViewerUiPreferences())
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -45,6 +52,14 @@ class LogViewerViewModelTest {
         val filesDir = tempFolder.newFolder("files")
         every { context.filesDir } returns filesDir
         moshi = Moshi.Builder().build()
+
+        logViewerUiPreferencesFlow.value = LogViewerUiPreferences()
+        every { uiRepo.logViewerPreferencesFlow } returns logViewerUiPreferencesFlow
+        coEvery { uiRepo.updateLogViewerFilters(any()) } answers {
+            val transform = firstArg<(LogViewerUiPreferences) -> LogViewerUiPreferences>()
+            val updated = transform(logViewerUiPreferencesFlow.value)
+            logViewerUiPreferencesFlow.value = updated
+        }
     }
 
     @After
@@ -61,7 +76,7 @@ class LogViewerViewModelTest {
         logRepository.addLog(LogEntry(priority = Log.DEBUG, tag = "TestTag", message = "Test Message"))
         advanceUntilIdle()
 
-        val viewModel = LogViewerViewModel(logRepository)
+        val viewModel = LogViewerViewModel(logRepository, uiRepo)
         backgroundScope.launch { viewModel.isLogsEmpty.collect {} }
         backgroundScope.launch { viewModel.totalLogsCount.collect {} }
         advanceUntilIdle()
@@ -89,7 +104,8 @@ class LogViewerViewModelTest {
         logRepository.addLog(LogEntry(priority = Log.ERROR, tag = "Database", message = "Disk read error"))
         advanceUntilIdle()
 
-        val viewModel = LogViewerViewModel(logRepository)
+        val viewModel = LogViewerViewModel(logRepository, uiRepo)
+        backgroundScope.launch { viewModel.filteredLogs.collect {} }
         advanceUntilIdle()
 
         viewModel.setSearchQuery("Disk")
@@ -113,7 +129,7 @@ class LogViewerViewModelTest {
         logRepository.addLog(LogEntry(priority = Log.WARN, tag = "Network", message = "Request 2"))
         advanceUntilIdle()
 
-        val viewModel = LogViewerViewModel(logRepository)
+        val viewModel = LogViewerViewModel(logRepository, uiRepo)
         backgroundScope.launch { viewModel.availableTags.collect {} }
         advanceUntilIdle()
 
@@ -129,7 +145,11 @@ class LogViewerViewModelTest {
         logRepository.addLog(LogEntry(priority = Log.INFO, tag = "Database", message = "DB log"))
         advanceUntilIdle()
 
-        val viewModel = LogViewerViewModel(logRepository)
+        val viewModel = LogViewerViewModel(logRepository, uiRepo)
+        backgroundScope.launch { viewModel.uiPreferences.collect {} }
+        backgroundScope.launch { viewModel.includedTags.collect {} }
+        backgroundScope.launch { viewModel.excludedTags.collect {} }
+        backgroundScope.launch { viewModel.filteredLogs.collect {} }
         advanceUntilIdle()
 
         // Initially both tags are off, so both logs match
@@ -157,5 +177,35 @@ class LogViewerViewModelTest {
         assertEquals(emptySet<String>(), viewModel.includedTags.value)
         assertEquals(emptySet<String>(), viewModel.excludedTags.value)
         assertEquals(2, viewModel.filteredLogs.value.size)
+    }
+
+    @Test
+    fun testPriorityTogglingAndSidebarStatePersistence() = runTest {
+        val logRepository = LogRepository(context, moshi, backgroundScope)
+        advanceUntilIdle()
+
+        val viewModel = LogViewerViewModel(logRepository, uiRepo)
+        backgroundScope.launch { viewModel.uiPreferences.collect {} }
+        backgroundScope.launch { viewModel.selectedPriorities.collect {} }
+        advanceUntilIdle()
+
+        // Initial state
+        assertEquals(setOf(Log.INFO, Log.WARN, Log.ERROR), viewModel.selectedPriorities.value)
+        assertEquals(false, viewModel.uiPreferences.value.logViewerFilterSidebarVisible)
+
+        // Toggle Priority Log.INFO off
+        viewModel.togglePriority(Log.INFO)
+        advanceUntilIdle()
+        assertEquals(setOf(Log.WARN, Log.ERROR), viewModel.selectedPriorities.value)
+
+        // Toggle Priority Log.INFO back on
+        viewModel.togglePriority(Log.INFO)
+        advanceUntilIdle()
+        assertEquals(setOf(Log.INFO, Log.WARN, Log.ERROR), viewModel.selectedPriorities.value)
+
+        // Toggle filter sidebar
+        viewModel.toggleLogViewerFilterSidebarVisible()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.uiPreferences.value.logViewerFilterSidebarVisible)
     }
 }

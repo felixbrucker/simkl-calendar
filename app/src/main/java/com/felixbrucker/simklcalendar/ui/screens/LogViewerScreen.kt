@@ -149,8 +149,10 @@ fun LogViewerScreen(
     val includedTags by viewModel.includedTags.collectAsState()
     val excludedTags by viewModel.excludedTags.collectAsState()
 
+    val uiPreferences by viewModel.uiPreferences.collectAsState()
+    val isFilterSidebarOpen = uiPreferences.logViewerFilterSidebarVisible
+
     var showClearDialog by remember { mutableStateOf(false) }
-    var isFilterSidebarOpen by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
     var topControlsHeightPx by remember { mutableFloatStateOf(0f) }
@@ -217,8 +219,8 @@ fun LogViewerScreen(
         onNavigateBack = onNavigateBack,
         onCopyLogs = { copyLogsToClipboard(context = context, filteredLogs = filteredLogs) },
         onClearLogs = { showClearDialog = true },
-        onOpenFilter = { isFilterSidebarOpen = !isFilterSidebarOpen },
-        onDismissFilter = { isFilterSidebarOpen = false },
+        onOpenFilter = { viewModel.toggleLogViewerFilterSidebarVisible() },
+        onDismissFilter = { viewModel.toggleLogViewerFilterSidebarVisible() },
         onTogglePriority = { viewModel.togglePriority(it) },
         onCycleTag = { viewModel.cycleTag(it) },
         onOpenSearch = {

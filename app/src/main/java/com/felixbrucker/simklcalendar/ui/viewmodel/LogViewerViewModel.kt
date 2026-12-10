@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.felixbrucker.simklcalendar.data.logging.LogEntry
 import com.felixbrucker.simklcalendar.data.logging.LogRepository
+import com.felixbrucker.simklcalendar.data.preferences.LogViewerUiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -16,16 +18,25 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class LogViewerViewModel @Inject constructor(
-    private val logRepository: LogRepository
+    private val logRepository: LogRepository,
+    private val uiRepo: UiRepository
 ) : ViewModel() {
 
     companion object {
         var defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
     }
+
+    val uiPreferences: StateFlow<LogViewerUiPreferences> = uiRepo.logViewerPreferencesFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = LogViewerUiPreferences()
+        )
 
     val isLogsEmpty: StateFlow<Boolean> = logRepository.logsFlow
         .map { it.isEmpty() }
@@ -62,24 +73,38 @@ class LogViewerViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _selectedPriorities = MutableStateFlow(
-        setOf(Log.INFO, Log.WARN, Log.ERROR)
-    )
-    val selectedPriorities: StateFlow<Set<Int>> = _selectedPriorities.asStateFlow()
+    val selectedPriorities: StateFlow<Set<Int>> = uiPreferences
+        .map { it.logViewerSelectedPriorities }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = setOf(Log.INFO, Log.WARN, Log.ERROR)
+        )
 
-    private val _includedTags = MutableStateFlow<Set<String>>(emptySet())
-    val includedTags: StateFlow<Set<String>> = _includedTags.asStateFlow()
+    val includedTags: StateFlow<Set<String>> = uiPreferences
+        .map { it.logViewerIncludedTags }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
 
-    private val _excludedTags = MutableStateFlow<Set<String>>(emptySet())
-    val excludedTags: StateFlow<Set<String>> = _excludedTags.asStateFlow()
+    val excludedTags: StateFlow<Set<String>> = uiPreferences
+        .map { it.logViewerExcludedTags }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
 
     val filteredLogs: StateFlow<List<LogEntry>> = combine(
         logRepository.logsFlow,
         _searchQuery,
-        _selectedPriorities,
-        _includedTags,
-        _excludedTags
-    ) { logs, query, priorities, includedTags, excludedTags ->
+        uiPreferences
+    ) { logs, query, prefs ->
+        val priorities = prefs.logViewerSelectedPriorities
+        val includedTags = prefs.logViewerIncludedTags
+        val excludedTags = prefs.logViewerExcludedTags
         logs.filter { entry ->
             val matchesPriority = entry.priority in priorities
             val matchesSearch = query.isBlank() ||
@@ -104,29 +129,43 @@ class LogViewerViewModel @Inject constructor(
     }
 
     fun togglePriority(priority: Int) {
-        val current = _selectedPriorities.value
-        _selectedPriorities.value = if (priority in current) {
-            current - priority
-        } else {
-            current + priority
+        viewModelScope.launch {
+            uiRepo.updateLogViewerFilters { current ->
+                val set = current.logViewerSelectedPriorities
+                val newSet = if (priority in set) {
+                    set - priority
+                } else {
+                    set + priority
+                }
+                current.copy(logViewerSelectedPriorities = newSet)
+            }
         }
     }
 
     fun cycleTag(tag: String) {
-        val inc = _includedTags.value
-        val exc = _excludedTags.value
-        val isIncluded = tag in inc
-        val isExcluded = tag in exc
-        when {
-            !isIncluded && !isExcluded -> {
-                _includedTags.value = inc + tag
+        viewModelScope.launch {
+            uiRepo.updateLogViewerFilters { current ->
+                val inc = current.logViewerIncludedTags
+                val exc = current.logViewerExcludedTags
+                val isIncluded = tag in inc
+                val isExcluded = tag in exc
+                val (newInc, newExc) = when {
+                    !isIncluded && !isExcluded -> Pair(inc + tag, exc)
+                    isIncluded -> Pair(inc - tag, exc + tag)
+                    else -> Pair(inc, exc - tag)
+                }
+                current.copy(
+                    logViewerIncludedTags = newInc,
+                    logViewerExcludedTags = newExc
+                )
             }
-            isIncluded -> {
-                _includedTags.value = inc - tag
-                _excludedTags.value = exc + tag
-            }
-            else -> {
-                _excludedTags.value = exc - tag
+        }
+    }
+
+    fun toggleLogViewerFilterSidebarVisible() {
+        viewModelScope.launch {
+            uiRepo.updateLogViewerFilters { current ->
+                current.copy(logViewerFilterSidebarVisible = !current.logViewerFilterSidebarVisible)
             }
         }
     }
