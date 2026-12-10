@@ -179,16 +179,12 @@ fun LogViewerScreen(
         }
     }
 
-    BackHandler(enabled = isSearchActive || searchQuery.isNotBlank() || isFilterSidebarOpen) {
-        if (isFilterSidebarOpen) {
-            isFilterSidebarOpen = false
-        } else {
-            if (searchQuery.isNotBlank()) {
-                viewModel.setSearchQuery("")
-            }
-            isSearchActive = false
-            isSearchFocused = false
+    BackHandler(enabled = isSearchActive || searchQuery.isNotBlank()) {
+        if (searchQuery.isNotBlank()) {
+            viewModel.setSearchQuery("")
         }
+        isSearchActive = false
+        isSearchFocused = false
         focusManager.clearFocus()
         keyboardController?.hide()
     }
