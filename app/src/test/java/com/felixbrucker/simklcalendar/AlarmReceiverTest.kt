@@ -100,7 +100,6 @@ class AlarmReceiverTest {
 
         coEvery { repositoryMock.updateItemAiredStatus(any()) } returns Unit
         coEvery { downloadRepositoryMock.searchAndDownloadItem(any()) } returns Result.success("taskId")
-        coEvery { downloadRepositoryMock.searchAndDownloadSeason(any(), any()) } returns Unit
 
         mockkObject(AutoDownloadWorker.Companion)
         every { AutoDownloadWorker.enqueueImmediateSearch(any()) } returns Unit

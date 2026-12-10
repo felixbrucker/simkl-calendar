@@ -147,19 +147,6 @@ class SimklRepositoryTest {
     }
 
     @Test
-    fun testSearchAndDownloadSeason() = runTest {
-        val watchItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
-        val calItem = CalendarItem("v2_100_1_2", 100, "Ep 2", 1, 2, Instant.now().minusSeconds(3600), null, false, false, false, null)
-        val item = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_2", MediaStatus.IGNORED))
-        coEvery { calendarDao.getUnwatchedDownloadableSeasonItems(100, 1) } returns listOf(item)
-        coEvery { calendarDao.findItem("v2_100_1_2") } returns item
-
-        downloadRepository.searchAndDownloadSeason(100, 1)
-
-        coVerify { calendarDao.updateMediaStatus("v2_100_1_2", MediaStatus.WANTED) }
-    }
-
-    @Test
     fun testDetermineStatusWatchedIgnored() = runTest {
         val past = Instant.now().minusSeconds(3600)
 

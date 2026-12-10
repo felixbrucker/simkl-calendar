@@ -141,17 +141,6 @@ class DownloadRepository @Inject constructor(
         result
     }
 
-    suspend fun searchAndDownloadSeason(simklId: Int, season: Int) = withContext(Dispatchers.IO) {
-        val unwatchedItems = calendarDao.getUnwatchedDownloadableSeasonItems(simklId, season)
-        unwatchedItems.forEach { item ->
-            calendarDao.updateMediaStatus(item.primaryKey, MediaStatus.WANTED)
-        }
-        unwatchedItems.forEach { item ->
-            val updatedItem = calendarDao.findItem(item.primaryKey) ?: item
-            searchAndDownloadItem(updatedItem)
-        }
-    }
-
     suspend fun searchAndDownloadItem(
         item: CalendarItemWithWatchlist
     ): Result<String> = withContext(Dispatchers.IO) {
