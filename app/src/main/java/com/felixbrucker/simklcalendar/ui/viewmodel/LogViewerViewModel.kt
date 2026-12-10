@@ -32,7 +32,7 @@ class LogViewerViewModel @Inject constructor(
         .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.Eagerly,
+            started = SharingStarted.WhileSubscribed(5000),
             initialValue = true
         )
 
@@ -41,8 +41,22 @@ class LogViewerViewModel @Inject constructor(
         .flowOn(defaultDispatcher)
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.Eagerly,
+            started = SharingStarted.WhileSubscribed(5000),
             initialValue = 0
+        )
+
+    val availableTags: StateFlow<List<String>> = logRepository.logsFlow
+        .map { logs ->
+            logs.mapNotNull { it.tag }
+                .filter { it.isNotBlank() }
+                .toSortedSet()
+                .toList()
+        }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
         )
 
     private val _searchQuery = MutableStateFlow("")
@@ -53,18 +67,29 @@ class LogViewerViewModel @Inject constructor(
     )
     val selectedPriorities: StateFlow<Set<Int>> = _selectedPriorities.asStateFlow()
 
+    private val _includedTags = MutableStateFlow<Set<String>>(emptySet())
+    val includedTags: StateFlow<Set<String>> = _includedTags.asStateFlow()
+
+    private val _excludedTags = MutableStateFlow<Set<String>>(emptySet())
+    val excludedTags: StateFlow<Set<String>> = _excludedTags.asStateFlow()
+
     val filteredLogs: StateFlow<List<LogEntry>> = combine(
         logRepository.logsFlow,
         _searchQuery,
-        _selectedPriorities
-    ) { logs, query, priorities ->
+        _selectedPriorities,
+        _includedTags,
+        _excludedTags
+    ) { logs, query, priorities, includedTags, excludedTags ->
         logs.filter { entry ->
             val matchesPriority = entry.priority in priorities
             val matchesSearch = query.isBlank() ||
                     (entry.tag?.contains(query, ignoreCase = true) == true) ||
                     entry.message.contains(query, ignoreCase = true) ||
                     (entry.throwableStackTrace?.contains(query, ignoreCase = true) == true)
-            matchesPriority && matchesSearch
+            val entryTag = entry.tag
+            val matchesIncludedTags = includedTags.isEmpty() || (entryTag != null && entryTag in includedTags)
+            val matchesExcludedTags = excludedTags.isEmpty() || entryTag == null || entryTag !in excludedTags
+            matchesPriority && matchesSearch && matchesIncludedTags && matchesExcludedTags
         }
     }
         .flowOn(defaultDispatcher)
@@ -84,6 +109,25 @@ class LogViewerViewModel @Inject constructor(
             current - priority
         } else {
             current + priority
+        }
+    }
+
+    fun cycleTag(tag: String) {
+        val inc = _includedTags.value
+        val exc = _excludedTags.value
+        val isIncluded = tag in inc
+        val isExcluded = tag in exc
+        when {
+            !isIncluded && !isExcluded -> {
+                _includedTags.value = inc + tag
+            }
+            isIncluded -> {
+                _includedTags.value = inc - tag
+                _excludedTags.value = exc + tag
+            }
+            else -> {
+                _excludedTags.value = exc - tag
+            }
         }
     }
 

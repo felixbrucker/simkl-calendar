@@ -21,29 +21,32 @@ import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.ui.theme.*
 
 @Composable
-fun FilterRowGenres(
-    availableGenres: List<String>,
-    includedGenres: Set<String>,
-    excludedGenres: Set<String>,
-    onCycleGenre: (String) -> Unit
+fun FilterRowTriStateItems(
+    title: String,
+    availableItems: List<String>,
+    includedItems: Set<String>,
+    excludedItems: Set<String>,
+    onCycleItem: (String) -> Unit,
+    columns: Int
 ) {
-    if (availableGenres.isEmpty()) return
+    if (availableItems.isEmpty()) return
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            text = "Genres",
+            text = title,
             color = TextPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold
         )
-        val rows = remember(availableGenres) { availableGenres.chunked(2) }
+        val rows = remember(availableItems, columns) { availableItems.chunked(columns) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            rows.forEach { pair ->
-                GenreRow(
-                    pair = pair,
-                    includedGenres = includedGenres,
-                    excludedGenres = excludedGenres,
-                    onCycleGenre = onCycleGenre
+            rows.forEach { rowItems ->
+                TriStateItemRow(
+                    rowItems = rowItems,
+                    columnCount = columns,
+                    includedItems = includedItems,
+                    excludedItems = excludedItems,
+                    onCycleItem = onCycleItem
                 )
             }
         }
@@ -51,38 +54,57 @@ fun FilterRowGenres(
 }
 
 @Composable
-private fun GenreRow(
-    pair: List<String>,
+fun FilterRowGenres(
+    availableGenres: List<String>,
     includedGenres: Set<String>,
     excludedGenres: Set<String>,
     onCycleGenre: (String) -> Unit
+) {
+    FilterRowTriStateItems(
+        title = "Genres",
+        availableItems = availableGenres,
+        includedItems = includedGenres,
+        excludedItems = excludedGenres,
+        onCycleItem = onCycleGenre,
+        columns = 2
+    )
+}
+
+@Composable
+private fun TriStateItemRow(
+    rowItems: List<String>,
+    columnCount: Int,
+    includedItems: Set<String>,
+    excludedItems: Set<String>,
+    onCycleItem: (String) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        pair.forEach { genre ->
-            val state = when (genre) {
-                in includedGenres -> ToggleableState.On
-                in excludedGenres -> ToggleableState.Indeterminate
+        rowItems.forEach { item ->
+            val state = when (item) {
+                in includedItems -> ToggleableState.On
+                in excludedItems -> ToggleableState.Indeterminate
                 else -> ToggleableState.Off
             }
-            GenreFilterItem(
-                genre = genre,
+            TriStateFilterItem(
+                label = item,
                 state = state,
-                onToggle = { onCycleGenre(genre) },
+                onToggle = { onCycleItem(item) },
                 modifier = Modifier.weight(1f)
             )
         }
-        if (pair.size == 1) {
-            Spacer(modifier = Modifier.weight(1f))
+        val emptySlots = columnCount - rowItems.size
+        if (emptySlots > 0) {
+            Spacer(modifier = Modifier.weight(emptySlots.toFloat()))
         }
     }
 }
 
 @Composable
-private fun GenreFilterItem(
-    genre: String,
+fun TriStateFilterItem(
+    label: String,
     state: ToggleableState,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
@@ -105,7 +127,7 @@ private fun GenreFilterItem(
             colors = checkboxColors
         )
         Text(
-            text = genre,
+            text = label,
             color = when (state) {
                 ToggleableState.On -> PurpleLight
                 ToggleableState.Indeterminate -> ErrorPink

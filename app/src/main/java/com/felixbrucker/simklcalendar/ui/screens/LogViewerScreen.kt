@@ -68,14 +68,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -86,7 +83,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.felixbrucker.simklcalendar.data.logging.LogEntry
-import com.felixbrucker.simklcalendar.ui.composable.AlignedPopover
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.felixbrucker.simklcalendar.ui.composable.FilterRowTriStateItems
+import com.felixbrucker.simklcalendar.ui.composable.FilterSidebarLayout
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
@@ -145,10 +145,12 @@ fun LogViewerScreen(
     val filteredLogs by viewModel.filteredLogs.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedPriorities by viewModel.selectedPriorities.collectAsState()
+    val availableTags by viewModel.availableTags.collectAsState()
+    val includedTags by viewModel.includedTags.collectAsState()
+    val excludedTags by viewModel.excludedTags.collectAsState()
 
     var showClearDialog by remember { mutableStateOf(false) }
-    var showFilterPopover by remember { mutableStateOf(false) }
-    var filterButtonBounds by remember { mutableStateOf<Rect?>(null) }
+    var isFilterSidebarOpen by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
     var topControlsHeightPx by remember { mutableFloatStateOf(0f) }
@@ -177,9 +179,9 @@ fun LogViewerScreen(
         }
     }
 
-    BackHandler(enabled = isSearchActive || searchQuery.isNotBlank() || showFilterPopover) {
-        if (showFilterPopover) {
-            showFilterPopover = false
+    BackHandler(enabled = isSearchActive || searchQuery.isNotBlank() || isFilterSidebarOpen) {
+        if (isFilterSidebarOpen) {
+            isFilterSidebarOpen = false
         } else {
             if (searchQuery.isNotBlank()) {
                 viewModel.setSearchQuery("")
@@ -207,6 +209,11 @@ fun LogViewerScreen(
         searchQuery = searchQuery,
         listState = listState,
         effectiveSearchDisplayMode = effectiveSearchDisplayMode,
+        isFilterOpen = isFilterSidebarOpen,
+        selectedPriorities = selectedPriorities,
+        availableTags = availableTags,
+        includedTags = includedTags,
+        excludedTags = excludedTags,
         focusRequester = focusRequester,
         topControlsHeightPx = topControlsHeightPx,
         topControlsOffsetPx = topControlsOffsetPx,
@@ -214,8 +221,10 @@ fun LogViewerScreen(
         onNavigateBack = onNavigateBack,
         onCopyLogs = { copyLogsToClipboard(context = context, filteredLogs = filteredLogs) },
         onClearLogs = { showClearDialog = true },
-        onOpenFilter = { showFilterPopover = true },
-        onButtonBoundsChanged = { filterButtonBounds = it },
+        onOpenFilter = { isFilterSidebarOpen = !isFilterSidebarOpen },
+        onDismissFilter = { isFilterSidebarOpen = false },
+        onTogglePriority = { viewModel.togglePriority(it) },
+        onCycleTag = { viewModel.cycleTag(it) },
         onOpenSearch = {
             isSearchActive = true
             scope.launch {
@@ -257,15 +266,42 @@ fun LogViewerScreen(
             onDismiss = { showClearDialog = false }
         )
     }
+}
 
-    AlignedPopover(
-        isVisible = showFilterPopover,
-        anchorBounds = filterButtonBounds,
-        onDismissRequest = { showFilterPopover = false }
+@Composable
+fun LogViewerFilterSidebarContent(
+    selectedPriorities: Set<Int>,
+    onTogglePriority: (Int) -> Unit,
+    availableTags: List<String>,
+    includedTags: Set<String>,
+    excludedTags: Set<String>,
+    onCycleTag: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Text(
+            text = "Log Level",
+            color = TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
         LogViewerPriorityChips(
             selectedPriorities = selectedPriorities,
-            onTogglePriority = { viewModel.togglePriority(it) }
+            onTogglePriority = onTogglePriority
+        )
+
+        FilterRowTriStateItems(
+            title = "Tags / Modules",
+            availableItems = availableTags,
+            includedItems = includedTags,
+            excludedItems = excludedTags,
+            onCycleItem = onCycleTag,
+            columns = 1
         )
     }
 }
@@ -310,6 +346,11 @@ fun LogViewerScaffold(
     searchQuery: String,
     listState: LazyListState,
     effectiveSearchDisplayMode: SearchBarDisplayMode,
+    isFilterOpen: Boolean,
+    selectedPriorities: Set<Int>,
+    availableTags: List<String>,
+    includedTags: Set<String>,
+    excludedTags: Set<String>,
     focusRequester: FocusRequester,
     topControlsHeightPx: Float,
     topControlsOffsetPx: Float,
@@ -318,7 +359,9 @@ fun LogViewerScaffold(
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
     onOpenFilter: () -> Unit,
-    onButtonBoundsChanged: (Rect) -> Unit,
+    onDismissFilter: () -> Unit,
+    onTogglePriority: (Int) -> Unit,
+    onCycleTag: (String) -> Unit,
     onOpenSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
@@ -335,6 +378,7 @@ fun LogViewerScaffold(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 effectiveSearchDisplayMode = effectiveSearchDisplayMode,
+                isFilterOpen = isFilterOpen,
                 focusRequester = focusRequester,
                 onFocusChanged = onFocusChanged,
                 onSearch = onSearch,
@@ -343,14 +387,76 @@ fun LogViewerScaffold(
                 onCopyLogs = onCopyLogs,
                 onClearLogs = onClearLogs,
                 onOpenFilter = onOpenFilter,
-                onButtonBoundsChanged = onButtonBoundsChanged,
                 onNavigateBack = onNavigateBack
             )
         },
         containerColor = SurfaceDark
     ) { innerPadding ->
+        LogViewerContentHost(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            isFilterOpen = isFilterOpen,
+            isLogsEmpty = isLogsEmpty,
+            totalLogsCount = totalLogsCount,
+            filteredLogs = filteredLogs,
+            listState = listState,
+            selectedPriorities = selectedPriorities,
+            availableTags = availableTags,
+            includedTags = includedTags,
+            excludedTags = excludedTags,
+            topControlsHeightPx = topControlsHeightPx,
+            topControlsOffsetPx = topControlsOffsetPx,
+            nestedScrollConnection = nestedScrollConnection,
+            onDismissFilter = onDismissFilter,
+            onTogglePriority = onTogglePriority,
+            onCycleTag = onCycleTag,
+            onJumpToBottom = onJumpToBottom,
+            onUpdateHeight = onUpdateHeight,
+            onUpdateOffset = onUpdateOffset
+        )
+    }
+}
+
+@Composable
+fun LogViewerContentHost(
+    modifier: Modifier,
+    isFilterOpen: Boolean,
+    isLogsEmpty: Boolean,
+    totalLogsCount: Int,
+    filteredLogs: List<LogEntry>,
+    listState: LazyListState,
+    selectedPriorities: Set<Int>,
+    availableTags: List<String>,
+    includedTags: Set<String>,
+    excludedTags: Set<String>,
+    topControlsHeightPx: Float,
+    topControlsOffsetPx: Float,
+    nestedScrollConnection: NestedScrollConnection,
+    onDismissFilter: () -> Unit,
+    onTogglePriority: (Int) -> Unit,
+    onCycleTag: (String) -> Unit,
+    onJumpToBottom: () -> Unit,
+    onUpdateHeight: (Float) -> Unit,
+    onUpdateOffset: (Float) -> Unit
+) {
+    FilterSidebarLayout(
+        isFilterOpen = isFilterOpen,
+        onDismissFilter = onDismissFilter,
+        sidebarContent = {
+            LogViewerFilterSidebarContent(
+                selectedPriorities = selectedPriorities,
+                onTogglePriority = onTogglePriority,
+                availableTags = availableTags,
+                includedTags = includedTags,
+                excludedTags = excludedTags,
+                onCycleTag = onCycleTag
+            )
+        },
+        modifier = modifier
+    ) {
         LogViewerContentContainer(
-            innerPadding = innerPadding,
+            innerPadding = PaddingValues(0.dp),
             isLogsEmpty = isLogsEmpty,
             filteredLogs = filteredLogs,
             listState = listState,
@@ -371,6 +477,7 @@ fun LogViewerTopBar(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     effectiveSearchDisplayMode: SearchBarDisplayMode,
+    isFilterOpen: Boolean,
     focusRequester: FocusRequester,
     onFocusChanged: (Boolean) -> Unit,
     onSearch: () -> Unit,
@@ -379,7 +486,6 @@ fun LogViewerTopBar(
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
     onOpenFilter: () -> Unit,
-    onButtonBoundsChanged: (Rect) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     TopAppBar(
@@ -402,9 +508,9 @@ fun LogViewerTopBar(
         actions = {
             LogViewerTopBarActions(
                 effectiveSearchDisplayMode = effectiveSearchDisplayMode,
+                isFilterOpen = isFilterOpen,
                 onOpenSearch = onOpenSearch,
                 onOpenFilter = onOpenFilter,
-                onButtonBoundsChanged = onButtonBoundsChanged,
                 onCopyLogs = onCopyLogs,
                 onClearLogs = onClearLogs
             )
@@ -448,9 +554,9 @@ fun LogViewerTitleText() {
 @Composable
 fun LogViewerTopBarActions(
     effectiveSearchDisplayMode: SearchBarDisplayMode,
+    isFilterOpen: Boolean,
     onOpenSearch: () -> Unit,
     onOpenFilter: () -> Unit,
-    onButtonBoundsChanged: (Rect) -> Unit,
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit
 ) {
@@ -459,8 +565,8 @@ fun LogViewerTopBarActions(
             LogViewerSearchIconButton(onOpenSearch = onOpenSearch)
         }
         LogViewerFilterIconButton(
-            onOpenFilter = onOpenFilter,
-            onButtonBoundsChanged = onButtonBoundsChanged
+            isFilterOpen = isFilterOpen,
+            onOpenFilter = onOpenFilter
         )
         LogViewerCopyIconButton(onCopyLogs = onCopyLogs)
         if (effectiveSearchDisplayMode == SearchBarDisplayMode.HIDDEN) {
@@ -478,21 +584,18 @@ fun LogViewerSearchIconButton(onOpenSearch: () -> Unit) {
 
 @Composable
 fun LogViewerFilterIconButton(
-    onOpenFilter: () -> Unit,
-    onButtonBoundsChanged: (Rect) -> Unit
+    isFilterOpen: Boolean,
+    onOpenFilter: () -> Unit
 ) {
     IconButton(
         onClick = onOpenFilter,
-        modifier = Modifier
-            .testTag("open_filter_button")
-            .onGloballyPositioned { coordinates ->
-                val bounds = coordinates.boundsInWindow()
-                if (!bounds.isEmpty && bounds.width > 0f) {
-                    onButtonBoundsChanged(bounds)
-                }
-            }
+        modifier = Modifier.testTag("open_filter_button")
     ) {
-        Icon(Icons.Default.Tune, contentDescription = "Filter Logs")
+        Icon(
+            imageVector = Icons.Default.Tune,
+            contentDescription = "Filter Logs",
+            tint = if (isFilterOpen) PurpleLight else TextPrimary
+        )
     }
 }
 

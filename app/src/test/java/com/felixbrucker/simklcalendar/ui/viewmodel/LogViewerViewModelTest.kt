@@ -11,6 +11,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -61,6 +62,8 @@ class LogViewerViewModelTest {
         advanceUntilIdle()
 
         val viewModel = LogViewerViewModel(logRepository)
+        backgroundScope.launch { viewModel.isLogsEmpty.collect {} }
+        backgroundScope.launch { viewModel.totalLogsCount.collect {} }
         advanceUntilIdle()
 
         val sizeBefore = viewModel.totalLogsCount.value
@@ -98,5 +101,61 @@ class LogViewerViewModelTest {
 
         assertEquals(1, count)
         assertEquals("Database", tag)
+    }
+
+    @Test
+    fun testAvailableTagsDerivedFromLogs() = runTest {
+        val logRepository = LogRepository(context, moshi, backgroundScope)
+        advanceUntilIdle()
+
+        logRepository.addLog(LogEntry(priority = Log.INFO, tag = "Network", message = "Request 1"))
+        logRepository.addLog(LogEntry(priority = Log.INFO, tag = "Database", message = "Query 1"))
+        logRepository.addLog(LogEntry(priority = Log.WARN, tag = "Network", message = "Request 2"))
+        advanceUntilIdle()
+
+        val viewModel = LogViewerViewModel(logRepository)
+        backgroundScope.launch { viewModel.availableTags.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(listOf("Database", "Network"), viewModel.availableTags.value)
+    }
+
+    @Test
+    fun testTagFilteringTriStateTransitionsAndFiltering() = runTest {
+        val logRepository = LogRepository(context, moshi, backgroundScope)
+        advanceUntilIdle()
+
+        logRepository.addLog(LogEntry(priority = Log.INFO, tag = "Network", message = "Net log"))
+        logRepository.addLog(LogEntry(priority = Log.INFO, tag = "Database", message = "DB log"))
+        advanceUntilIdle()
+
+        val viewModel = LogViewerViewModel(logRepository)
+        advanceUntilIdle()
+
+        // Initially both tags are off, so both logs match
+        assertEquals(2, viewModel.filteredLogs.value.size)
+
+        // Cycle "Network": Off -> Included
+        viewModel.cycleTag("Network")
+        advanceUntilIdle()
+        assertEquals(setOf("Network"), viewModel.includedTags.value)
+        assertEquals(emptySet<String>(), viewModel.excludedTags.value)
+        assertEquals(1, viewModel.filteredLogs.value.size)
+        assertEquals("Network", viewModel.filteredLogs.value.first().tag)
+
+        // Cycle "Network": Included -> Excluded
+        viewModel.cycleTag("Network")
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), viewModel.includedTags.value)
+        assertEquals(setOf("Network"), viewModel.excludedTags.value)
+        assertEquals(1, viewModel.filteredLogs.value.size)
+        assertEquals("Database", viewModel.filteredLogs.value.first().tag)
+
+        // Cycle "Network": Excluded -> Off
+        viewModel.cycleTag("Network")
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), viewModel.includedTags.value)
+        assertEquals(emptySet<String>(), viewModel.excludedTags.value)
+        assertEquals(2, viewModel.filteredLogs.value.size)
     }
 }
