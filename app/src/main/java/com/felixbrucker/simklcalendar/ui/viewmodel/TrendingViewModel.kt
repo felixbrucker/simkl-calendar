@@ -93,8 +93,12 @@ class TrendingViewModel @Inject constructor(
         val minYear: Int,
         val hasDvd: Boolean,
         val includedGenres: Set<String>,
-        val excludedGenres: Set<String>
+        val excludedGenres: Set<String>,
+        val includeIgnored: Boolean
     )
+
+    val ignoredSimklIds: StateFlow<Set<Int>> = mediaRepository.ignoredSimklIdsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val trendingMediaItems: StateFlow<List<TrendingMediaItem>> = combine(
@@ -113,7 +117,8 @@ class TrendingViewModel @Inject constructor(
             minYear = prefs.trendingMinYear,
             hasDvd = prefs.trendingHasDvd,
             includedGenres = prefs.trendingIncludedGenres,
-            excludedGenres = prefs.trendingExcludedGenres
+            excludedGenres = prefs.trendingExcludedGenres,
+            includeIgnored = prefs.trendingIncludeIgnored
         )
         Pair(filterState, query.trim())
     }.flatMapLatest { (filterState, query) ->
@@ -125,6 +130,7 @@ class TrendingViewModel @Inject constructor(
             hasDvd = filterState.hasDvd,
             includedGenres = filterState.includedGenres,
             excludedGenres = filterState.excludedGenres,
+            includeIgnored = filterState.includeIgnored,
             searchQuery = query
         )
     }
@@ -238,6 +244,22 @@ class TrendingViewModel @Inject constructor(
                     trendingIncludedGenres = newIncluded,
                     trendingExcludedGenres = newExcluded
                 )
+            }
+        }
+    }
+
+    fun toggleIncludeIgnored() {
+        viewModelScope.launch {
+            uiRepo.updateTrendingFilters { it.copy(trendingIncludeIgnored = !it.trendingIncludeIgnored) }
+        }
+    }
+
+    fun toggleIgnoreMediaItem(simklId: Int, isCurrentlyIgnored: Boolean) {
+        viewModelScope.launch {
+            if (isCurrentlyIgnored) {
+                mediaRepository.unignoreMediaItem(simklId)
+            } else {
+                mediaRepository.ignoreMediaItem(simklId)
             }
         }
     }

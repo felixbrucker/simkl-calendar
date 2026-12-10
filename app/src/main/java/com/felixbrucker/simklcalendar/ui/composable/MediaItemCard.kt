@@ -3,18 +3,31 @@ package com.felixbrucker.simklcalendar.ui.composable
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -27,7 +40,113 @@ import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.util.MediaFormatter
 import com.felixbrucker.simklcalendar.data.util.displayTitle
 import com.felixbrucker.simklcalendar.ui.theme.*
+import kotlinx.coroutines.launch
 import java.util.Locale
+
+@Composable
+fun SwipeToIgnoreContainer(
+    simklId: Int,
+    isIgnored: Boolean,
+    includeIgnored: Boolean,
+    onToggleIgnore: (Int, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    // Avoid rememberSaveable so LazyColumn does not restore a dismissed state and auto-unignore on reappearance.
+    val dismissState = remember(simklId, density) {
+        SwipeToDismissBoxState(
+            initialValue = SwipeToDismissBoxValue.Settled,
+            positionalThreshold = { with(density) { 56.dp.toPx() } }
+        )
+    }
+    val coroutineScope = rememberCoroutineScope()
+    val currentIsIgnored by rememberUpdatedState(isIgnored)
+    val currentIncludeIgnored by rememberUpdatedState(includeIgnored)
+    val currentOnToggleIgnore by rememberUpdatedState(onToggleIgnore)
+    val onDismiss = remember(simklId, dismissState) {
+        { _: SwipeToDismissBoxValue ->
+            currentOnToggleIgnore(simklId, currentIsIgnored)
+            if (currentIncludeIgnored) {
+                coroutineScope.launch { dismissState.reset() }
+            }
+        }
+    }
+
+    SwipeToDismissBox(
+        state = dismissState,
+        backgroundContent = {
+            SwipeToIgnoreBackground(
+                dismissDirection = dismissState.dismissDirection,
+                offsetProvider = { runCatching { dismissState.requireOffset() }.getOrDefault(0f) },
+                isIgnored = isIgnored
+            )
+        },
+        onDismiss = onDismiss,
+        modifier = modifier
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun SwipeToIgnoreBackground(
+    dismissDirection: SwipeToDismissBoxValue,
+    offsetProvider: () -> Float,
+    isIgnored: Boolean
+) {
+    if (dismissDirection == SwipeToDismissBoxValue.Settled) return
+    val alignment = if (dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
+        Alignment.CenterStart
+    } else {
+        Alignment.CenterEnd
+    }
+    val containerColor = if (isIgnored) SurfaceGreen else SurfaceRedDeep
+    val tintColor = if (isIgnored) GreenSuccess else ErrorPink
+    val icon = if (isIgnored) Icons.Default.Visibility else Icons.Default.VisibilityOff
+    val label = if (isIgnored) "Unignore" else "Ignore"
+
+    val cardPath = remember { Path() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithContent {
+                val offset = offsetProvider()
+                if (offset != 0f) {
+                    val horizontalPaddingPx = 16.dp.toPx()
+                    val verticalPaddingPx = 6.dp.toPx()
+                    val cornerRadiusPx = 12.dp.toPx()
+                    cardPath.rewind()
+                    cardPath.addRoundRect(
+                        RoundRect(
+                            left = horizontalPaddingPx + offset,
+                            top = verticalPaddingPx,
+                            right = size.width - horizontalPaddingPx + offset,
+                            bottom = size.height - verticalPaddingPx,
+                            cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
+                        )
+                    )
+                    clipPath(path = cardPath, clipOp = ClipOp.Difference) {
+                        this@drawWithContent.drawContent()
+                    }
+                }
+            }
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor)
+            .padding(horizontal = 20.dp),
+        contentAlignment = alignment
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(imageVector = icon, contentDescription = label, tint = tintColor)
+            Text(text = label, color = tintColor, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
+    }
+}
 
 @Composable
 fun MediaItemCard(
@@ -38,6 +157,7 @@ fun MediaItemCard(
     onItemClick: (Int, MediaType) -> Unit,
     modifier: Modifier = Modifier,
     rank: Int? = null,
+    isIgnored: Boolean = false,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
@@ -45,11 +165,13 @@ fun MediaItemCard(
 
     val density = LocalDensity.current
     val isTablet = with(density) { LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp }
+    val containerColor = if (isIgnored) SurfaceRedDark.copy(alpha = 0.3f) else SurfaceContainer
+    val borderColor = if (isIgnored) ErrorPink.copy(alpha = 0.5f) else OutlineVariant
 
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceContainer),
-        border = BorderStroke(1.dp, OutlineVariant),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .sharedBoundsItem(
                 sharedTransitionScope = sharedTransitionScope,
@@ -63,6 +185,7 @@ fun MediaItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .alpha(if (isIgnored) 0.65f else 1f)
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -109,19 +232,12 @@ fun MediaItemCard(
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                // Title
-                Text(
-                    text = mediaItem?.displayTitle ?: mediaItem?.title ?: "Loading...",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.sharedElementItem(
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        key = "title_$simklId"
-                    )
+                MediaItemTitleRow(
+                    simklId = simklId,
+                    title = mediaItem?.displayTitle ?: mediaItem?.title ?: "Loading...",
+                    isIgnored = isIgnored,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope
                 )
 
                 if (!mediaItem?.titleRomaji.isNullOrBlank()) {
@@ -201,5 +317,65 @@ fun MediaItemCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MediaItemTitleRow(
+    simklId: Int,
+    title: String,
+    isIgnored: Boolean,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .sharedElementItem(
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    key = "title_$simklId"
+                )
+        )
+        if (isIgnored) {
+            IgnoredMediaBadge()
+        }
+    }
+}
+
+@Composable
+private fun IgnoredMediaBadge() {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(SurfaceRedDeep)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.VisibilityOff,
+            contentDescription = "Ignored",
+            tint = ErrorPink,
+            modifier = Modifier.size(12.dp)
+        )
+        Text(
+            text = "IGNORED",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = ErrorPink,
+            lineHeight = 9.sp
+        )
     }
 }

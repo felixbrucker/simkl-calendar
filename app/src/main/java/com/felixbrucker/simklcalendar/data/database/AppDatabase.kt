@@ -10,6 +10,7 @@ import com.felixbrucker.simklcalendar.data.database.daos.ActiveNotificationDao
 import com.felixbrucker.simklcalendar.data.database.daos.ActiveTrendingNotificationDao
 import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
@@ -24,6 +25,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.ActiveTrendingNotif
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItem
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.database.entities.DiscoverCandidate
+import com.felixbrucker.simklcalendar.data.database.entities.IgnoredMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.database.entities.LocalItemState
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
@@ -61,11 +63,12 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         SimilarMediaItem::class,
         RecommendedMediaItem::class,
         MediaItemGenre::class,
+        IgnoredMediaItem::class,
     ],
     views = [
         DiscoverCandidate::class,
     ],
-    version = 49,
+    version = 50,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 7, to = 8),
@@ -105,6 +108,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         AutoMigration(from = 46, to = 47),
         AutoMigration(from = 47, to = 48),
         AutoMigration(from = 48, to = 49),
+        AutoMigration(from = 49, to = 50),
     ]
 )
 @TypeConverters(Converters::class)
@@ -122,6 +126,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trendingEntryDao(): TrendingEntryDao
     abstract fun watchlistItemDao(): WatchlistItemDao
     abstract fun seenTrendingItemDao(): SeenTrendingItemDao
+    abstract fun ignoredMediaItemDao(): IgnoredMediaItemDao
 
     companion object {
         fun makeDatabase(context: Context): AppDatabase {

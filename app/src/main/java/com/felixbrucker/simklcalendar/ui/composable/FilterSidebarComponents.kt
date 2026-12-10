@@ -325,6 +325,26 @@ fun FilterRowHasDvd(
 }
 
 @Composable
+fun FilterRowIncludeIgnored(
+    includeIgnored: Boolean,
+    onIncludeIgnoredToggled: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onIncludeIgnoredToggled),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Include ignored items", color = TextPrimary, fontSize = 14.sp)
+        Checkbox(
+            checked = includeIgnored,
+            onCheckedChange = { onIncludeIgnoredToggled() }
+        )
+    }
+}
+
+@Composable
 fun FilterRowAnimeTypes(
     selectedAnimeTypes: Set<AnimeType>,
     onToggleAnimeType: (AnimeType) -> Unit,

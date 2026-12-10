@@ -66,8 +66,12 @@ class DiscoverViewModel @Inject constructor(
         val hasDvd: Boolean,
         val includedGenres: Set<String>,
         val excludedGenres: Set<String>,
-        val selectedAnimeTypes: Set<AnimeType>
+        val selectedAnimeTypes: Set<AnimeType>,
+        val includeIgnored: Boolean
     )
+
+    val ignoredSimklIds: StateFlow<Set<Int>> = mediaRepository.ignoredSimklIdsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val discoverMediaItems: StateFlow<List<MediaItemWithDetails>> = combine(
@@ -88,7 +92,8 @@ class DiscoverViewModel @Inject constructor(
             hasDvd = prefs.discoverHasDvd,
             includedGenres = prefs.discoverIncludedGenres,
             excludedGenres = prefs.discoverExcludedGenres,
-            selectedAnimeTypes = animeTypes
+            selectedAnimeTypes = animeTypes,
+            includeIgnored = prefs.discoverIncludeIgnored
         )
         Pair(filterState, query.trim())
     }.flatMapLatest { (filterState, query) ->
@@ -101,6 +106,7 @@ class DiscoverViewModel @Inject constructor(
             includedGenres = filterState.includedGenres,
             excludedGenres = filterState.excludedGenres,
             selectedAnimeTypes = filterState.selectedAnimeTypes,
+            includeIgnored = filterState.includeIgnored,
             searchQuery = query
         )
     }
@@ -204,6 +210,22 @@ class DiscoverViewModel @Inject constructor(
                     discoverIncludedGenres = newIncluded,
                     discoverExcludedGenres = newExcluded
                 )
+            }
+        }
+    }
+
+    fun toggleIncludeIgnored() {
+        viewModelScope.launch {
+            uiRepo.updateDiscoverFilters { it.copy(discoverIncludeIgnored = !it.discoverIncludeIgnored) }
+        }
+    }
+
+    fun toggleIgnoreMediaItem(simklId: Int, isCurrentlyIgnored: Boolean) {
+        viewModelScope.launch {
+            if (isCurrentlyIgnored) {
+                mediaRepository.unignoreMediaItem(simklId)
+            } else {
+                mediaRepository.ignoreMediaItem(simklId)
             }
         }
     }

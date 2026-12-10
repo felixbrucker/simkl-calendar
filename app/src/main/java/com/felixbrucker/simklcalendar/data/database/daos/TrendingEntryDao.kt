@@ -47,6 +47,10 @@ interface TrendingEntryDao {
             (te.simklId NOT IN (SELECT simklId FROM media_item_genres WHERE genre IN (:excludedGenres)))
         )
         AND (
+            (:includeIgnored = 1) OR
+            (te.simklId NOT IN (SELECT simklId FROM ignored_media_items))
+        )
+        AND (
             (:searchQuery = '' OR :searchQuery IS NULL) OR
             (
                 mi.title LIKE '%' || :searchQuery || '%' OR
@@ -72,6 +76,7 @@ interface TrendingEntryDao {
         includedGenres: List<String>,
         hasExcludedGenres: Boolean,
         excludedGenres: List<String>,
+        includeIgnored: Boolean,
         searchQuery: String
     ): Flow<List<TrendingMediaItem>>
 

@@ -6,6 +6,7 @@ import com.felixbrucker.simklcalendar.data.database.daos.ActiveNotificationDao
 import com.felixbrucker.simklcalendar.data.database.daos.ActiveTrendingNotificationDao
 import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
@@ -83,4 +84,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideSeenTrendingItemDao(db: AppDatabase): SeenTrendingItemDao = db.seenTrendingItemDao()
+
+    @Provides
+    @Singleton
+    fun provideIgnoredMediaItemDao(db: AppDatabase): IgnoredMediaItemDao = db.ignoredMediaItemDao()
 }

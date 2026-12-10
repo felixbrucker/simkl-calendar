@@ -1,11 +1,13 @@
 package com.felixbrucker.simklcalendar.data.repository
 
+import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
 import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeMetadata
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.EpisodeType
+import com.felixbrucker.simklcalendar.data.database.entities.IgnoredMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaEpisode
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemGenre
@@ -30,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -45,11 +48,24 @@ class MediaRepository @Inject constructor(
     private val mediaItemDao: MediaItemDao,
     private val trendingEntryDao: TrendingEntryDao,
     private val watchlistItemDao: WatchlistItemDao,
+    private val ignoredMediaItemDao: IgnoredMediaItemDao,
     private val publicSimklApiService: PublicSimklApiService,
     @ApplicationScope private val externalScope: CoroutineScope
 ) {
     companion object {
         private const val TAG = "MediaRepository"
+    }
+
+    val ignoredSimklIdsFlow: Flow<Set<Int>> = ignoredMediaItemDao.getIgnoredSimklIdsFlow()
+        .map { it.toSet() }
+        .flowOn(Dispatchers.IO)
+
+    suspend fun ignoreMediaItem(simklId: Int) = withContext(Dispatchers.IO) {
+        ignoredMediaItemDao.insertIgnoredItem(IgnoredMediaItem(simklId = simklId))
+    }
+
+    suspend fun unignoreMediaItem(simklId: Int) = withContext(Dispatchers.IO) {
+        ignoredMediaItemDao.deleteIgnoredItem(simklId)
     }
 
     fun getWatchlistItemsFlow(simklIds: List<Int>): Flow<List<WatchlistItem>> {
@@ -73,6 +89,7 @@ class MediaRepository @Inject constructor(
         includedGenres: Set<String>,
         excludedGenres: Set<String>,
         selectedAnimeTypes: Set<AnimeType>,
+        includeIgnored: Boolean,
         searchQuery: String
     ): Flow<List<MediaItemWithDetails>> {
         val currentDate = LocalDate.now()
@@ -93,6 +110,7 @@ class MediaRepository @Inject constructor(
             excludedGenres = excludedGenres.toList(),
             hasAnimeTypeFilter = hasAnimeTypeFilter,
             selectedAnimeTypes = selectedKeys,
+            includeIgnored = includeIgnored,
             searchQuery = searchQuery
         ).flowOn(Dispatchers.IO)
     }
@@ -105,6 +123,7 @@ class MediaRepository @Inject constructor(
         hasDvd: Boolean,
         includedGenres: Set<String>,
         excludedGenres: Set<String>,
+        includeIgnored: Boolean,
         searchQuery: String
     ): Flow<List<TrendingMediaItem>> {
         val currentDate = LocalDate.now()
@@ -119,6 +138,7 @@ class MediaRepository @Inject constructor(
             includedGenres = includedGenres.toList(),
             hasExcludedGenres = excludedGenres.isNotEmpty(),
             excludedGenres = excludedGenres.toList(),
+            includeIgnored = includeIgnored,
             searchQuery = searchQuery
         ).flowOn(Dispatchers.IO)
     }

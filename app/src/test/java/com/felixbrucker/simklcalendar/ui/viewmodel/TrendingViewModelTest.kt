@@ -7,6 +7,7 @@ import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.repository.MediaRepository
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,8 @@ class TrendingViewModelTest {
         every { mediaRepository.availableTrendingGenresFlow } returns flowOf(listOf("Action", "Comedy", "Drama"))
         every { mediaRepository.minTrendingYearFlow } returns flowOf(1990)
         every { mediaRepository.maxTrendingYearFlow } returns flowOf(2025)
-        every { mediaRepository.getFilteredTrendingMediaItemsFlow(any(), any(), any(), any(), any(), any(), any(), any()) } returns flowOf(emptyList())
+        every { mediaRepository.ignoredSimklIdsFlow } returns flowOf(emptySet())
+        every { mediaRepository.getFilteredTrendingMediaItemsFlow(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns flowOf(emptyList())
     }
 
     @After
@@ -104,5 +106,34 @@ class TrendingViewModelTest {
         viewModel.cycleGenreFilter("Action")
         assertEquals(emptySet<String>(), currentPrefs.trendingIncludedGenres)
         assertEquals(emptySet<String>(), currentPrefs.trendingExcludedGenres)
+    }
+
+    @Test
+    fun testToggleIncludeIgnoredAndIgnoreItem() = runTest {
+        var currentPrefs = TrendingUiPreferences()
+        coEvery { uiRepo.updateTrendingFilters(any()) } answers {
+            val transform = firstArg<(TrendingUiPreferences) -> TrendingUiPreferences>()
+            currentPrefs = transform(currentPrefs)
+            uiPreferencesFlow.value = currentPrefs
+        }
+
+        val viewModel = TrendingViewModel(
+            uiRepo = uiRepo,
+            mediaRepository = mediaRepository,
+            syncRepository = syncRepository,
+            appSettingsRepo = appSettingsRepo,
+            appScope = testScope,
+            defaultDispatcher = testDispatcher
+        )
+
+        assertEquals(false, currentPrefs.trendingIncludeIgnored)
+        viewModel.toggleIncludeIgnored()
+        assertEquals(true, currentPrefs.trendingIncludeIgnored)
+
+        viewModel.toggleIgnoreMediaItem(simklId = 101, isCurrentlyIgnored = false)
+        coVerify { mediaRepository.ignoreMediaItem(101) }
+
+        viewModel.toggleIgnoreMediaItem(simklId = 101, isCurrentlyIgnored = true)
+        coVerify { mediaRepository.unignoreMediaItem(101) }
     }
 }

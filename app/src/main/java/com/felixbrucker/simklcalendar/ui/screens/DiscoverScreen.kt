@@ -48,6 +48,7 @@ fun DiscoverScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val discoverItems by viewModel.discoverMediaItems.collectAsState()
+    val ignoredSimklIds by viewModel.ignoredSimklIds.collectAsState()
     val uiPreferences by viewModel.uiPreferences.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -148,6 +149,7 @@ fun DiscoverScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             discoverItems = discoverItems,
+            ignoredSimklIds = ignoredSimklIds,
             uiPreferences = uiPreferences,
             isRefreshing = isRefreshing,
             isFilterOpen = isFilterSidebarOpen,
@@ -158,6 +160,9 @@ fun DiscoverScreen(
             onDismissFilter = { viewModel.toggleDiscoverFilterSidebarVisible() },
             onItemClick = { simklId, mediaType ->
                 onNavigateToDetail(simklId, mediaType)
+            },
+            onToggleIgnore = { simklId, isIgnored ->
+                viewModel.toggleIgnoreMediaItem(simklId = simklId, isCurrentlyIgnored = isIgnored)
             },
             viewModel = viewModel,
             sharedTransitionScope = sharedTransitionScope,
@@ -170,6 +175,7 @@ fun DiscoverScreen(
 private fun DiscoverContentHost(
     modifier: Modifier = Modifier,
     discoverItems: List<MediaItemWithDetails>,
+    ignoredSimklIds: Set<Int>,
     uiPreferences: DiscoverUiPreferences,
     isRefreshing: Boolean,
     isFilterOpen: Boolean,
@@ -179,6 +185,7 @@ private fun DiscoverContentHost(
     onRefresh: () -> Unit,
     onDismissFilter: () -> Unit,
     onItemClick: (Int, MediaType) -> Unit,
+    onToggleIgnore: (Int, Boolean) -> Unit,
     viewModel: DiscoverViewModel,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?
@@ -198,10 +205,13 @@ private fun DiscoverContentHost(
     ) {
         DiscoverMainContent(
             discoverItems = discoverItems,
+            ignoredSimklIds = ignoredSimklIds,
+            includeIgnored = uiPreferences.discoverIncludeIgnored,
             isRefreshing = isRefreshing,
             listState = listState,
             onRefresh = onRefresh,
             onItemClick = onItemClick,
+            onToggleIgnore = onToggleIgnore,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope
         )
@@ -211,10 +221,13 @@ private fun DiscoverContentHost(
 @Composable
 private fun DiscoverMainContent(
     discoverItems: List<MediaItemWithDetails>,
+    ignoredSimklIds: Set<Int>,
+    includeIgnored: Boolean,
     isRefreshing: Boolean,
     listState: LazyListState,
     onRefresh: () -> Unit,
     onItemClick: (Int, MediaType) -> Unit,
+    onToggleIgnore: (Int, Boolean) -> Unit,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?
 ) {
@@ -234,20 +247,28 @@ private fun DiscoverMainContent(
                     key = { it.mediaItem.simklId }
                 ) { item ->
                     val simklId = item.mediaItem.simklId
-                    val mediaType = item.mediaItem.mediaType
-                    MediaItemCard(
+                    val isIgnored = simklId in ignoredSimklIds
+                    SwipeToIgnoreContainer(
                         simklId = simklId,
-                        mediaType = mediaType,
-                        itemWithDetails = item,
-                        watchlistStatus = null,
-                        onItemClick = { clickedId, clickedType ->
-                            MediaItemHolder.set(item)
-                            onItemClick(clickedId, clickedType)
-                        },
-                        modifier = Modifier.animateItem(),
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope
-                    )
+                        isIgnored = isIgnored,
+                        includeIgnored = includeIgnored,
+                        onToggleIgnore = onToggleIgnore,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        MediaItemCard(
+                            simklId = simklId,
+                            mediaType = item.mediaItem.mediaType,
+                            itemWithDetails = item,
+                            watchlistStatus = null,
+                            onItemClick = { clickedId, clickedType ->
+                                MediaItemHolder.set(item)
+                                onItemClick(clickedId, clickedType)
+                            },
+                            isIgnored = isIgnored,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope
+                        )
+                    }
                 }
             }
 
@@ -299,6 +320,11 @@ private fun DiscoverFilterSidebarContent(
         FilterRowHasDvd(
             hasDvd = uiPreferences.discoverHasDvd,
             onHasDvdToggled = { viewModel.toggleDiscoverHasDvd() }
+        )
+
+        FilterRowIncludeIgnored(
+            includeIgnored = uiPreferences.discoverIncludeIgnored,
+            onIncludeIgnoredToggled = { viewModel.toggleIncludeIgnored() }
         )
 
         FilterRowMinRating(

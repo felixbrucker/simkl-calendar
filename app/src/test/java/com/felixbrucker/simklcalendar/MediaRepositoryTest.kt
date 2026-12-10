@@ -1,9 +1,11 @@
 package com.felixbrucker.simklcalendar
 
+import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
 import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
+import com.felixbrucker.simklcalendar.data.database.entities.IgnoredMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.MovieMetadata
@@ -37,6 +39,7 @@ class MediaRepositoryTest {
     private lateinit var mediaItemDao: MediaItemDao
     private lateinit var trendingEntryDao: TrendingEntryDao
     private lateinit var watchlistItemDao: WatchlistItemDao
+    private lateinit var ignoredMediaItemDao: IgnoredMediaItemDao
     private lateinit var publicSimklApiService: PublicSimklApiService
     private lateinit var testScope: TestScope
     private lateinit var mediaRepository: MediaRepository
@@ -53,6 +56,7 @@ class MediaRepositoryTest {
         mediaItemDao = mockk(relaxed = true)
         trendingEntryDao = mockk(relaxed = true)
         watchlistItemDao = mockk(relaxed = true)
+        ignoredMediaItemDao = mockk(relaxed = true)
         publicSimklApiService = mockk(relaxed = true)
         testScope = TestScope()
 
@@ -60,6 +64,7 @@ class MediaRepositoryTest {
             mediaItemDao = mediaItemDao,
             trendingEntryDao = trendingEntryDao,
             watchlistItemDao = watchlistItemDao,
+            ignoredMediaItemDao = ignoredMediaItemDao,
             publicSimklApiService = publicSimklApiService,
             externalScope = testScope
         )
@@ -233,6 +238,7 @@ class MediaRepositoryTest {
             mediaItemDao = mediaItemDao,
             trendingEntryDao = trendingEntryDao,
             watchlistItemDao = watchlistItemDao,
+            ignoredMediaItemDao = ignoredMediaItemDao,
             publicSimklApiService = publicSimklApiService,
             externalScope = testScope
         )
@@ -257,6 +263,7 @@ class MediaRepositoryTest {
                 includedGenres = listOf("Action"),
                 hasExcludedGenres = true,
                 excludedGenres = listOf("Horror"),
+                includeIgnored = false,
                 searchQuery = any()
             )
         } returns flowOf(emptyList())
@@ -269,6 +276,7 @@ class MediaRepositoryTest {
             hasDvd = false,
             includedGenres = setOf("Action"),
             excludedGenres = setOf("Horror"),
+            includeIgnored = false,
             searchQuery = "test"
         )
         val result = flow.first()
@@ -286,8 +294,18 @@ class MediaRepositoryTest {
                 includedGenres = listOf("Action"),
                 hasExcludedGenres = true,
                 excludedGenres = listOf("Horror"),
+                includeIgnored = false,
                 searchQuery = "test"
             )
         }
+    }
+
+    @Test
+    fun testIgnoreAndUnignoreMediaItemDelegatesToDao() = runTest {
+        mediaRepository.ignoreMediaItem(42)
+        coVerify { ignoredMediaItemDao.insertIgnoredItem(IgnoredMediaItem(simklId = 42)) }
+
+        mediaRepository.unignoreMediaItem(42)
+        coVerify { ignoredMediaItemDao.deleteIgnoredItem(42) }
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import com.felixbrucker.simklcalendar.ui.composable.FilterRowGenres
 import com.felixbrucker.simklcalendar.ui.composable.FilterRowHasDvd
+import com.felixbrucker.simklcalendar.ui.composable.FilterRowIncludeIgnored
 import com.felixbrucker.simklcalendar.ui.composable.FilterRowMinRating
 import com.felixbrucker.simklcalendar.ui.composable.FilterRowMinYear
 import com.felixbrucker.simklcalendar.ui.composable.FilterSidebarLayout
@@ -41,6 +42,7 @@ import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.preferences.TrendingUiPreferences
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
+import com.felixbrucker.simklcalendar.ui.composable.SwipeToIgnoreContainer
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
 import com.felixbrucker.simklcalendar.ui.composable.TrendingItemCard
 import com.felixbrucker.simklcalendar.ui.composable.TrendingPeriodSelector
@@ -61,6 +63,7 @@ fun TrendingScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
     val trendingItems by viewModel.trendingMediaItems.collectAsState()
+    val ignoredSimklIds by viewModel.ignoredSimklIds.collectAsState()
     val watchlistStatusMap by viewModel.watchlistStatusMap.collectAsState()
     val uiPreferences by viewModel.uiPreferences.collectAsState()
     val trendingPeriod by viewModel.trendingPeriod.collectAsState()
@@ -163,6 +166,7 @@ fun TrendingScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             trendingItems = trendingItems,
+            ignoredSimklIds = ignoredSimklIds,
             watchlistStatusMap = watchlistStatusMap,
             uiPreferences = uiPreferences,
             isRefreshing = isRefreshing,
@@ -175,6 +179,9 @@ fun TrendingScreen(
             onItemClick = { simklId, mediaType ->
                 onNavigateToDetail(simklId, mediaType)
             },
+            onToggleIgnore = { simklId, isIgnored ->
+                viewModel.toggleIgnoreMediaItem(simklId = simklId, isCurrentlyIgnored = isIgnored)
+            },
             viewModel = viewModel,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope
@@ -186,6 +193,7 @@ fun TrendingScreen(
 private fun TrendingContentHost(
     modifier: Modifier = Modifier,
     trendingItems: List<TrendingMediaItem>,
+    ignoredSimklIds: Set<Int>,
     watchlistStatusMap: Map<Int, WatchlistStatus>,
     uiPreferences: TrendingUiPreferences,
     isRefreshing: Boolean,
@@ -196,6 +204,7 @@ private fun TrendingContentHost(
     onRefresh: () -> Unit,
     onDismissFilter: () -> Unit,
     onItemClick: (Int, MediaType) -> Unit,
+    onToggleIgnore: (Int, Boolean) -> Unit,
     viewModel: TrendingViewModel,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?
@@ -215,11 +224,14 @@ private fun TrendingContentHost(
     ) {
         TrendingMainContent(
             trendingItems = trendingItems,
+            ignoredSimklIds = ignoredSimklIds,
+            includeIgnored = uiPreferences.trendingIncludeIgnored,
             watchlistStatusMap = watchlistStatusMap,
             isRefreshing = isRefreshing,
             listState = listState,
             onRefresh = onRefresh,
             onItemClick = onItemClick,
+            onToggleIgnore = onToggleIgnore,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope
         )
@@ -229,11 +241,14 @@ private fun TrendingContentHost(
 @Composable
 private fun TrendingMainContent(
     trendingItems: List<TrendingMediaItem>,
+    ignoredSimklIds: Set<Int>,
+    includeIgnored: Boolean,
     watchlistStatusMap: Map<Int, WatchlistStatus>,
     isRefreshing: Boolean,
     listState: LazyListState,
     onRefresh: () -> Unit,
     onItemClick: (Int, MediaType) -> Unit,
+    onToggleIgnore: (Int, Boolean) -> Unit,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?
 ) {
@@ -252,18 +267,28 @@ private fun TrendingMainContent(
                     trendingItems,
                     key = { it.trendingEntry.simklId }
                 ) { item ->
-                    val watchlistStatus = watchlistStatusMap[item.trendingEntry.simklId]
-                    TrendingItemCard(
-                        trendingItem = item,
-                        watchlistStatus = watchlistStatus,
-                        onItemClick = { simklId, mediaType ->
-                            item.mediaItem?.let { MediaItemHolder.set(it) }
-                            onItemClick(simklId, mediaType)
-                        },
-                        modifier = Modifier.animateItem(),
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope
-                    )
+                    val simklId = item.trendingEntry.simklId
+                    val isIgnored = simklId in ignoredSimklIds
+                    val watchlistStatus = watchlistStatusMap[simklId]
+                    SwipeToIgnoreContainer(
+                        simklId = simklId,
+                        isIgnored = isIgnored,
+                        includeIgnored = includeIgnored,
+                        onToggleIgnore = onToggleIgnore,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        TrendingItemCard(
+                            trendingItem = item,
+                            watchlistStatus = watchlistStatus,
+                            onItemClick = { clickedId, mediaType ->
+                                item.mediaItem?.let { MediaItemHolder.set(it) }
+                                onItemClick(clickedId, mediaType)
+                            },
+                            isIgnored = isIgnored,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope
+                        )
+                    }
                 }
             }
 
@@ -309,6 +334,11 @@ private fun TrendingFilterSidebarContent(
         TrendingFilterRowExcludeList(
             excludeOnMyLists = uiPreferences.trendingExcludeOnMyLists,
             viewModel = viewModel
+        )
+
+        FilterRowIncludeIgnored(
+            includeIgnored = uiPreferences.trendingIncludeIgnored,
+            onIncludeIgnoredToggled = { viewModel.toggleIncludeIgnored() }
         )
 
         FilterRowHasDvd(

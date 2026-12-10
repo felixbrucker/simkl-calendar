@@ -146,6 +146,7 @@ private val KEY_TRENDING_HAS_DVD = booleanPreferencesKey("trending_has_dvd")
 private val KEY_TRENDING_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("trending_filter_sidebar_visible")
 private val KEY_TRENDING_INCLUDED_GENRES = stringSetPreferencesKey("trending_included_genres")
 private val KEY_TRENDING_EXCLUDED_GENRES = stringSetPreferencesKey("trending_excluded_genres")
+private val KEY_TRENDING_INCLUDE_IGNORED = booleanPreferencesKey("trending_include_ignored")
 private val KEY_DISCOVER_SHOW_MOVIES = booleanPreferencesKey("discover_show_movies")
 private val KEY_DISCOVER_SHOW_TV = booleanPreferencesKey("discover_show_tv")
 private val KEY_DISCOVER_SHOW_ANIME = booleanPreferencesKey("discover_show_anime")
@@ -157,6 +158,7 @@ private val KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE = booleanPreferencesKey("discove
 private val KEY_DISCOVER_INCLUDED_GENRES = stringSetPreferencesKey("discover_included_genres")
 private val KEY_DISCOVER_EXCLUDED_GENRES = stringSetPreferencesKey("discover_excluded_genres")
 private val KEY_DISCOVER_SELECTED_ANIME_TYPES = stringSetPreferencesKey("discover_selected_anime_types")
+private val KEY_DISCOVER_INCLUDE_IGNORED = booleanPreferencesKey("discover_include_ignored")
 private val KEY_HIDE_WATCHLIST_ITEMS_IN_SIMILAR = booleanPreferencesKey("hide_watchlist_items_in_similar")
 private val KEY_HIDE_WATCHLIST_ITEMS_IN_RECOMMENDED = booleanPreferencesKey("hide_watchlist_items_in_recommended")
 private val KEY_LOG_VIEWER_SELECTED_PRIORITIES = stringSetPreferencesKey("log_viewer_selected_priorities")
@@ -230,7 +232,8 @@ data class TrendingUiPreferences(
     val trendingHasDvd: Boolean = false,
     val trendingFilterSidebarVisible: Boolean = false,
     val trendingIncludedGenres: Set<String> = emptySet(),
-    val trendingExcludedGenres: Set<String> = emptySet()
+    val trendingExcludedGenres: Set<String> = emptySet(),
+    val trendingIncludeIgnored: Boolean = false
 ) {
     companion object {
         fun from(preferences: Preferences): TrendingUiPreferences {
@@ -244,7 +247,8 @@ data class TrendingUiPreferences(
                 trendingHasDvd = preferences[KEY_TRENDING_HAS_DVD] ?: false,
                 trendingFilterSidebarVisible = preferences[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] ?: false,
                 trendingIncludedGenres = preferences[KEY_TRENDING_INCLUDED_GENRES] ?: emptySet(),
-                trendingExcludedGenres = preferences[KEY_TRENDING_EXCLUDED_GENRES] ?: emptySet()
+                trendingExcludedGenres = preferences[KEY_TRENDING_EXCLUDED_GENRES] ?: emptySet(),
+                trendingIncludeIgnored = preferences[KEY_TRENDING_INCLUDE_IGNORED] ?: false
             )
         }
     }
@@ -261,6 +265,7 @@ fun MutablePreferences.updateWith(prefs: TrendingUiPreferences) {
     this[KEY_TRENDING_FILTER_SIDEBAR_VISIBLE] = prefs.trendingFilterSidebarVisible
     this[KEY_TRENDING_INCLUDED_GENRES] = prefs.trendingIncludedGenres
     this[KEY_TRENDING_EXCLUDED_GENRES] = prefs.trendingExcludedGenres
+    this[KEY_TRENDING_INCLUDE_IGNORED] = prefs.trendingIncludeIgnored
 }
 
 @JsonClass(generateAdapter = true)
@@ -275,7 +280,8 @@ data class DiscoverUiPreferences(
     val discoverFilterSidebarVisible: Boolean = false,
     val discoverIncludedGenres: Set<String> = emptySet(),
     val discoverExcludedGenres: Set<String> = emptySet(),
-    val discoverSelectedAnimeTypes: Set<String> = AnimeType.entries.map { it.key }.toSet()
+    val discoverSelectedAnimeTypes: Set<String> = AnimeType.entries.map { it.key }.toSet(),
+    val discoverIncludeIgnored: Boolean = false
 ) {
     companion object {
         fun from(preferences: Preferences): DiscoverUiPreferences {
@@ -291,7 +297,8 @@ data class DiscoverUiPreferences(
                 discoverFilterSidebarVisible = preferences[KEY_DISCOVER_FILTER_SIDEBAR_VISIBLE] ?: false,
                 discoverIncludedGenres = preferences[KEY_DISCOVER_INCLUDED_GENRES] ?: emptySet(),
                 discoverExcludedGenres = preferences[KEY_DISCOVER_EXCLUDED_GENRES] ?: emptySet(),
-                discoverSelectedAnimeTypes = preferences[KEY_DISCOVER_SELECTED_ANIME_TYPES] ?: defaultAnimeTypes
+                discoverSelectedAnimeTypes = preferences[KEY_DISCOVER_SELECTED_ANIME_TYPES] ?: defaultAnimeTypes,
+                discoverIncludeIgnored = preferences[KEY_DISCOVER_INCLUDE_IGNORED] ?: false
             )
         }
     }
@@ -309,6 +316,7 @@ fun MutablePreferences.updateWith(prefs: DiscoverUiPreferences) {
     this[KEY_DISCOVER_INCLUDED_GENRES] = prefs.discoverIncludedGenres
     this[KEY_DISCOVER_EXCLUDED_GENRES] = prefs.discoverExcludedGenres
     this[KEY_DISCOVER_SELECTED_ANIME_TYPES] = prefs.discoverSelectedAnimeTypes
+    this[KEY_DISCOVER_INCLUDE_IGNORED] = prefs.discoverIncludeIgnored
 }
 
 @JsonClass(generateAdapter = true)

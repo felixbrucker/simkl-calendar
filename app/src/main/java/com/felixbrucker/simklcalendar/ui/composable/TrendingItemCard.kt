@@ -14,6 +14,7 @@ fun TrendingItemCard(
     watchlistStatus: WatchlistStatus?,
     onItemClick: (Int, MediaType) -> Unit,
     modifier: Modifier = Modifier,
+    isIgnored: Boolean = false,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
@@ -25,6 +26,7 @@ fun TrendingItemCard(
         onItemClick = onItemClick,
         modifier = modifier,
         rank = trendingItem.trendingEntry.rank,
+        isIgnored = isIgnored,
         sharedTransitionScope = sharedTransitionScope,
         animatedVisibilityScope = animatedVisibilityScope
     )
