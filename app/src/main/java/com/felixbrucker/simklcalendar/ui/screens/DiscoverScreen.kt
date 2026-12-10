@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.DiscoverUiPreferences
 import com.felixbrucker.simklcalendar.ui.composable.*
 import com.felixbrucker.simklcalendar.ui.theme.*
 import com.felixbrucker.simklcalendar.ui.viewmodel.DiscoverViewModel
@@ -170,7 +170,7 @@ fun DiscoverScreen(
 private fun DiscoverContentHost(
     modifier: Modifier = Modifier,
     discoverItems: List<MediaItemWithDetails>,
-    uiPreferences: UiPreferences,
+    uiPreferences: DiscoverUiPreferences,
     isRefreshing: Boolean,
     isFilterOpen: Boolean,
     listState: LazyListState,
@@ -264,7 +264,7 @@ private fun DiscoverMainContent(
 
 @Composable
 private fun DiscoverFilterSidebarContent(
-    uiPreferences: UiPreferences,
+    uiPreferences: DiscoverUiPreferences,
     minYearBound: Int,
     maxYearBound: Int,
     viewModel: DiscoverViewModel

@@ -17,9 +17,9 @@ import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
+import com.felixbrucker.simklcalendar.data.preferences.MainUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.preferences.ViewMode
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
@@ -144,8 +144,8 @@ class CalendarViewModel @Inject constructor(
         .map { token -> AuthState(true, token) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AuthState(false, null))
 
-    val uiPreferences: StateFlow<UiPreferences> = uiRepo.preferencesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiPreferences())
+    val uiPreferences: StateFlow<MainUiPreferences> = uiRepo.mainPreferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainUiPreferences())
 
     val notificationPreferences: StateFlow<NotificationPreferences> = notificationRepo.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NotificationPreferences())
@@ -184,73 +184,73 @@ class CalendarViewModel @Inject constructor(
 
     fun toggleShowTv() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterShowTv = !it.filterShowTv) }
+            uiRepo.updateMainFilters { it.copy(filterShowTv = !it.filterShowTv) }
         }
     }
 
     fun toggleShowAnime() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterShowAnime = !it.filterShowAnime) }
+            uiRepo.updateMainFilters { it.copy(filterShowAnime = !it.filterShowAnime) }
         }
     }
 
     fun toggleShowMovies() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterShowMovies = !it.filterShowMovies) }
+            uiRepo.updateMainFilters { it.copy(filterShowMovies = !it.filterShowMovies) }
         }
     }
 
     fun toggleShowOnlyUnwatched() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterOnlyUnwatched = !it.filterOnlyUnwatched) }
+            uiRepo.updateMainFilters { it.copy(filterOnlyUnwatched = !it.filterOnlyUnwatched) }
         }
     }
 
     fun toggleOnlySeasonPremieres() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterOnlyPremieres = !it.filterOnlyPremieres) }
+            uiRepo.updateMainFilters { it.copy(filterOnlyPremieres = !it.filterOnlyPremieres) }
         }
     }
 
     fun toggleOnlySeasonFinales() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterOnlyFinales = !it.filterOnlyFinales) }
+            uiRepo.updateMainFilters { it.copy(filterOnlyFinales = !it.filterOnlyFinales) }
         }
     }
 
     fun toggleOnlyDigitalDvd() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterOnlyDigitalDvd = !it.filterOnlyDigitalDvd) }
+            uiRepo.updateMainFilters { it.copy(filterOnlyDigitalDvd = !it.filterOnlyDigitalDvd) }
         }
     }
 
     fun toggleOnlyNotifications() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterOnlyNotifications = !it.filterOnlyNotifications) }
+            uiRepo.updateMainFilters { it.copy(filterOnlyNotifications = !it.filterOnlyNotifications) }
         }
     }
 
     fun toggleShowEarlierReleases() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterShowEarlier = !it.filterShowEarlier) }
+            uiRepo.updateMainFilters { it.copy(filterShowEarlier = !it.filterShowEarlier) }
         }
     }
 
     fun setShowEarlierReleases(show: Boolean) {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(filterShowEarlier = show) }
+            uiRepo.updateMainFilters { it.copy(filterShowEarlier = show) }
         }
     }
 
     fun toggleCalendarFilterSidebarVisible() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(calendarFilterSidebarVisible = !it.calendarFilterSidebarVisible) }
+            uiRepo.updateMainFilters { it.copy(calendarFilterSidebarVisible = !it.calendarFilterSidebarVisible) }
         }
     }
 
     fun resetFilters() {
         viewModelScope.launch {
-            uiRepo.updateFilters {
+            uiRepo.updateMainFilters {
                 it.copy(
                     filterShowTv = true,
                     filterShowAnime = true,
@@ -289,7 +289,7 @@ class CalendarViewModel @Inject constructor(
         val watchlist = flows[0] as List<TrackedWatchlistItem>
         val statsList = flows[1] as List<SimklCalendarStats>
         val query = flows[2] as String
-        val ui = flows[3] as UiPreferences
+        val ui = flows[3] as MainUiPreferences
         val sortField = flows[4] as TableSortField
         val sortDirection = flows[5] as SortDirection
 

@@ -28,9 +28,9 @@ import com.felixbrucker.simklcalendar.data.network.SyncHistoryRequest
 import com.felixbrucker.simklcalendar.data.network.SyncHistoryShowItem
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
+import com.felixbrucker.simklcalendar.data.preferences.MediaItemDetailUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
@@ -394,8 +394,8 @@ class MediaItemDetailViewModel @Inject constructor(
         .flowOn(defaultDispatcher)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val uiPreferences: StateFlow<UiPreferences> = uiRepository.preferencesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiPreferences())
+    val uiPreferences: StateFlow<MediaItemDetailUiPreferences> = uiRepository.mediaItemDetailPreferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MediaItemDetailUiPreferences())
 
     val customSearchLinks: StateFlow<List<CustomSearchLink>> = customSearchLinkRepository.customSearchLinks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -559,13 +559,13 @@ class MediaItemDetailViewModel @Inject constructor(
 
     fun toggleHideWatchlistItemsInSimilar(hide: Boolean) {
         viewModelScope.launch {
-            uiRepository.updateFilters { it.copy(hideWatchlistItemsInSimilar = hide) }
+            uiRepository.updateMediaItemDetailFilters { it.copy(hideWatchlistItemsInSimilar = hide) }
         }
     }
 
     fun toggleHideWatchlistItemsInRecommended(hide: Boolean) {
         viewModelScope.launch {
-            uiRepository.updateFilters { it.copy(hideWatchlistItemsInRecommended = hide) }
+            uiRepository.updateMediaItemDetailFilters { it.copy(hideWatchlistItemsInRecommended = hide) }
         }
     }
 

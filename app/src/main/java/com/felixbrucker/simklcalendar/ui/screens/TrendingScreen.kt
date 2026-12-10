@@ -38,7 +38,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
 import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.TrendingUiPreferences
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
@@ -187,7 +187,7 @@ private fun TrendingContentHost(
     modifier: Modifier = Modifier,
     trendingItems: List<TrendingMediaItem>,
     watchlistStatusMap: Map<Int, WatchlistStatus>,
-    uiPreferences: UiPreferences,
+    uiPreferences: TrendingUiPreferences,
     isRefreshing: Boolean,
     isFilterOpen: Boolean,
     listState: LazyListState,
@@ -280,7 +280,7 @@ private fun TrendingMainContent(
 
 @Composable
 private fun TrendingFilterSidebarContent(
-    uiPreferences: UiPreferences,
+    uiPreferences: TrendingUiPreferences,
     minYearBound: Int,
     maxYearBound: Int,
     viewModel: TrendingViewModel
@@ -339,7 +339,7 @@ private fun TrendingFilterSidebarContent(
 
 @Composable
 private fun TrendingFilterRowMediaType(
-    uiPreferences: UiPreferences,
+    uiPreferences: TrendingUiPreferences,
     viewModel: TrendingViewModel
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

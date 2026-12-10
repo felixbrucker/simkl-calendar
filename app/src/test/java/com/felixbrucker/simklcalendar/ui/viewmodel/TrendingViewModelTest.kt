@@ -2,7 +2,7 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.TrendingUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.repository.MediaRepository
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
@@ -35,12 +35,12 @@ class TrendingViewModelTest {
     private val syncRepository: SyncRepository = mockk(relaxed = true)
     private val appSettingsRepo: AppSettingsRepository = mockk(relaxed = true)
 
-    private val uiPreferencesFlow = MutableStateFlow(UiPreferences())
+    private val uiPreferencesFlow = MutableStateFlow(TrendingUiPreferences())
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        every { uiRepo.preferencesFlow } returns uiPreferencesFlow
+        every { uiRepo.trendingPreferencesFlow } returns uiPreferencesFlow
         every { appSettingsRepo.preferencesFlow } returns flowOf(AppSettingsPreferences())
         every { mediaRepository.availableTrendingGenresFlow } returns flowOf(listOf("Action", "Comedy", "Drama"))
         every { mediaRepository.minTrendingYearFlow } returns flowOf(1990)
@@ -70,9 +70,9 @@ class TrendingViewModelTest {
 
     @Test
     fun testCycleGenreFilterStateTransitions() = runTest {
-        var currentPrefs = UiPreferences()
-        coEvery { uiRepo.updateFilters(any()) } answers {
-            val transform = firstArg<(UiPreferences) -> UiPreferences>()
+        var currentPrefs = TrendingUiPreferences()
+        coEvery { uiRepo.updateTrendingFilters(any()) } answers {
+            val transform = firstArg<(TrendingUiPreferences) -> TrendingUiPreferences>()
             currentPrefs = transform(currentPrefs)
             uiPreferencesFlow.value = currentPrefs
         }

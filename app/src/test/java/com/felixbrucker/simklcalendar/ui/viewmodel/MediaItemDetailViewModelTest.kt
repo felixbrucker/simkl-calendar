@@ -10,9 +10,9 @@ import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.AuthenticatedSimklApiService
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
+import com.felixbrucker.simklcalendar.data.preferences.MediaItemDetailUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
@@ -67,7 +67,7 @@ class MediaItemDetailViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         every { customSearchLinkRepository.customSearchLinks } returns flowOf(emptyList())
-        every { uiRepository.preferencesFlow } returns flowOf(UiPreferences())
+        every { uiRepository.mediaItemDetailPreferencesFlow } returns flowOf(MediaItemDetailUiPreferences())
         every { calendarRepository.getWatchlistItemFlow(any()) } returns flowOf(null)
         every { calendarRepository.getSortedCalendarItemsForSimklIdFlow(any()) } returns flowOf(emptyList())
         every { watchHistoryRepository.getWatchedEpisodesForSimklIdFlow(any()) } returns flowOf(emptyList())

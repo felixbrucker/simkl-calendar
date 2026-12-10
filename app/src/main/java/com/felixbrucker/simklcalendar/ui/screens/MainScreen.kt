@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.compose.itemKey
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.MainUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.ViewMode
 import com.felixbrucker.simklcalendar.data.util.PermissionUtil
 import com.felixbrucker.simklcalendar.ui.composable.AnimatedMenuButton
@@ -670,7 +670,7 @@ private fun rememberToggleVisibility(listState: LazyListState): Boolean {
 @Composable
 private fun CalendarFilterSidebarContent(
     viewMode: ViewMode,
-    uiPreferences: UiPreferences,
+    uiPreferences: MainUiPreferences,
     viewModel: CalendarViewModel
 ) {
     Column(
@@ -700,7 +700,7 @@ private fun CalendarFilterSidebarContent(
 @Composable
 private fun CalendarFilterOptions(
     viewMode: ViewMode,
-    uiPreferences: UiPreferences,
+    uiPreferences: MainUiPreferences,
     viewModel: CalendarViewModel
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

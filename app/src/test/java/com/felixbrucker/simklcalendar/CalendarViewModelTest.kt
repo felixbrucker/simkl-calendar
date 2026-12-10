@@ -17,9 +17,9 @@ import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.preferences.AuthPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
+import com.felixbrucker.simklcalendar.data.preferences.MainUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.preferences.ViewMode
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
@@ -77,7 +77,7 @@ class CalendarViewModelTest {
     private val watchlistItemsFlow = MutableStateFlow<List<TrackedWatchlistItem>>(emptyList())
     private val customSearchLinksFlow = MutableStateFlow<List<CustomSearchLink>>(emptyList())
 
-    private val uiPreferencesFlow = MutableStateFlow(UiPreferences())
+    private val uiPreferencesFlow = MutableStateFlow(MainUiPreferences())
     private val notificationPreferencesFlow = MutableStateFlow(NotificationPreferences())
     private val appSettingsPreferencesFlow = MutableStateFlow(AppSettingsPreferences())
     private val authPreferencesFlow = MutableStateFlow(AuthPreferences())
@@ -103,7 +103,7 @@ class CalendarViewModelTest {
         wantedCalendarItemsFlow.value = emptyList()
         watchlistItemsFlow.value = emptyList()
         customSearchLinksFlow.value = emptyList()
-        uiPreferencesFlow.value = UiPreferences()
+        uiPreferencesFlow.value = MainUiPreferences()
         notificationPreferencesFlow.value = NotificationPreferences()
         appSettingsPreferencesFlow.value = AppSettingsPreferences()
         authPreferencesFlow.value = AuthPreferences()
@@ -123,7 +123,7 @@ class CalendarViewModelTest {
         appSettingsRepo = mockk(relaxed = true)
         torrentServiceHelper = mockk(relaxed = true)
 
-        every { uiRepo.preferencesFlow } returns uiPreferencesFlow
+        every { uiRepo.mainPreferencesFlow } returns uiPreferencesFlow
         every { notificationRepo.preferencesFlow } returns notificationPreferencesFlow
         every { autoDownloadRepo.preferencesFlow } returns flowOf(AutoDownloadPreferences())
         every { appSettingsRepo.preferencesFlow } returns flowOf(AppSettingsPreferences())
@@ -220,7 +220,7 @@ class CalendarViewModelTest {
         viewModel.clearSearchQuery()
         val clearedQuery = viewModel.searchQuery.value
 
-        coVerify { uiRepo.updateFilters(any()) }
+        coVerify { uiRepo.updateMainFilters(any()) }
         assertEquals("Naruto", query)
         assertEquals("", clearedQuery)
     }

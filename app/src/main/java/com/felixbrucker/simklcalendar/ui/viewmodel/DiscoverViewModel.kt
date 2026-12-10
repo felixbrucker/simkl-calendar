@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.DiscoverUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.repository.MediaRepository
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
@@ -26,8 +26,8 @@ class DiscoverViewModel @Inject constructor(
     defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
-    val uiPreferences: StateFlow<UiPreferences> = uiRepo.preferencesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiPreferences())
+    val uiPreferences: StateFlow<DiscoverUiPreferences> = uiRepo.discoverPreferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverUiPreferences())
 
     companion object {
         private const val TAG = "DiscoverViewModel"
@@ -126,25 +126,25 @@ class DiscoverViewModel @Inject constructor(
 
     fun toggleShowMovies() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverShowMovies = !it.discoverShowMovies) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverShowMovies = !it.discoverShowMovies) }
         }
     }
 
     fun toggleShowTv() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverShowTv = !it.discoverShowTv) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverShowTv = !it.discoverShowTv) }
         }
     }
 
     fun toggleShowAnime() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverShowAnime = !it.discoverShowAnime) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverShowAnime = !it.discoverShowAnime) }
         }
     }
 
     fun toggleAnimeType(type: AnimeType) {
         viewModelScope.launch {
-            uiRepo.updateFilters { current ->
+            uiRepo.updateDiscoverFilters { current ->
                 val currentSet = current.discoverSelectedAnimeTypes.toMutableSet()
                 if (type.key in currentSet) {
                     currentSet.remove(type.key)
@@ -158,31 +158,31 @@ class DiscoverViewModel @Inject constructor(
 
     fun setDiscoverMinRating(rating: Float) {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverMinRating = rating) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverMinRating = rating) }
         }
     }
 
     fun setDiscoverYearRange(minYear: Int, maxYear: Int) {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverMinYear = minYear, discoverMaxYear = maxYear) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverMinYear = minYear, discoverMaxYear = maxYear) }
         }
     }
 
     fun toggleDiscoverHasDvd() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverHasDvd = !it.discoverHasDvd) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverHasDvd = !it.discoverHasDvd) }
         }
     }
 
     fun toggleDiscoverFilterSidebarVisible() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(discoverFilterSidebarVisible = !it.discoverFilterSidebarVisible) }
+            uiRepo.updateDiscoverFilters { it.copy(discoverFilterSidebarVisible = !it.discoverFilterSidebarVisible) }
         }
     }
 
     fun cycleGenreFilter(genre: String) {
         viewModelScope.launch {
-            uiRepo.updateFilters { current ->
+            uiRepo.updateDiscoverFilters { current ->
                 val isIncluded = genre in current.discoverIncludedGenres
                 val isExcluded = genre in current.discoverExcludedGenres
                 val newIncluded = current.discoverIncludedGenres.toMutableSet()

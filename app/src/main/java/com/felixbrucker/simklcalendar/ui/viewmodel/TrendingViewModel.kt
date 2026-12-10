@@ -7,7 +7,7 @@ import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
 import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
-import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
+import com.felixbrucker.simklcalendar.data.preferences.TrendingUiPreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
 import com.felixbrucker.simklcalendar.data.repository.MediaRepository
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
@@ -32,8 +32,8 @@ class TrendingViewModel @Inject constructor(
     defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
-    val uiPreferences: StateFlow<UiPreferences> = uiRepo.preferencesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiPreferences())
+    val uiPreferences: StateFlow<TrendingUiPreferences> = uiRepo.trendingPreferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TrendingUiPreferences())
 
     val trendingPeriod: StateFlow<TrendingPeriod> = appSettingsRepo.preferencesFlow
         .map { TrendingPeriod.fromKey(it.trendingPeriod) }
@@ -168,55 +168,55 @@ class TrendingViewModel @Inject constructor(
 
     fun toggleExcludeOnMyLists() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingExcludeOnMyLists = !it.trendingExcludeOnMyLists) }
+            uiRepo.updateTrendingFilters { it.copy(trendingExcludeOnMyLists = !it.trendingExcludeOnMyLists) }
         }
     }
 
     fun toggleShowMovies() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingShowMovies = !it.trendingShowMovies) }
+            uiRepo.updateTrendingFilters { it.copy(trendingShowMovies = !it.trendingShowMovies) }
         }
     }
 
     fun toggleShowTv() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingShowTv = !it.trendingShowTv) }
+            uiRepo.updateTrendingFilters { it.copy(trendingShowTv = !it.trendingShowTv) }
         }
     }
 
     fun toggleShowAnime() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingShowAnime = !it.trendingShowAnime) }
+            uiRepo.updateTrendingFilters { it.copy(trendingShowAnime = !it.trendingShowAnime) }
         }
     }
 
     fun setTrendingMinRating(rating: Float) {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingMinRating = rating) }
+            uiRepo.updateTrendingFilters { it.copy(trendingMinRating = rating) }
         }
     }
 
     fun setTrendingMinYear(year: Int) {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingMinYear = year) }
+            uiRepo.updateTrendingFilters { it.copy(trendingMinYear = year) }
         }
     }
 
     fun toggleTrendingHasDvd() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingHasDvd = !it.trendingHasDvd) }
+            uiRepo.updateTrendingFilters { it.copy(trendingHasDvd = !it.trendingHasDvd) }
         }
     }
 
     fun toggleTrendingFilterSidebarVisible() {
         viewModelScope.launch {
-            uiRepo.updateFilters { it.copy(trendingFilterSidebarVisible = !it.trendingFilterSidebarVisible) }
+            uiRepo.updateTrendingFilters { it.copy(trendingFilterSidebarVisible = !it.trendingFilterSidebarVisible) }
         }
     }
 
     fun cycleGenreFilter(genre: String) {
         viewModelScope.launch {
-            uiRepo.updateFilters { current ->
+            uiRepo.updateTrendingFilters { current ->
                 val isIncluded = genre in current.trendingIncludedGenres
                 val isExcluded = genre in current.trendingExcludedGenres
                 val newIncluded = current.trendingIncludedGenres.toMutableSet()
