@@ -19,8 +19,8 @@ android {
     applicationId = "com.felixbrucker.simklcalendar"
     minSdk = 26
     targetSdk = 37
-    versionCode = 11
-    versionName = "1.9.0"
+    versionCode = 12
+    versionName = "1.10.0"
     buildConfigField("String", "APP_NAME", "\"simkl-calendar\"")
   }
 
