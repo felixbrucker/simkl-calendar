@@ -1,6 +1,5 @@
 package com.felixbrucker.simklcalendar.ui.screens
 
-import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
@@ -48,7 +47,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
@@ -248,29 +249,49 @@ private fun CalendarItemList(
             }
         }
 
-        val expectedReleaseCount = if (state.showEarlierReleases) {
-            state.totalCount
-        } else {
-            (state.totalCount - state.earlierCount).coerceAtLeast(0)
-        }
-        val loadedReleaseCount = snapshotItems.size
-        @SuppressLint("FrequentlyChangingValue")
-        val loadedListItemsCount = state.lazyListState.layoutInfo.totalItemsCount
-        val estimatedTotalListItems = if (loadedReleaseCount in 1..<expectedReleaseCount) {
-            (loadedListItemsCount.toFloat() * expectedReleaseCount / loadedReleaseCount).toInt()
-        } else {
-            null
-        }
-
-        VerticalScrollbar(
-            listState = state.lazyListState,
-            considerStickyHeaders = true,
-            totalItemsOverride = estimatedTotalListItems,
+        CalendarVerticalScrollbar(
+            lazyListState = state.lazyListState,
+            showEarlierReleases = state.showEarlierReleases,
+            totalCount = state.totalCount,
+            earlierCount = state.earlierCount,
+            loadedReleaseCount = snapshotItems.size,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
         )
     }
+}
+
+@Composable
+private fun CalendarVerticalScrollbar(
+    lazyListState: LazyListState,
+    showEarlierReleases: Boolean,
+    totalCount: Int,
+    earlierCount: Int,
+    loadedReleaseCount: Int,
+    modifier: Modifier = Modifier
+) {
+    // Isolate layoutInfo reads from CalendarItemList so scrolling does not recompose the LazyColumn DSL
+    val loadedListItemsCount by remember(lazyListState) {
+        derivedStateOf { lazyListState.layoutInfo.totalItemsCount }
+    }
+    val expectedReleaseCount = if (showEarlierReleases) {
+        totalCount
+    } else {
+        (totalCount - earlierCount).coerceAtLeast(0)
+    }
+    val estimatedTotalListItems = if (loadedReleaseCount in 1..<expectedReleaseCount) {
+        (loadedListItemsCount.toFloat() * expectedReleaseCount / loadedReleaseCount).toInt()
+    } else {
+        null
+    }
+
+    VerticalScrollbar(
+        listState = lazyListState,
+        considerStickyHeaders = true,
+        totalItemsOverride = estimatedTotalListItems,
+        modifier = modifier
+    )
 }
 
 private fun LazyListScope.renderPagedCalendarItemsWithStickyHeaders(
