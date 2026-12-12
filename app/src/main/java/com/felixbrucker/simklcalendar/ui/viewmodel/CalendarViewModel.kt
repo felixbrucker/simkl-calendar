@@ -288,7 +288,7 @@ class CalendarViewModel @Inject constructor(
         calendarRepository.watchlistItems,
         calendarRepository.simklCalendarStats,
         searchQuery,
-        uiPreferences,
+        uiRepo.mainPreferencesFlow,
         tableSortField,
         tableSortDirection
     ) { flows ->
@@ -639,9 +639,9 @@ class CalendarViewModel @Inject constructor(
     }
 
     private val filterParamsFlow: Flow<CalendarFilterParams> = combine(
-        uiPreferences,
+        uiRepo.mainPreferencesFlow,
         searchQuery,
-        notificationPreferences
+        notificationRepo.preferencesFlow
     ) { ui, query, notifPrefs ->
         CalendarFilterParams(
             showTv = ui.filterShowTv,
