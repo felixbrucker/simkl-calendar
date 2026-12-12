@@ -1,5 +1,6 @@
 package com.felixbrucker.simklcalendar.ui.screens
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
@@ -20,11 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
@@ -46,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
@@ -106,13 +108,17 @@ fun CalendarView(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
-    val items by viewModel.filteredCalendarItems.collectAsState()
+    val pagingItems = viewModel.filteredCalendarItems.collectAsLazyPagingItems()
+    val totalCount by viewModel.totalFilteredCalendarItems.collectAsState()
+    val earlierCount by viewModel.earlierFilteredCalendarItemsCount.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val torrentDownloads by viewModel.torrentDownloads.collectAsState()
     val uiPreferences by viewModel.uiPreferences.collectAsState()
 
     CalendarContent(
-        items = items,
+        pagingItems = pagingItems,
+        totalCount = totalCount,
+        earlierCount = earlierCount,
         searchQuery = searchQuery,
         torrentDownloads = torrentDownloads,
         showEarlierReleases = uiPreferences.filterShowEarlier,
@@ -132,16 +138,18 @@ fun CalendarView(
 data class CalendarItemListState(
     val lazyListState: LazyListState,
     val showEarlierReleases: Boolean,
-    val earlierItems: List<CalendarItemWithWatchlist>,
-    val earlierGrouped: Map<String, List<CalendarItemWithWatchlist>>,
-    val upcomingGrouped: Map<String, List<CalendarItemWithWatchlist>>,
+    val totalCount: Int,
+    val earlierCount: Int,
+    val isRefreshing: Boolean,
     val searchQuery: String,
     val torrentDownloads: Map<String, DownloadProgress>,
 )
 
 @Composable
 fun CalendarContent(
-    items: List<CalendarItemWithWatchlist>,
+    pagingItems: LazyPagingItems<CalendarItemWithWatchlist>,
+    totalCount: Int,
+    earlierCount: Int,
     searchQuery: String,
     torrentDownloads: Map<String, DownloadProgress>,
     showEarlierReleases: Boolean,
@@ -155,14 +163,13 @@ fun CalendarContent(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
-    val (earlierItems, earlierGrouped, upcomingGrouped) = remember(items) {
-        groupCalendarItems(items)
-    }
+    val isRefreshing = pagingItems.loadState.refresh is LoadState.Loading
+    val isCompletelyEmpty = pagingItems.itemCount == 0 && earlierCount == 0 && !isRefreshing
 
     Column(modifier = modifier.fillMaxSize()) {
         Spacer(modifier = Modifier.height(8.dp))
 
-        if (items.isEmpty()) {
+        if (isCompletelyEmpty) {
             CalendarEmptyState(
                 searchQuery = searchQuery,
                 onClearSearchQuery = onClearSearchQuery,
@@ -170,12 +177,13 @@ fun CalendarContent(
             )
         } else {
             CalendarItemList(
+                pagingItems = pagingItems,
                 state = CalendarItemListState(
                     lazyListState = lazyListState,
                     showEarlierReleases = showEarlierReleases,
-                    earlierItems = earlierItems,
-                    earlierGrouped = earlierGrouped,
-                    upcomingGrouped = upcomingGrouped,
+                    totalCount = totalCount,
+                    earlierCount = earlierCount,
+                    isRefreshing = isRefreshing,
                     searchQuery = searchQuery,
                     torrentDownloads = torrentDownloads
                 ),
@@ -190,44 +198,9 @@ fun CalendarContent(
     }
 }
 
-private typealias GroupedCalendarItems = Triple<
-    List<CalendarItemWithWatchlist>,
-    Map<String, List<CalendarItemWithWatchlist>>,
-    Map<String, List<CalendarItemWithWatchlist>>
-    >
-
-private fun groupCalendarItems(
-    items: List<CalendarItemWithWatchlist>
-): GroupedCalendarItems {
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-
-    val earlierList = mutableListOf<CalendarItemWithWatchlist>()
-    val earlierMap = LinkedHashMap<LocalDate, MutableList<CalendarItemWithWatchlist>>()
-    val upcomingMap = LinkedHashMap<LocalDate, MutableList<CalendarItemWithWatchlist>>()
-
-    for (item in items) {
-        val localDate = item.date.atZone(zone).toLocalDate()
-        if (localDate.isBefore(today)) {
-            earlierList.add(item)
-            earlierMap.getOrPut(localDate) { mutableListOf() }.add(item)
-        } else {
-            upcomingMap.getOrPut(localDate) { mutableListOf() }.add(item)
-        }
-    }
-
-    val formattedEarlier = earlierMap.mapKeys { (localDate, _) ->
-        DateUtil.formatAiringDateHeader(localDate, zone, today)
-    }
-    val formattedUpcoming = upcomingMap.mapKeys { (localDate, _) ->
-        DateUtil.formatAiringDateHeader(localDate, zone, today)
-    }
-
-    return Triple(earlierList, formattedEarlier, formattedUpcoming)
-}
-
 @Composable
 private fun CalendarItemList(
+    pagingItems: LazyPagingItems<CalendarItemWithWatchlist>,
     state: CalendarItemListState,
     onToggleShowEarlierReleases: () -> Unit,
     onSetShowEarlierReleases: (Boolean) -> Unit,
@@ -236,59 +209,63 @@ private fun CalendarItemList(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
+    val snapshotItems = pagingItems.itemSnapshotList.items
+
     Box(modifier = modifier) {
         LazyColumn(
             state = state.lazyListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
-            if (state.earlierItems.isNotEmpty()) {
+            if (state.earlierCount > 0) {
                 item(key = "earlier_releases_toggle_card") {
                     CalendarEarlierReleasesHeader(
                         showEarlierReleases = state.showEarlierReleases,
-                        earlierCount = state.earlierItems.size,
+                        earlierCount = state.earlierCount,
                         searchQuery = state.searchQuery,
                         onToggle = onToggleShowEarlierReleases
                     )
                 }
-
-                if (state.showEarlierReleases) {
-                    renderGroupedCalendarItems(
-                        groupedItems = state.earlierGrouped,
-                        keyPrefix = "earlier",
-                        headerColor = TextGreyMuted,
-                        torrentDownloads = state.torrentDownloads,
-                        onNavigateToShowDetail = onNavigateToShowDetail,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope
-                    )
-                }
             }
 
-            if (state.upcomingGrouped.isNotEmpty()) {
-                renderGroupedCalendarItems(
-                    groupedItems = state.upcomingGrouped,
-                    keyPrefix = "upcoming",
-                    headerColor = TextSubtle,
-                    torrentDownloads = state.torrentDownloads,
-                    onNavigateToShowDetail = onNavigateToShowDetail,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope
-                )
-            } else if (state.earlierItems.isNotEmpty() && !state.showEarlierReleases) {
+            renderPagedCalendarItemsWithStickyHeaders(
+                pagingItems = pagingItems,
+                snapshotItems = snapshotItems,
+                torrentDownloads = state.torrentDownloads,
+                onNavigateToShowDetail = onNavigateToShowDetail,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope
+            )
+
+            if (pagingItems.itemCount == 0 && !state.isRefreshing && state.earlierCount > 0 && !state.showEarlierReleases) {
                 item(key = "no_upcoming_prompt") {
                     CalendarNoUpcomingReleasesNotice(
                         searchQuery = state.searchQuery,
-                        earlierCount = state.earlierItems.size,
+                        earlierCount = state.earlierCount,
                         onShowEarlierReleases = { onSetShowEarlierReleases(true) }
                     )
                 }
             }
         }
 
+        val expectedReleaseCount = if (state.showEarlierReleases) {
+            state.totalCount
+        } else {
+            (state.totalCount - state.earlierCount).coerceAtLeast(0)
+        }
+        val loadedReleaseCount = snapshotItems.size
+        @SuppressLint("FrequentlyChangingValue")
+        val loadedListItemsCount = state.lazyListState.layoutInfo.totalItemsCount
+        val estimatedTotalListItems = if (loadedReleaseCount in 1..<expectedReleaseCount) {
+            (loadedListItemsCount.toFloat() * expectedReleaseCount / loadedReleaseCount).toInt()
+        } else {
+            null
+        }
+
         VerticalScrollbar(
             listState = state.lazyListState,
             considerStickyHeaders = true,
+            totalItemsOverride = estimatedTotalListItems,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
@@ -296,21 +273,34 @@ private fun CalendarItemList(
     }
 }
 
-private fun LazyListScope.renderGroupedCalendarItems(
-    groupedItems: Map<String, List<CalendarItemWithWatchlist>>,
-    keyPrefix: String,
-    headerColor: Color,
+private fun LazyListScope.renderPagedCalendarItemsWithStickyHeaders(
+    pagingItems: LazyPagingItems<CalendarItemWithWatchlist>,
+    snapshotItems: List<CalendarItemWithWatchlist>,
     torrentDownloads: Map<String, DownloadProgress>,
     onNavigateToShowDetail: (CalendarItemWithWatchlist) -> Unit,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
-    groupedItems.forEach { (dateHeader, dayItems) ->
-        stickyHeader(key = "${keyPrefix}_header_$dateHeader") {
-            DateGroupHeader(dateHeader = dateHeader, textColor = headerColor)
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    var previousDate: LocalDate? = null
+
+    for ((index, snapshotItem) in snapshotItems.withIndex()) {
+        val itemDate = snapshotItem.date.atZone(zone).toLocalDate()
+        val isEarlier = itemDate.isBefore(today)
+        if (previousDate != itemDate) {
+            previousDate = itemDate
+            val dateHeader = DateUtil.formatAiringDateHeader(itemDate, zone, today)
+            stickyHeader(key = "${if (isEarlier) "earlier" else "upcoming"}_header_$dateHeader") {
+                DateGroupHeader(
+                    dateHeader = dateHeader,
+                    textColor = if (isEarlier) TextGreyMuted else TextSubtle
+                )
+            }
         }
 
-        items(dayItems, key = { if (keyPrefix == "earlier") "earlier_${it.primaryKey}" else it.primaryKey }) { item ->
+        item(key = snapshotItem.primaryKey) {
+            val item = pagingItems[index] ?: snapshotItem
             CalendarItemCard(
                 item = item,
                 onNavigateToShowDetail = onNavigateToShowDetail,

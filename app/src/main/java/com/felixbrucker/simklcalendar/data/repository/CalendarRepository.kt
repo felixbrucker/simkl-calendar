@@ -1,5 +1,9 @@
 package com.felixbrucker.simklcalendar.data.repository
 
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarFilteredCounts
 import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
 import com.felixbrucker.simklcalendar.data.database.daos.WatchlistItemDao
@@ -27,6 +31,7 @@ data class CalendarFilterParams(
     val filterOnlyDigitalDvd: Boolean,
     val filterOnlyNotifications: Boolean,
     val query: String,
+    val showEarlierReleases: Boolean = false,
     val defaultAiring: Boolean = false,
     val defaultSeasonFinished: Boolean = true,
     val defaultMovieTheater: Boolean = false,
@@ -108,21 +113,59 @@ class CalendarRepository @Inject constructor(
         calendarDao.deleteCalendarItemByPrimaryKey(primaryKey)
     }
 
-    fun getFilteredCalendarItems(params: CalendarFilterParams): Flow<List<CalendarItemWithWatchlist>> {
-        return calendarDao
-            .getFilteredCalendarItems(
-                allowedTypes = params.allowedTypes,
-                hasSubtypeFilter = params.hasSubtypeFilter,
-                premieres = params.filterOnlyPremiers,
-                finales = params.filterOnlyFinales,
-                digitalDvd = params.filterOnlyDigitalDvd,
-                filterOnlyNotifications = params.filterOnlyNotifications,
-                defaultAiring = params.defaultAiring,
-                defaultSeasonFinished = params.defaultSeasonFinished,
-                defaultMovieTheater = params.defaultMovieTheater,
-                defaultMovieDigital = params.defaultMovieDigital,
-                query = params.query
-            )
-            .flowOn(Dispatchers.IO)
+    fun getFilteredCalendarItemsPaged(
+        params: CalendarFilterParams,
+        startOfToday: Instant
+    ): Flow<PagingData<CalendarItemWithWatchlist>> {
+        return Pager(
+            config = PagingConfig(
+                pageSize = PAGE_SIZE,
+                prefetchDistance = PREFETCH_DISTANCE,
+                enablePlaceholders = false,
+                initialLoadSize = PAGE_SIZE
+            ),
+            pagingSourceFactory = {
+                calendarDao.getFilteredCalendarItemsPagingSource(
+                    allowedTypes = params.allowedTypes,
+                    hasSubtypeFilter = params.hasSubtypeFilter,
+                    premieres = params.filterOnlyPremiers,
+                    finales = params.filterOnlyFinales,
+                    digitalDvd = params.filterOnlyDigitalDvd,
+                    filterOnlyNotifications = params.filterOnlyNotifications,
+                    defaultAiring = params.defaultAiring,
+                    defaultSeasonFinished = params.defaultSeasonFinished,
+                    defaultMovieTheater = params.defaultMovieTheater,
+                    defaultMovieDigital = params.defaultMovieDigital,
+                    query = params.query,
+                    includeEarlier = params.showEarlierReleases,
+                    startOfToday = startOfToday
+                )
+            }
+        ).flow.flowOn(Dispatchers.IO)
+    }
+
+    fun getFilteredCalendarCounts(
+        params: CalendarFilterParams,
+        startOfToday: Instant
+    ): Flow<CalendarFilteredCounts> {
+        return calendarDao.getFilteredCalendarCounts(
+            allowedTypes = params.allowedTypes,
+            hasSubtypeFilter = params.hasSubtypeFilter,
+            premieres = params.filterOnlyPremiers,
+            finales = params.filterOnlyFinales,
+            digitalDvd = params.filterOnlyDigitalDvd,
+            filterOnlyNotifications = params.filterOnlyNotifications,
+            defaultAiring = params.defaultAiring,
+            defaultSeasonFinished = params.defaultSeasonFinished,
+            defaultMovieTheater = params.defaultMovieTheater,
+            defaultMovieDigital = params.defaultMovieDigital,
+            query = params.query,
+            startOfToday = startOfToday
+        ).flowOn(Dispatchers.IO)
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 30
+        private const val PREFETCH_DISTANCE = 10
     }
 }

@@ -32,12 +32,19 @@ fun VerticalScrollbar(
     listState: LazyListState,
     considerStickyHeaders: Boolean,
     modifier: Modifier = Modifier,
+    totalItemsOverride: Int? = null,
 ) {
     val considerStickyHeaders = remember { considerStickyHeaders }
     val progressRaw = if (considerStickyHeaders)
-        calculateScrollProgressForListWithStickyHeaders(listState = listState)
+        calculateScrollProgressForListWithStickyHeaders(
+            listState = listState,
+            totalItemsOverride = totalItemsOverride
+        )
     else
-        calculateScrollProgress(listState = listState)
+        calculateScrollProgress(
+            listState = listState,
+            totalItemsOverride = totalItemsOverride
+        )
     val progress = progressRaw ?: return
     val isScrolling = listState.isScrollInProgress
     val alpha by animateFloatAsState(
@@ -53,8 +60,12 @@ fun VerticalScrollbar(
 
 @SuppressLint("FrequentlyChangingValue")
 @Composable
-private fun calculateScrollProgressForListWithStickyHeaders(listState: LazyListState): Float? {
-    val totalItems = listState.layoutInfo.totalItemsCount
+private fun calculateScrollProgressForListWithStickyHeaders(
+    listState: LazyListState,
+    totalItemsOverride: Int? = null,
+): Float? {
+    val totalItems = totalItemsOverride?.coerceAtLeast(listState.layoutInfo.totalItemsCount)
+        ?: listState.layoutInfo.totalItemsCount
     if (totalItems <= 1) return null
 
     val visibleItemsInfo = listState.layoutInfo.visibleItemsInfo
@@ -107,8 +118,12 @@ private fun calculateScrollProgressForListWithStickyHeaders(listState: LazyListS
 }
 
 @SuppressLint("FrequentlyChangingValue")
-private fun calculateScrollProgress(listState: LazyListState): Float? {
-    val totalItems = listState.layoutInfo.totalItemsCount
+private fun calculateScrollProgress(
+    listState: LazyListState,
+    totalItemsOverride: Int? = null,
+): Float? {
+    val totalItems = totalItemsOverride?.coerceAtLeast(listState.layoutInfo.totalItemsCount)
+        ?: listState.layoutInfo.totalItemsCount
     if (totalItems <= 1) return null
 
     val visibleItemsInfo = listState.layoutInfo.visibleItemsInfo

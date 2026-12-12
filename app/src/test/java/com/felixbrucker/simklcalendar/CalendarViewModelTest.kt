@@ -2,6 +2,8 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import android.app.Application
 import android.os.Environment
+import androidx.paging.PagingData
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarFilteredCounts
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItem
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
@@ -70,7 +72,8 @@ class CalendarViewModelTest {
     private lateinit var customSearchLinkRepositoryMock: CustomSearchLinkRepository
     private lateinit var notificationSettingRepositoryMock: NotificationSettingRepository
 
-    private val filteredCalendarItemsFlow = MutableStateFlow<List<CalendarItemWithWatchlist>>(emptyList())
+    private val filteredCalendarItemsFlow = MutableStateFlow<PagingData<CalendarItemWithWatchlist>>(PagingData.empty())
+    private val filteredCalendarCountsFlow = MutableStateFlow(CalendarFilteredCounts(0, 0))
     private val simklCalendarStatsFlow = MutableStateFlow<List<SimklCalendarStats>>(emptyList())
     private val wantedCalendarItemsFlow = MutableStateFlow<List<CalendarItemWithWatchlist>>(emptyList())
     private val userTokenFlow = MutableStateFlow<UserToken?>(null)
@@ -98,7 +101,8 @@ class CalendarViewModelTest {
         every { Environment.getExternalStoragePublicDirectory(any<String>()) } returns File("/non_existent_dir_for_test")
 
         userTokenFlow.value = null
-        filteredCalendarItemsFlow.value = emptyList()
+        filteredCalendarItemsFlow.value = PagingData.empty()
+        filteredCalendarCountsFlow.value = CalendarFilteredCounts(0, 0)
         simklCalendarStatsFlow.value = emptyList()
         wantedCalendarItemsFlow.value = emptyList()
         watchlistItemsFlow.value = emptyList()
@@ -146,7 +150,8 @@ class CalendarViewModelTest {
         every { downloadRepositoryMock.downloadSubdirectories } returns MutableStateFlow(emptyList())
         coEvery { downloadRepositoryMock.searchAndDownloadItem(any()) } returns Result.failure(Exception("No torrents"))
 
-        every { calendarRepositoryMock.getFilteredCalendarItems(any()) } returns filteredCalendarItemsFlow
+        every { calendarRepositoryMock.getFilteredCalendarItemsPaged(any(), any()) } returns filteredCalendarItemsFlow
+        every { calendarRepositoryMock.getFilteredCalendarCounts(any(), any()) } returns filteredCalendarCountsFlow
     }
 
     private fun createViewModel(): CalendarViewModel {
@@ -524,7 +529,7 @@ class CalendarViewModelTest {
             localState = LocalItemState(primaryKey = "v2_1_1_1", mediaStatus = MediaStatus.WANTED),
             downloadSettings = null
         )
-        filteredCalendarItemsFlow.value = listOf(itemWithWatchlist)
+        filteredCalendarItemsFlow.value = PagingData.from(listOf(itemWithWatchlist))
 
         viewModel.updateMediaStatus("v2_1_1_1", MediaStatus.WANTED)
         viewModel.updateSeasonMediaStatus(1, 1, MediaStatus.WANTED)
@@ -562,7 +567,7 @@ class CalendarViewModelTest {
             watchlistItem = watchlistItem,
             downloadSettings = null
         )
-        filteredCalendarItemsFlow.value = listOf(itemWithWatchlist)
+        filteredCalendarItemsFlow.value = PagingData.from(listOf(itemWithWatchlist))
         coEvery {
             downloadRepositoryMock.searchAndDownloadItem(itemWithWatchlist)
         } returns Result.failure(Exception("No torrent results found"))

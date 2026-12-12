@@ -3,6 +3,9 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import com.felixbrucker.simklcalendar.data.database.daos.CalendarFilteredCounts
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
@@ -36,11 +39,14 @@ import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.torrent_search_api.SearchResultItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -632,9 +638,7 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
-    // Combined filtered calendar list reactive flow via DB query
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val filteredCalendarItems: StateFlow<List<CalendarItemWithWatchlist>> = combine(
+    private val filterParamsFlow: Flow<CalendarFilterParams> = combine(
         uiPreferences,
         searchQuery,
         notificationPreferences
@@ -648,18 +652,39 @@ class CalendarViewModel @Inject constructor(
             filterOnlyDigitalDvd = ui.filterOnlyDigitalDvd,
             filterOnlyNotifications = ui.filterOnlyNotifications,
             query = query.trim(),
+            showEarlierReleases = ui.filterShowEarlier,
             defaultAiring = notifPrefs.defaultNotifyAiring,
             defaultSeasonFinished = notifPrefs.defaultNotifySeasonFinished,
             defaultMovieTheater = notifPrefs.defaultNotifyMovieTheater,
             defaultMovieDigital = notifPrefs.defaultNotifyMovieDigital
         )
-    }
-        .flatMapLatest { calendarRepository.getFilteredCalendarItems(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.distinctUntilChanged()
 
-    val totalFilteredCalendarItems: StateFlow<Int> = filteredCalendarItems
-        .map { it.size }
-        .distinctUntilChanged()
+    // Combined filtered calendar list reactive paging flow via DB query
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val filteredCalendarItems: Flow<PagingData<CalendarItemWithWatchlist>> = filterParamsFlow
+        .flatMapLatest { params ->
+            val zone = ZoneId.systemDefault()
+            val startOfToday = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+            calendarRepository.getFilteredCalendarItemsPaged(params, startOfToday)
+        }
+        .cachedIn(viewModelScope)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val filteredCalendarCounts: StateFlow<CalendarFilteredCounts> = filterParamsFlow
+        .flatMapLatest { params ->
+            val zone = ZoneId.systemDefault()
+            val startOfToday = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+            calendarRepository.getFilteredCalendarCounts(params, startOfToday)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CalendarFilteredCounts(0, 0))
+
+    val totalFilteredCalendarItems: StateFlow<Int> = filteredCalendarCounts
+        .map { it.totalCount }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    val earlierFilteredCalendarItemsCount: StateFlow<Int> = filteredCalendarCounts
+        .map { it.earlierCount }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     // Calendar sync and status tracking

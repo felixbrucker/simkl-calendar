@@ -1,5 +1,6 @@
 package com.felixbrucker.simklcalendar.data.database.daos
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -13,6 +14,11 @@ import com.felixbrucker.simklcalendar.data.database.entities.SimklCalendarStats
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+
+data class CalendarFilteredCounts(
+    val totalCount: Int,
+    val earlierCount: Int
+)
 
 @Dao
 interface CalendarItemDao {
@@ -68,9 +74,10 @@ interface CalendarItemDao {
             (twi.titleRomaji IS NOT NULL AND twi.titleRomaji LIKE '%' || :query || '%') OR
             (ci.episodeTitle IS NOT NULL AND ci.episodeTitle LIKE '%' || :query || '%')
         )
+        AND (:includeEarlier = 1 OR ci.date >= :startOfToday)
         ORDER BY ci.date ASC, twi.title ASC
     """)
-    fun getFilteredCalendarItems(
+    fun getFilteredCalendarItemsPagingSource(
         allowedTypes: List<String>,
         hasSubtypeFilter: Boolean,
         premieres: Boolean,
@@ -81,8 +88,63 @@ interface CalendarItemDao {
         defaultSeasonFinished: Boolean,
         defaultMovieTheater: Boolean,
         defaultMovieDigital: Boolean,
-        query: String
-    ): Flow<List<CalendarItemWithWatchlist>>
+        query: String,
+        includeEarlier: Boolean,
+        startOfToday: Instant
+    ): PagingSource<Int, CalendarItemWithWatchlist>
+
+    @Query("""
+        SELECT
+            CAST(COUNT(*) AS INTEGER) AS totalCount,
+            CAST(COALESCE(SUM(CASE WHEN ci.date < :startOfToday THEN 1 ELSE 0 END), 0) AS INTEGER) AS earlierCount
+        FROM calendar_items ci
+        INNER JOIN tracked_watchlist_items twi ON ci.simklId = twi.simklId
+        LEFT JOIN notification_settings ns ON ci.simklId = ns.simklId
+        WHERE ci.watchedAt IS NULL
+        AND twi.type IN (:allowedTypes)
+        AND (
+            (:hasSubtypeFilter = 0) OR
+            (:premieres = 1 AND ci.isSeasonPremiere = 1) OR
+            (:finales = 1 AND ci.isSeasonFinale = 1) OR
+            (:digitalDvd = 1 AND twi.type = 'movie' AND ci.movieReleaseType = 'DIGITAL')
+        )
+        AND (
+            (:filterOnlyNotifications = 0) OR (
+                CASE 
+                    WHEN twi.type = 'movie' THEN 
+                        CASE 
+                            WHEN ci.movieReleaseType = 'THEATER' THEN COALESCE(ns.notifyEveryEpisode, :defaultMovieTheater)
+                            ELSE COALESCE(ns.notifyAiredLastEpisode, :defaultMovieDigital)
+                        END
+                    ELSE 
+                        CASE 
+                            WHEN ci.isSeasonFinale = 1 THEN (COALESCE(ns.notifyAiredLastEpisode, :defaultSeasonFinished) OR COALESCE(ns.notifyEveryEpisode, :defaultAiring))
+                            ELSE COALESCE(ns.notifyEveryEpisode, :defaultAiring)
+                        END
+                END = 1
+            )
+        )
+        AND (
+            :query = '' OR
+            twi.title LIKE '%' || :query || '%' OR
+            (twi.titleRomaji IS NOT NULL AND twi.titleRomaji LIKE '%' || :query || '%') OR
+            (ci.episodeTitle IS NOT NULL AND ci.episodeTitle LIKE '%' || :query || '%')
+        )
+    """)
+    fun getFilteredCalendarCounts(
+        allowedTypes: List<String>,
+        hasSubtypeFilter: Boolean,
+        premieres: Boolean,
+        finales: Boolean,
+        digitalDvd: Boolean,
+        filterOnlyNotifications: Boolean,
+        defaultAiring: Boolean,
+        defaultSeasonFinished: Boolean,
+        defaultMovieTheater: Boolean,
+        defaultMovieDigital: Boolean,
+        query: String,
+        startOfToday: Instant
+    ): Flow<CalendarFilteredCounts>
 
     @Transaction
     @Query("""
