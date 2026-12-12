@@ -2,6 +2,12 @@ package com.felixbrucker.simklcalendar.ui.composable
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -376,6 +382,85 @@ private fun IgnoredMediaBadge() {
             fontWeight = FontWeight.Bold,
             color = ErrorPink,
             lineHeight = 9.sp
+        )
+    }
+}
+
+@Composable
+fun MediaItemSkeletonCard(
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "media_skeleton_shimmer")
+    val alpha by infiniteTransition.animateFloat(
+        initialValue = 0.3f,
+        targetValue = 0.7f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "media_skeleton_alpha"
+    )
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceContainer),
+        border = BorderStroke(1.dp, OutlineVariant),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        MediaItemSkeletonRow(alpha = alpha)
+    }
+}
+
+@Composable
+private fun MediaItemSkeletonRow(alpha: Float) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(75.dp)
+                .height(110.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(OutlineVariant.copy(alpha = alpha))
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        MediaItemSkeletonDetails(alpha = alpha, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MediaItemSkeletonDetails(
+    alpha: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.65f)
+                .height(18.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(OutlineVariant.copy(alpha = alpha))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.45f)
+                .height(12.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(OutlineVariant.copy(alpha = alpha))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .height(28.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(OutlineVariant.copy(alpha = alpha))
         )
     }
 }

@@ -1,5 +1,8 @@
 package com.felixbrucker.simklcalendar.data.repository
 
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
 import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
@@ -54,7 +57,16 @@ class MediaRepository @Inject constructor(
 ) {
     companion object {
         private const val TAG = "MediaRepository"
+        private const val PAGE_SIZE = 20
+        private const val PREFETCH_DISTANCE = 10
     }
+
+    private val defaultPagingConfig = PagingConfig(
+        pageSize = PAGE_SIZE,
+        prefetchDistance = PREFETCH_DISTANCE,
+        enablePlaceholders = true,
+        initialLoadSize = PAGE_SIZE
+    )
 
     val ignoredSimklIdsFlow: Flow<Set<Int>> = ignoredMediaItemDao.getIgnoredSimklIdsFlow()
         .map { it.toSet() }
@@ -91,28 +103,33 @@ class MediaRepository @Inject constructor(
         selectedAnimeTypes: Set<AnimeType>,
         includeIgnored: Boolean,
         searchQuery: String
-    ): Flow<List<MediaItemWithDetails>> {
+    ): Flow<PagingData<MediaItemWithDetails>> {
         val currentDate = LocalDate.now()
         val allAnimeTypeKeys = AnimeType.entries.map { it.key }.toSet()
         val selectedKeys = selectedAnimeTypes.map { it.key }
         val hasAnimeTypeFilter = selectedKeys.size < allAnimeTypeKeys.size
 
-        return mediaItemDao.getFilteredDiscoverMediaItemsFlow(
-            allowedTypes = allowedTypes,
-            minRating = minRating,
-            minYear = minYear,
-            maxYear = maxYear,
-            hasDvd = hasDvd,
-            currentDate = currentDate,
-            includedGenresCount = includedGenres.size,
-            includedGenres = includedGenres.toList(),
-            hasExcludedGenres = excludedGenres.isNotEmpty(),
-            excludedGenres = excludedGenres.toList(),
-            hasAnimeTypeFilter = hasAnimeTypeFilter,
-            selectedAnimeTypes = selectedKeys,
-            includeIgnored = includeIgnored,
-            searchQuery = searchQuery
-        ).flowOn(Dispatchers.IO)
+        return Pager(
+            config = defaultPagingConfig,
+            pagingSourceFactory = {
+                mediaItemDao.getFilteredDiscoverMediaItemsPagingSource(
+                    allowedTypes = allowedTypes,
+                    minRating = minRating,
+                    minYear = minYear,
+                    maxYear = maxYear,
+                    hasDvd = hasDvd,
+                    currentDate = currentDate,
+                    includedGenresCount = includedGenres.size,
+                    includedGenres = includedGenres.toList(),
+                    hasExcludedGenres = excludedGenres.isNotEmpty(),
+                    excludedGenres = excludedGenres.toList(),
+                    hasAnimeTypeFilter = hasAnimeTypeFilter,
+                    selectedAnimeTypes = selectedKeys,
+                    includeIgnored = includeIgnored,
+                    searchQuery = searchQuery
+                )
+            }
+        ).flow.flowOn(Dispatchers.IO)
     }
 
     fun getFilteredTrendingMediaItemsFlow(
@@ -125,22 +142,27 @@ class MediaRepository @Inject constructor(
         excludedGenres: Set<String>,
         includeIgnored: Boolean,
         searchQuery: String
-    ): Flow<List<TrendingMediaItem>> {
+    ): Flow<PagingData<TrendingMediaItem>> {
         val currentDate = LocalDate.now()
-        return trendingEntryDao.getFilteredTrendingMediaItemsFlow(
-            allowedTypes = allowedTypes,
-            excludeOnMyLists = excludeOnMyLists,
-            minRating = minRating,
-            minYear = minYear,
-            hasDvd = hasDvd,
-            currentDate = currentDate,
-            includedGenresCount = includedGenres.size,
-            includedGenres = includedGenres.toList(),
-            hasExcludedGenres = excludedGenres.isNotEmpty(),
-            excludedGenres = excludedGenres.toList(),
-            includeIgnored = includeIgnored,
-            searchQuery = searchQuery
-        ).flowOn(Dispatchers.IO)
+        return Pager(
+            config = defaultPagingConfig,
+            pagingSourceFactory = {
+                trendingEntryDao.getFilteredTrendingMediaItemsPagingSource(
+                    allowedTypes = allowedTypes,
+                    excludeOnMyLists = excludeOnMyLists,
+                    minRating = minRating,
+                    minYear = minYear,
+                    hasDvd = hasDvd,
+                    currentDate = currentDate,
+                    includedGenresCount = includedGenres.size,
+                    includedGenres = includedGenres.toList(),
+                    hasExcludedGenres = excludedGenres.isNotEmpty(),
+                    excludedGenres = excludedGenres.toList(),
+                    includeIgnored = includeIgnored,
+                    searchQuery = searchQuery
+                )
+            }
+        ).flow.flowOn(Dispatchers.IO)
     }
 
     suspend fun pruneExpiredMediaItems(months: Long = 3): Int = withContext(Dispatchers.IO) {

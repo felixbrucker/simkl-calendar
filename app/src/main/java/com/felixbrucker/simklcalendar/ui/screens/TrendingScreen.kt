@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,11 +34,15 @@ import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
 import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.preferences.TrendingUiPreferences
+import com.felixbrucker.simklcalendar.ui.composable.MediaItemSkeletonCard
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
 import com.felixbrucker.simklcalendar.ui.composable.SwipeToIgnoreContainer
@@ -62,7 +65,7 @@ fun TrendingScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
-    val trendingItems by viewModel.trendingMediaItems.collectAsState()
+    val trendingItems = viewModel.trendingMediaItems.collectAsLazyPagingItems()
     val ignoredSimklIds by viewModel.ignoredSimklIds.collectAsState()
     val watchlistStatusMap by viewModel.watchlistStatusMap.collectAsState()
     val uiPreferences by viewModel.uiPreferences.collectAsState()
@@ -71,6 +74,13 @@ fun TrendingScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val minYearBound by viewModel.minTrendingYear.collectAsState()
     val maxYearBound by viewModel.maxTrendingYear.collectAsState()
+
+    val loadedSimklIds = remember(trendingItems.itemSnapshotList) {
+        trendingItems.itemSnapshotList.items.map { it.trendingEntry.simklId }
+    }
+    LaunchedEffect(loadedSimklIds) {
+        viewModel.updateDisplayedSimklIds(loadedSimklIds)
+    }
 
     var isSearchActive by remember { mutableStateOf(false) }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -192,7 +202,7 @@ fun TrendingScreen(
 @Composable
 private fun TrendingContentHost(
     modifier: Modifier = Modifier,
-    trendingItems: List<TrendingMediaItem>,
+    trendingItems: LazyPagingItems<TrendingMediaItem>,
     ignoredSimklIds: Set<Int>,
     watchlistStatusMap: Map<Int, WatchlistStatus>,
     uiPreferences: TrendingUiPreferences,
@@ -240,7 +250,7 @@ private fun TrendingContentHost(
 
 @Composable
 private fun TrendingMainContent(
-    trendingItems: List<TrendingMediaItem>,
+    trendingItems: LazyPagingItems<TrendingMediaItem>,
     ignoredSimklIds: Set<Int>,
     includeIgnored: Boolean,
     watchlistStatusMap: Map<Int, WatchlistStatus>,
@@ -264,30 +274,25 @@ private fun TrendingMainContent(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp, end = 8.dp)
             ) {
                 items(
-                    trendingItems,
-                    key = { it.trendingEntry.simklId }
-                ) { item ->
-                    val simklId = item.trendingEntry.simklId
-                    val isIgnored = simklId in ignoredSimklIds
-                    val watchlistStatus = watchlistStatusMap[simklId]
-                    SwipeToIgnoreContainer(
-                        simklId = simklId,
-                        isIgnored = isIgnored,
-                        includeIgnored = includeIgnored,
-                        onToggleIgnore = onToggleIgnore,
-                        modifier = Modifier.animateItem()
-                    ) {
-                        TrendingItemCard(
-                            trendingItem = item,
-                            watchlistStatus = watchlistStatus,
-                            onItemClick = { clickedId, mediaType ->
-                                item.mediaItem?.let { MediaItemHolder.set(it) }
-                                onItemClick(clickedId, mediaType)
-                            },
-                            isIgnored = isIgnored,
+                    count = trendingItems.itemCount,
+                    key = trendingItems.itemKey { it.trendingEntry.simklId }
+                ) { index ->
+                    val item = trendingItems[index]
+                    if (item != null) {
+                        val simklId = item.trendingEntry.simklId
+                        TrendingListItem(
+                            item = item,
+                            watchlistStatus = watchlistStatusMap[simklId],
+                            isIgnored = simklId in ignoredSimklIds,
+                            includeIgnored = includeIgnored,
+                            onToggleIgnore = onToggleIgnore,
+                            onItemClick = onItemClick,
                             sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            modifier = Modifier.animateItem()
                         )
+                    } else {
+                        MediaItemSkeletonCard(modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -300,6 +305,39 @@ private fun TrendingMainContent(
                     .fillMaxHeight()
             )
         }
+    }
+}
+
+@Composable
+private fun TrendingListItem(
+    item: TrendingMediaItem,
+    watchlistStatus: WatchlistStatus?,
+    isIgnored: Boolean,
+    includeIgnored: Boolean,
+    onToggleIgnore: (Int, Boolean) -> Unit,
+    onItemClick: (Int, MediaType) -> Unit,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+    modifier: Modifier = Modifier
+) {
+    SwipeToIgnoreContainer(
+        simklId = item.trendingEntry.simklId,
+        isIgnored = isIgnored,
+        includeIgnored = includeIgnored,
+        onToggleIgnore = onToggleIgnore,
+        modifier = modifier
+    ) {
+        TrendingItemCard(
+            trendingItem = item,
+            watchlistStatus = watchlistStatus,
+            onItemClick = { clickedId, mediaType ->
+                item.mediaItem?.let { MediaItemHolder.set(it) }
+                onItemClick(clickedId, mediaType)
+            },
+            isIgnored = isIgnored,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope
+        )
     }
 }
 

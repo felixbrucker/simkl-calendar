@@ -1,5 +1,9 @@
 package com.felixbrucker.simklcalendar.ui.viewmodel
 
+import androidx.paging.PagingData
+import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
+import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.preferences.TrendingUiPreferences
@@ -47,7 +51,7 @@ class TrendingViewModelTest {
         every { mediaRepository.minTrendingYearFlow } returns flowOf(1990)
         every { mediaRepository.maxTrendingYearFlow } returns flowOf(2025)
         every { mediaRepository.ignoredSimklIdsFlow } returns flowOf(emptySet())
-        every { mediaRepository.getFilteredTrendingMediaItemsFlow(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns flowOf(emptyList())
+        every { mediaRepository.getFilteredTrendingMediaItemsFlow(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns flowOf(PagingData.empty())
     }
 
     @After
@@ -135,5 +139,32 @@ class TrendingViewModelTest {
 
         viewModel.toggleIgnoreMediaItem(simklId = 101, isCurrentlyIgnored = true)
         coVerify { mediaRepository.unignoreMediaItem(101) }
+    }
+
+    @Test
+    fun testUpdateDisplayedSimklIdsUpdatesWatchlistStatusMap() = runTest {
+        every { mediaRepository.getWatchlistItemsFlow(listOf(10, 20)) } returns flowOf(
+            listOf(
+                WatchlistItem(simklId = 10, mediaType = MediaType.MOVIE, status = WatchlistStatus.PLAN_TO_WATCH),
+                WatchlistItem(simklId = 20, mediaType = MediaType.TV, status = WatchlistStatus.WATCHING)
+            )
+        )
+
+        val viewModel = TrendingViewModel(
+            uiRepo = uiRepo,
+            mediaRepository = mediaRepository,
+            syncRepository = syncRepository,
+            appSettingsRepo = appSettingsRepo,
+            appScope = testScope,
+            defaultDispatcher = testDispatcher
+        )
+
+        viewModel.updateDisplayedSimklIds(listOf(10, 20))
+        val statusMap = viewModel.watchlistStatusMap.first { it.isNotEmpty() }
+
+        assertEquals(
+            mapOf(10 to WatchlistStatus.PLAN_TO_WATCH, 20 to WatchlistStatus.WATCHING),
+            statusMap
+        )
     }
 }

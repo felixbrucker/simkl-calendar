@@ -2,6 +2,8 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
@@ -74,7 +76,7 @@ class DiscoverViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val discoverMediaItems: StateFlow<List<MediaItemWithDetails>> = combine(
+    val discoverMediaItems: Flow<PagingData<MediaItemWithDetails>> = combine(
         uiPreferences,
         searchQuery
     ) { prefs, query ->
@@ -96,22 +98,24 @@ class DiscoverViewModel @Inject constructor(
             includeIgnored = prefs.discoverIncludeIgnored
         )
         Pair(filterState, query.trim())
-    }.flatMapLatest { (filterState, query) ->
-        mediaRepository.getFilteredDiscoverMediaItemsFlow(
-            allowedTypes = filterState.allowedTypes,
-            minRating = filterState.minRating,
-            minYear = filterState.minYear,
-            maxYear = filterState.maxYear,
-            hasDvd = filterState.hasDvd,
-            includedGenres = filterState.includedGenres,
-            excludedGenres = filterState.excludedGenres,
-            selectedAnimeTypes = filterState.selectedAnimeTypes,
-            includeIgnored = filterState.includeIgnored,
-            searchQuery = query
-        )
     }
+        .distinctUntilChanged()
+        .flatMapLatest { (filterState, query) ->
+            mediaRepository.getFilteredDiscoverMediaItemsFlow(
+                allowedTypes = filterState.allowedTypes,
+                minRating = filterState.minRating,
+                minYear = filterState.minYear,
+                maxYear = filterState.maxYear,
+                hasDvd = filterState.hasDvd,
+                includedGenres = filterState.includedGenres,
+                excludedGenres = filterState.excludedGenres,
+                selectedAnimeTypes = filterState.selectedAnimeTypes,
+                includeIgnored = filterState.includeIgnored,
+                searchQuery = query
+            )
+        }
         .flowOn(defaultDispatcher)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .cachedIn(viewModelScope)
 
     init {
         refreshDiscover()

@@ -6,7 +6,6 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +25,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.felixbrucker.simklcalendar.data.database.entities.AnimeType
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaType
@@ -47,7 +49,7 @@ fun DiscoverScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null
 ) {
-    val discoverItems by viewModel.discoverMediaItems.collectAsState()
+    val discoverItems = viewModel.discoverMediaItems.collectAsLazyPagingItems()
     val ignoredSimklIds by viewModel.ignoredSimklIds.collectAsState()
     val uiPreferences by viewModel.uiPreferences.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
@@ -174,7 +176,7 @@ fun DiscoverScreen(
 @Composable
 private fun DiscoverContentHost(
     modifier: Modifier = Modifier,
-    discoverItems: List<MediaItemWithDetails>,
+    discoverItems: LazyPagingItems<MediaItemWithDetails>,
     ignoredSimklIds: Set<Int>,
     uiPreferences: DiscoverUiPreferences,
     isRefreshing: Boolean,
@@ -220,7 +222,7 @@ private fun DiscoverContentHost(
 
 @Composable
 private fun DiscoverMainContent(
-    discoverItems: List<MediaItemWithDetails>,
+    discoverItems: LazyPagingItems<MediaItemWithDetails>,
     ignoredSimklIds: Set<Int>,
     includeIgnored: Boolean,
     isRefreshing: Boolean,
@@ -243,31 +245,23 @@ private fun DiscoverMainContent(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp, end = 8.dp)
             ) {
                 items(
-                    discoverItems,
-                    key = { it.mediaItem.simklId }
-                ) { item ->
-                    val simklId = item.mediaItem.simklId
-                    val isIgnored = simklId in ignoredSimklIds
-                    SwipeToIgnoreContainer(
-                        simklId = simklId,
-                        isIgnored = isIgnored,
-                        includeIgnored = includeIgnored,
-                        onToggleIgnore = onToggleIgnore,
-                        modifier = Modifier.animateItem()
-                    ) {
-                        MediaItemCard(
-                            simklId = simklId,
-                            mediaType = item.mediaItem.mediaType,
-                            itemWithDetails = item,
-                            watchlistStatus = null,
-                            onItemClick = { clickedId, clickedType ->
-                                MediaItemHolder.set(item)
-                                onItemClick(clickedId, clickedType)
-                            },
-                            isIgnored = isIgnored,
+                    count = discoverItems.itemCount,
+                    key = discoverItems.itemKey { it.mediaItem.simklId }
+                ) { index ->
+                    val item = discoverItems[index]
+                    if (item != null) {
+                        DiscoverListItem(
+                            item = item,
+                            isIgnored = item.mediaItem.simklId in ignoredSimklIds,
+                            includeIgnored = includeIgnored,
+                            onToggleIgnore = onToggleIgnore,
+                            onItemClick = onItemClick,
                             sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            modifier = Modifier.animateItem()
                         )
+                    } else {
+                        MediaItemSkeletonCard(modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -280,6 +274,41 @@ private fun DiscoverMainContent(
                     .fillMaxHeight()
             )
         }
+    }
+}
+
+@Composable
+private fun DiscoverListItem(
+    item: MediaItemWithDetails,
+    isIgnored: Boolean,
+    includeIgnored: Boolean,
+    onToggleIgnore: (Int, Boolean) -> Unit,
+    onItemClick: (Int, MediaType) -> Unit,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+    modifier: Modifier = Modifier
+) {
+    val simklId = item.mediaItem.simklId
+    SwipeToIgnoreContainer(
+        simklId = simklId,
+        isIgnored = isIgnored,
+        includeIgnored = includeIgnored,
+        onToggleIgnore = onToggleIgnore,
+        modifier = modifier
+    ) {
+        MediaItemCard(
+            simklId = simklId,
+            mediaType = item.mediaItem.mediaType,
+            itemWithDetails = item,
+            watchlistStatus = null,
+            onItemClick = { clickedId, clickedType ->
+                MediaItemHolder.set(item)
+                onItemClick(clickedId, clickedType)
+            },
+            isIgnored = isIgnored,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope
+        )
     }
 }
 

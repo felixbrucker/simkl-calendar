@@ -1,5 +1,6 @@
 package com.felixbrucker.simklcalendar.data.database.daos
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -65,7 +66,7 @@ interface TrendingEntryDao {
         )
         ORDER BY te.rank ASC
     """)
-    fun getFilteredTrendingMediaItemsFlow(
+    fun getFilteredTrendingMediaItemsPagingSource(
         allowedTypes: List<MediaType>,
         excludeOnMyLists: Boolean,
         minRating: Float,
@@ -78,7 +79,7 @@ interface TrendingEntryDao {
         excludedGenres: List<String>,
         includeIgnored: Boolean,
         searchQuery: String
-    ): Flow<List<TrendingMediaItem>>
+    ): PagingSource<Int, TrendingMediaItem>
 
     @Query("SELECT MIN(mi.year) FROM trending_entries te INNER JOIN media_items mi ON te.simklId = mi.simklId WHERE mi.year > 0")
     fun getMinTrendingYearFlow(): Flow<Int?>

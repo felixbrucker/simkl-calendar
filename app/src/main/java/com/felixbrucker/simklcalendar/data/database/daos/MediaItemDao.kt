@@ -1,5 +1,6 @@
 package com.felixbrucker.simklcalendar.data.database.daos
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -146,7 +147,7 @@ interface MediaItemDao {
         )
         ORDER BY COALESCE(mi.rating, 0.0) DESC
     """)
-    fun getFilteredDiscoverMediaItemsFlow(
+    fun getFilteredDiscoverMediaItemsPagingSource(
         allowedTypes: List<MediaType>,
         minRating: Float,
         minYear: Int,
@@ -161,7 +162,7 @@ interface MediaItemDao {
         selectedAnimeTypes: List<String>,
         includeIgnored: Boolean,
         searchQuery: String
-    ): Flow<List<MediaItemWithDetails>>
+    ): PagingSource<Int, MediaItemWithDetails>
 
     @Query("SELECT MIN(mi.year) FROM discover_candidates dc INNER JOIN media_items mi ON dc.simklId = mi.simklId WHERE mi.year > 0")
     fun getMinDiscoverYearFlow(): Flow<Int?>

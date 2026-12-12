@@ -1,5 +1,7 @@
 package com.felixbrucker.simklcalendar
 
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
@@ -10,6 +12,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.MovieMetadata
 import com.felixbrucker.simklcalendar.data.database.entities.SeriesStatus
+import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.network.PublicSimklApiService
 import com.felixbrucker.simklcalendar.data.network.SimklAnimeDetailResponse
@@ -22,7 +25,9 @@ import com.felixbrucker.simklcalendar.data.network.SimklTvDetailResponse
 import com.felixbrucker.simklcalendar.data.repository.MediaRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -251,8 +256,8 @@ class MediaRepositoryTest {
 
     @Test
     fun testGetFilteredTrendingMediaItemsFlowWithGenresDelegatesToDao() = runTest {
-        coEvery {
-            trendingEntryDao.getFilteredTrendingMediaItemsFlow(
+        every {
+            trendingEntryDao.getFilteredTrendingMediaItemsPagingSource(
                 allowedTypes = any(),
                 excludeOnMyLists = any(),
                 minRating = any(),
@@ -266,7 +271,7 @@ class MediaRepositoryTest {
                 includeIgnored = false,
                 searchQuery = any()
             )
-        } returns flowOf(emptyList())
+        } returns emptyPagingSource()
 
         val flow = mediaRepository.getFilteredTrendingMediaItemsFlow(
             allowedTypes = listOf(MediaType.MOVIE),
@@ -281,9 +286,9 @@ class MediaRepositoryTest {
         )
         val result = flow.first()
 
-        assertEquals(emptyList<com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem>(), result)
-        coVerify {
-            trendingEntryDao.getFilteredTrendingMediaItemsFlow(
+        assertNotNull(result)
+        verify(timeout = 2000) {
+            trendingEntryDao.getFilteredTrendingMediaItemsPagingSource(
                 allowedTypes = listOf(MediaType.MOVIE),
                 excludeOnMyLists = true,
                 minRating = 7.0f,
@@ -299,6 +304,69 @@ class MediaRepositoryTest {
             )
         }
     }
+
+    @Test
+    fun testGetFilteredDiscoverMediaItemsFlowDelegatesToDao() = runTest {
+        every {
+            mediaItemDao.getFilteredDiscoverMediaItemsPagingSource(
+                allowedTypes = any(),
+                minRating = any(),
+                minYear = any(),
+                maxYear = any(),
+                hasDvd = any(),
+                currentDate = any(),
+                includedGenresCount = any(),
+                includedGenres = any(),
+                hasExcludedGenres = any(),
+                excludedGenres = any(),
+                hasAnimeTypeFilter = any(),
+                selectedAnimeTypes = any(),
+                includeIgnored = any(),
+                searchQuery = any()
+            )
+        } returns emptyPagingSource()
+
+        val flow = mediaRepository.getFilteredDiscoverMediaItemsFlow(
+            allowedTypes = listOf(MediaType.ANIME),
+            minRating = 8.0f,
+            minYear = 2015,
+            maxYear = 2025,
+            hasDvd = true,
+            includedGenres = setOf("Action"),
+            excludedGenres = setOf("Comedy"),
+            selectedAnimeTypes = setOf(AnimeType.TV),
+            includeIgnored = false,
+            searchQuery = "query"
+        )
+        val result = flow.first()
+
+        assertNotNull(result)
+        verify(timeout = 2000) {
+            mediaItemDao.getFilteredDiscoverMediaItemsPagingSource(
+                allowedTypes = listOf(MediaType.ANIME),
+                minRating = 8.0f,
+                minYear = 2015,
+                maxYear = 2025,
+                hasDvd = true,
+                currentDate = any(),
+                includedGenresCount = 1,
+                includedGenres = listOf("Action"),
+                hasExcludedGenres = true,
+                excludedGenres = listOf("Comedy"),
+                hasAnimeTypeFilter = true,
+                selectedAnimeTypes = listOf(AnimeType.TV.key),
+                includeIgnored = false,
+                searchQuery = "query"
+            )
+        }
+    }
+
+    private fun <T : Any> emptyPagingSource(): PagingSource<Int, T> =
+        object : PagingSource<Int, T>() {
+            override fun getRefreshKey(state: PagingState<Int, T>): Int? = null
+            override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> =
+                LoadResult.Page(data = emptyList(), prevKey = null, nextKey = null)
+        }
 
     @Test
     fun testIgnoreAndUnignoreMediaItemDelegatesToDao() = runTest {

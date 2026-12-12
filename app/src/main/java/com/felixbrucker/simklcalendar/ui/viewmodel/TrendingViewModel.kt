@@ -2,6 +2,8 @@ package com.felixbrucker.simklcalendar.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
 import com.felixbrucker.simklcalendar.data.database.entities.TrendingMediaItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
@@ -101,7 +103,7 @@ class TrendingViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val trendingMediaItems: StateFlow<List<TrendingMediaItem>> = combine(
+    val trendingMediaItems: Flow<PagingData<TrendingMediaItem>> = combine(
         uiPreferences,
         searchQuery
     ) { prefs, query ->
@@ -121,26 +123,34 @@ class TrendingViewModel @Inject constructor(
             includeIgnored = prefs.trendingIncludeIgnored
         )
         Pair(filterState, query.trim())
-    }.flatMapLatest { (filterState, query) ->
-        mediaRepository.getFilteredTrendingMediaItemsFlow(
-            allowedTypes = filterState.allowedTypes,
-            excludeOnMyLists = filterState.excludeOnMyLists,
-            minRating = filterState.minRating,
-            minYear = filterState.minYear,
-            hasDvd = filterState.hasDvd,
-            includedGenres = filterState.includedGenres,
-            excludedGenres = filterState.excludedGenres,
-            includeIgnored = filterState.includeIgnored,
-            searchQuery = query
-        )
     }
+        .distinctUntilChanged()
+        .flatMapLatest { (filterState, query) ->
+            mediaRepository.getFilteredTrendingMediaItemsFlow(
+                allowedTypes = filterState.allowedTypes,
+                excludeOnMyLists = filterState.excludeOnMyLists,
+                minRating = filterState.minRating,
+                minYear = filterState.minYear,
+                hasDvd = filterState.hasDvd,
+                includedGenres = filterState.includedGenres,
+                excludedGenres = filterState.excludedGenres,
+                includeIgnored = filterState.includeIgnored,
+                searchQuery = query
+            )
+        }
         .flowOn(defaultDispatcher)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .cachedIn(viewModelScope)
+
+    private val _displayedSimklIds = MutableStateFlow<List<Int>>(emptyList())
+
+    fun updateDisplayedSimklIds(ids: List<Int>) {
+        if (_displayedSimklIds.value != ids) {
+            _displayedSimklIds.value = ids
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val watchlistStatusMap: StateFlow<Map<Int, WatchlistStatus>> = trendingMediaItems
-        .map { items -> items.map { it.trendingEntry.simklId } }
-        .distinctUntilChanged()
+    val watchlistStatusMap: StateFlow<Map<Int, WatchlistStatus>> = _displayedSimklIds
         .flatMapLatest { ids ->
             if (ids.isEmpty()) {
                 flowOf(emptyMap())
