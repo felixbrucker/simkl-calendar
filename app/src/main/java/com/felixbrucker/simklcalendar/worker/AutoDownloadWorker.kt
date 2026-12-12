@@ -28,6 +28,7 @@ class AutoDownloadWorker @AssistedInject constructor(
     private val torrentServiceHelper: TorrentServiceHelper,
     private val calendarRepository: CalendarRepository,
     private val autoDownloadRepository: AutoDownloadRepository,
+    private val autoDownloadWorkerLock: AutoDownloadWorkerLock,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -38,33 +39,39 @@ class AutoDownloadWorker @AssistedInject constructor(
             return Result.success()
         }
 
-        val workResult: Result = try {
-            downloadRepository.searchAndDownloadWantedItems()
-            Result.success()
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "AutoDownloadWorker encountered an error")
-            Result.retry()
-        } finally {
-            torrentServiceHelper.unbind()
-        }
-
-        if ((workResult == Result.success()) && torrentServiceHelper.isServiceInstalled()) {
-            try {
-                val wantedItems = calendarRepository.wantedCalendarItems.first()
-                val isQueued = WorkManager
-                    .getInstance(appContext)
-                    .isWorkCurrentlyQueuedByTag(WORK_TAG)
-                if (wantedItems.isNotEmpty() && !isQueued) {
-                    val searchIntervalHours = autoDownloadRepository.preferencesFlow.first().searchIntervalHours.toLong().coerceAtLeast(1)
-                    Timber.tag(TAG).i("${wantedItems.size} wanted items still present. Next search will run in $searchIntervalHours hours.")
-                    enqueueAutoDownload(appContext, initialDelayHours = searchIntervalHours)
-                }
+        return autoDownloadWorkerLock.withLock {
+            val workResult: Result = try {
+                downloadRepository.searchAndDownloadWantedItems()
+                Result.success()
             } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Error checking wanted items for self-enqueueing")
+                Timber.tag(TAG).e(e, "AutoDownloadWorker encountered an error")
+                Result.retry()
+            } finally {
+                torrentServiceHelper.unbind()
             }
-        }
 
-        return workResult
+            if ((workResult == Result.success()) && torrentServiceHelper.isServiceInstalled()) {
+                selfEnqueueIfRequired()
+            }
+
+            workResult
+        }
+    }
+
+    private suspend fun selfEnqueueIfRequired() {
+        try {
+            val wantedItems = calendarRepository.wantedCalendarItems.first()
+            val isQueued = WorkManager
+                .getInstance(appContext)
+                .isWorkCurrentlyQueuedByTag(WORK_TAG)
+            if (wantedItems.isNotEmpty() && !isQueued) {
+                val searchIntervalHours = autoDownloadRepository.preferencesFlow.first().searchIntervalHours.toLong().coerceAtLeast(1)
+                Timber.tag(TAG).i("${wantedItems.size} wanted items still present. Next search will run in $searchIntervalHours hours.")
+                enqueueAutoDownload(appContext, initialDelayHours = searchIntervalHours)
+            }
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Error checking wanted items for self-enqueueing")
+        }
     }
 
     companion object {
