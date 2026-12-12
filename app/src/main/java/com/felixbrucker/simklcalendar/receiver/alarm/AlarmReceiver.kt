@@ -88,14 +88,16 @@ class AlarmReceiver: BroadcastReceiver() {
             Timber.tag(TAG).w("Item for key=$itemPrimaryKey not found in database")
             return
         }
+        val tags = buildList {
+            if (item.season != null) add("season=${item.season}")
+            if (item.episodeNumber != null) add("episode=${item.episodeNumber}")
+        }.joinToString(", ")
+        val tagsLine = if (tags.isBlank()) "" else " ($tags)"
 
-        Timber.tag(TAG).i("Processing item aired for '${item.title}' (key=$itemPrimaryKey)")
+        Timber.tag(TAG).i("Processing item aired for '${item.title}'$tagsLine (key=$itemPrimaryKey)")
 
         // First, ensure the item's media status is correctly set after it aired
         calendarRepository.updateItemAiredStatus(item)
-
-        // Refetch for status change
-        item = calendarItemDao.findItem(itemPrimaryKey) ?: return
 
         // Second, check if this is a season finale and whether all items in the season should be
         // marked as wanted
@@ -104,7 +106,7 @@ class AlarmReceiver: BroadcastReceiver() {
             val autoDownloadPrefs = autoDownloadRepo.preferencesFlow.first()
             val isDownloadSeasonUnwatchedEnabled = item.isDownloadSeasonUnwatchedEnabled(autoDownloadPrefs)
             if (isDownloadSeasonUnwatchedEnabled) {
-                Timber.tag(TAG).i("Season finale aired for '${item.title}' (season=${calendarItem.season}), marking unwatched episodes as WANTED")
+                Timber.tag(TAG).i("Season finale aired for '${item.title}'$tagsLine, marking unwatched episodes as WANTED")
                 val unwatchedItems = calendarItemDao.getUnwatchedDownloadableSeasonItems(
                     simklId = item.simklId,
                     season = calendarItem.season
@@ -115,14 +117,17 @@ class AlarmReceiver: BroadcastReceiver() {
             }
         }
 
+        // Refetch for status change
+        item = calendarItemDao.findItem(itemPrimaryKey) ?: return
+
         // Third, check if we should post a notification for this item
         val shouldPostNotification = shouldPostNotificationForItem(item)
         if (shouldPostNotification) {
-            Timber.tag(TAG).i("Posting notification for '${item.title}'")
+            Timber.tag(TAG).i("Posting notification for '${item.title}'$tagsLine")
             notificationManager.showNotification(item)
             calendarItemDao.markItemAsNotified(itemPrimaryKey)
         } else {
-            Timber.tag(TAG).d("Skipping notification for '${item.title}' based on user preferences or notification state")
+            Timber.tag(TAG).d("Skipping notification for '${item.title}'$tagsLine based on user preferences or notification state")
         }
 
         // Lastly, trigger batch search and download for all WANTED items in the background, as this
@@ -130,6 +135,8 @@ class AlarmReceiver: BroadcastReceiver() {
         // is done in the repository.
         if (item.mediaStatus == MediaStatus.WANTED) {
             AutoDownloadWorker.enqueueImmediateSearch(context)
+        } else {
+            Timber.tag(TAG).v("Skipping immediate search for '${item.title}'$tagsLine as item is in state ${item.mediaStatus}")
         }
     }
 
