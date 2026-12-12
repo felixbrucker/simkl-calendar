@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.util.DateUtil
 import com.felixbrucker.simklcalendar.data.util.formattedAnimeSeasonLabel
+import com.felixbrucker.simklcalendar.ui.composable.VerticalScrollbar
 import com.felixbrucker.simklcalendar.ui.composable.getTableItemColor
 import com.felixbrucker.simklcalendar.ui.composable.sharedBoundsItem
 import com.felixbrucker.simklcalendar.ui.composable.sharedElementItem
@@ -114,9 +115,12 @@ fun TrackedWatchlistTableContent(
         Triple(tv, anime, movie)
     }
 
-    Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(modifier = modifier.fillMaxSize()) {
         if (items.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text("No items found matching the selected filters.", color = TextSubtle)
             }
         } else {
@@ -125,54 +129,65 @@ fun TrackedWatchlistTableContent(
                 sortDirection = sortDirection,
                 onSortToggle = onSortToggle,
                 isDownloaderInstalled = isDownloaderInstalled,
-                isSmallScreen = isSmallScreen
+                isSmallScreen = isSmallScreen,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
-            LazyColumn(
-                state = lazyListState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                if (tvItems.isNotEmpty()) {
-                    item(key = "header_tv") { WatchlistTableSectionHeader("TV Shows", tvItems.size) }
-                    items(tvItems, key = { it.watchlistItem.simklId }) { item ->
-                        WatchlistTableItemRow(
-                            item = item,
-                            isDownloaderInstalled = isDownloaderInstalled,
-                            isSmallScreen = isSmallScreen,
-                            onNavigateToSeriesDetail = onNavigateToSeriesDetail,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope
-                        )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                ) {
+                    if (tvItems.isNotEmpty()) {
+                        item(key = "header_tv") { WatchlistTableSectionHeader("TV Shows", tvItems.size) }
+                        items(tvItems, key = { it.watchlistItem.simklId }) { item ->
+                            WatchlistTableItemRow(
+                                item = item,
+                                isDownloaderInstalled = isDownloaderInstalled,
+                                isSmallScreen = isSmallScreen,
+                                onNavigateToSeriesDetail = onNavigateToSeriesDetail,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                        }
+                    }
+                    if (animeItems.isNotEmpty()) {
+                        item(key = "header_anime") { WatchlistTableSectionHeader("Anime", animeItems.size) }
+                        items(animeItems, key = { it.watchlistItem.simklId }) { item ->
+                            WatchlistTableItemRow(
+                                item = item,
+                                isDownloaderInstalled = isDownloaderInstalled,
+                                isSmallScreen = isSmallScreen,
+                                onNavigateToSeriesDetail = onNavigateToSeriesDetail,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                        }
+                    }
+                    if (movieItems.isNotEmpty()) {
+                        item(key = "header_movies") { WatchlistTableSectionHeader("Movies", movieItems.size) }
+                        items(movieItems, key = { it.watchlistItem.simklId }) { item ->
+                            WatchlistTableItemRow(
+                                item = item,
+                                isDownloaderInstalled = isDownloaderInstalled,
+                                isSmallScreen = isSmallScreen,
+                                onNavigateToSeriesDetail = onNavigateToSeriesDetail,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                        }
                     }
                 }
-                if (animeItems.isNotEmpty()) {
-                    item(key = "header_anime") { WatchlistTableSectionHeader("Anime", animeItems.size) }
-                    items(animeItems, key = { it.watchlistItem.simklId }) { item ->
-                        WatchlistTableItemRow(
-                            item = item,
-                            isDownloaderInstalled = isDownloaderInstalled,
-                            isSmallScreen = isSmallScreen,
-                            onNavigateToSeriesDetail = onNavigateToSeriesDetail,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope
-                        )
-                    }
-                }
-                if (movieItems.isNotEmpty()) {
-                    item(key = "header_movies") { WatchlistTableSectionHeader("Movies", movieItems.size) }
-                    items(movieItems, key = { it.watchlistItem.simklId }) { item ->
-                        WatchlistTableItemRow(
-                            item = item,
-                            isDownloaderInstalled = isDownloaderInstalled,
-                            isSmallScreen = isSmallScreen,
-                            onNavigateToSeriesDetail = onNavigateToSeriesDetail,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope
-                        )
-                    }
-                }
+
+                VerticalScrollbar(
+                    listState = lazyListState,
+                    considerStickyHeaders = false,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                )
             }
         }
     }
@@ -184,10 +199,11 @@ fun WatchlistTableHeader(
     sortDirection: SortDirection,
     onSortToggle: (TableSortField) -> Unit,
     isDownloaderInstalled: Boolean,
-    isSmallScreen: Boolean
+    isSmallScreen: Boolean,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
