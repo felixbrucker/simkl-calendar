@@ -126,6 +126,16 @@ data class CalendarItemWithWatchlist(
             MediaType.MOVIE -> false
         }
     }
+
+    val logDescription: String by lazy {
+        val tags = buildList {
+            if (season != null) add("season=${season}")
+            if (episodeNumber != null) add("episode=${episodeNumber}")
+        }.joinToString(", ")
+        val tagsLine = if (tags.isBlank()) "" else " ($tags)"
+
+        "'${title}'$tagsLine"
+    }
 }
 
 @Immutable
