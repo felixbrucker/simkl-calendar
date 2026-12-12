@@ -323,6 +323,44 @@ interface CalendarItemDao {
     @Query("UPDATE calendar_items SET watchedAt = NULL")
     suspend fun markAllUnwatched()
 
+    @Query("""
+        UPDATE calendar_items
+        SET watchedAt = NULL
+        WHERE season IS NOT NULL
+          AND episodeNumber IS NOT NULL
+          AND watchedAt IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1
+            FROM watched_episodes we
+            WHERE we.simklId = calendar_items.simklId
+              AND we.season = calendar_items.season
+              AND we.episodeNumber = calendar_items.episodeNumber
+          )
+    """)
+    suspend fun clearRemovedWatchedEpisodes()
+
+    @Query("""
+        UPDATE calendar_items
+        SET watchedAt = (
+            SELECT we.watchedAt
+            FROM watched_episodes we
+            WHERE we.simklId = calendar_items.simklId
+              AND we.season = calendar_items.season
+              AND we.episodeNumber = calendar_items.episodeNumber
+        )
+        WHERE season IS NOT NULL
+          AND episodeNumber IS NOT NULL
+          AND EXISTS (
+            SELECT 1
+            FROM watched_episodes we
+            WHERE we.simklId = calendar_items.simklId
+              AND we.season = calendar_items.season
+              AND we.episodeNumber = calendar_items.episodeNumber
+              AND we.watchedAt IS NOT calendar_items.watchedAt
+          )
+    """)
+    suspend fun syncWatchedEpisodesFromTable()
+
     @Transaction
     @Query("SELECT * FROM calendar_items WHERE simklId = :simklId AND season = :season AND isSeasonFinale = 1 LIMIT 1")
     suspend fun getSeasonFinaleItem(simklId: Int, season: Int): CalendarItemWithWatchlist?

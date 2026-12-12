@@ -367,14 +367,7 @@ class SyncRepository @Inject constructor(
                     deletedWatchedCount = allWatchedToRemove.size
                     if (allWatchedToRemove.isNotEmpty()) {
                         watchedDao.deleteWatchedEpisodes(allWatchedToRemove)
-                        for (removed in allWatchedToRemove) {
-                            calendarDao.markEpisodeWatched(
-                                simklId = removed.simklId,
-                                season = removed.season,
-                                episodeNumber = removed.episodeNumber,
-                                watchedAt = null
-                            )
-                        }
+                        calendarDao.clearRemovedWatchedEpisodes()
                         Timber.tag(TAG).v("Deleted ${allWatchedToRemove.size} watched episodes from DB")
                     }
                 }
@@ -382,14 +375,7 @@ class SyncRepository @Inject constructor(
                 insertedWatchedCount = newWatchedEpisodes.size
                 if (newWatchedEpisodes.isNotEmpty()) {
                     watchedDao.insertWatchedEpisodes(newWatchedEpisodes)
-                    for (watched in newWatchedEpisodes) {
-                        calendarDao.markEpisodeWatched(
-                            simklId = watched.simklId,
-                            season = watched.season,
-                            episodeNumber = watched.episodeNumber,
-                            watchedAt = watched.watchedAt
-                        )
-                    }
+                    calendarDao.syncWatchedEpisodesFromTable()
                     Timber.tag(TAG).v("Inserted ${newWatchedEpisodes.size} watched episodes into DB")
                 }
 
