@@ -10,6 +10,7 @@ import com.felixbrucker.simklcalendar.data.repository.UserRepository
 import com.felixbrucker.simklcalendar.data.sentry.SentryManager
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.receiver.alarm.AlarmScheduler
+import com.felixbrucker.simklcalendar.receiver.notification.NotificationManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -44,6 +45,7 @@ class SettingsViewModelTest {
     private val notificationRepo: NotificationRepository = mockk(relaxed = true)
     private val torrentServiceHelper: TorrentServiceHelper = mockk(relaxed = true)
     private val alarmScheduler: AlarmScheduler = mockk(relaxed = true)
+    private val notificationManager: NotificationManager = mockk(relaxed = true)
     private val sentryManager: SentryManager = mockk(relaxed = true)
     private val backupManager: SettingsBackupManager = mockk(relaxed = true)
 
@@ -80,6 +82,7 @@ class SettingsViewModelTest {
             notificationRepo = notificationRepo,
             torrentServiceHelper = torrentServiceHelper,
             alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
             appScope = testScope
@@ -87,6 +90,7 @@ class SettingsViewModelTest {
 
         viewModel.logoutUser()
         viewModel.updateSyncInterval(6)
+        viewModel.updateSyncOnlyOnWifi(true)
         viewModel.updateSentryEnabled(false)
         val isConfigured = viewModel.isSentryConfigured
         viewModel.updateSearchInterval(4)
@@ -101,6 +105,7 @@ class SettingsViewModelTest {
         assertTrue(isConfigured)
         coVerify { userRepositoryMock.logout() }
         coVerify { appSettingsRepo.setSyncIntervalHours(6) }
+        coVerify { appSettingsRepo.setSyncOnlyOnWifi(true) }
         coVerify { appSettingsRepo.setIsSentryEnabled(false) }
         coVerify { autoDownloadRepo.setSearchIntervalHours(4) }
         coVerify { notificationRepo.setUseExactAlarms(true) }
@@ -122,6 +127,7 @@ class SettingsViewModelTest {
             notificationRepo = notificationRepo,
             torrentServiceHelper = torrentServiceHelper,
             alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
             appScope = testScope
@@ -175,6 +181,7 @@ class SettingsViewModelTest {
             notificationRepo = notificationRepo,
             torrentServiceHelper = torrentServiceHelper,
             alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
             appScope = testScope
@@ -206,6 +213,7 @@ class SettingsViewModelTest {
             notificationRepo = notificationRepo,
             torrentServiceHelper = torrentServiceHelper,
             alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
             appScope = testScope
@@ -246,6 +254,7 @@ class SettingsViewModelTest {
             notificationRepo = notificationRepo,
             torrentServiceHelper = torrentServiceHelper,
             alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
             appScope = testScope
@@ -268,6 +277,7 @@ class SettingsViewModelTest {
             notificationRepo = notificationRepo,
             torrentServiceHelper = torrentServiceHelper,
             alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
             appScope = testScope
@@ -276,5 +286,35 @@ class SettingsViewModelTest {
         val isRunning = viewModel.isSentryRunning
 
         assertFalse(isRunning)
+    }
+
+    @Test
+    fun testRestoreNotificationsRestoresActiveNotifications() = runTest {
+        val viewModel = SettingsViewModel(
+            userRepository = userRepositoryMock,
+            customSearchLinkRepository = customSearchLinkRepositoryMock,
+            syncRepository = syncRepositoryMock,
+            appSettingsRepo = appSettingsRepo,
+            autoDownloadRepo = autoDownloadRepo,
+            notificationRepo = notificationRepo,
+            torrentServiceHelper = torrentServiceHelper,
+            alarmScheduler = alarmScheduler,
+            notificationManager = notificationManager,
+            sentryManager = sentryManager,
+            backupManager = backupManager,
+            appScope = testScope
+        )
+
+        var success = false
+        var message = ""
+        viewModel.restoreNotifications { ok, msg ->
+            success = ok
+            message = msg
+        }
+        advanceUntilIdle()
+
+        assertTrue(success)
+        assertEquals("Notifications restored", message)
+        coVerify { notificationManager.restoreActiveNotifications() }
     }
 }

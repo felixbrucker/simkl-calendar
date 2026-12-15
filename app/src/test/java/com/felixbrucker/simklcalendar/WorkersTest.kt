@@ -1,7 +1,11 @@
 package com.felixbrucker.simklcalendar
 
 import android.content.Context
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import androidx.work.NetworkType
 import androidx.work.Operation
+import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
@@ -11,7 +15,9 @@ import com.felixbrucker.simklcalendar.worker.SyncCalendarWorker
 import com.google.common.util.concurrent.ListenableFuture
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkObject
+import io.mockk.unmockkConstructor
 import io.mockk.unmockkObject
 import io.mockk.verify
 import org.junit.After
@@ -113,5 +119,30 @@ class WorkersTest {
         SyncCalendarWorker.enqueuePeriodicSync(context, 0)
 
         verify { workManager.enqueueUniquePeriodicWork(SyncCalendarWorker.UNIQUE_WORK_NAME, any(), any()) }
+    }
+
+    @Test
+    fun testSyncCalendarWorkerOnlyOnWifiSetsNetworkRequestConstraint() {
+        val workRequests = mutableListOf<PeriodicWorkRequest>()
+        every { workManager.enqueueUniquePeriodicWork(any(), any(), capture(workRequests)) } returns mockk(relaxed = true)
+
+        val mockRequest = mockk<NetworkRequest>(relaxed = true)
+        mockkConstructor(NetworkRequest.Builder::class)
+        try {
+            every { anyConstructed<NetworkRequest.Builder>().addTransportType(any()) } answers { self as NetworkRequest.Builder }
+            every { anyConstructed<NetworkRequest.Builder>().addCapability(any()) } answers { self as NetworkRequest.Builder }
+            every { anyConstructed<NetworkRequest.Builder>().build() } returns mockRequest
+
+            SyncCalendarWorker.enqueuePeriodicSync(context = context, intervalHours = 12, onlyOnWifi = true)
+            SyncCalendarWorker.enqueuePeriodicSync(context = context, intervalHours = 12, onlyOnWifi = false)
+
+            verify(exactly = 1) { anyConstructed<NetworkRequest.Builder>().addTransportType(NetworkCapabilities.TRANSPORT_WIFI) }
+            verify(exactly = 1) { anyConstructed<NetworkRequest.Builder>().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+            verify(exactly = 1) { anyConstructed<NetworkRequest.Builder>().build() }
+            assertEquals(2, workRequests.size)
+            assertEquals(NetworkType.CONNECTED, workRequests[1].workSpec.constraints.requiredNetworkType)
+        } finally {
+            unmockkConstructor(NetworkRequest.Builder::class)
+        }
     }
 }

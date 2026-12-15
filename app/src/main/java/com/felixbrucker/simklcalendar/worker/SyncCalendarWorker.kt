@@ -1,6 +1,8 @@
 package com.felixbrucker.simklcalendar.worker
 
 import android.content.Context
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import timber.log.Timber
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -69,10 +71,24 @@ class SyncCalendarWorker @AssistedInject constructor(
          * Enqueues a periodic background sync with configurable interval (in hours, min 1 hour or 15 mins for WorkManager).
          * Runs reliably even when the app is in background or closed.
          */
-        fun enqueuePeriodicSync(context: Context, intervalHours: Long = 12) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
+        fun enqueuePeriodicSync(
+            context: Context,
+            intervalHours: Long = 12,
+            onlyOnWifi: Boolean = false
+        ) {
+            val constraints = if (onlyOnWifi) {
+                val networkRequest = NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                Constraints.Builder()
+                    .setRequiredNetworkRequest(networkRequest, NetworkType.CONNECTED)
+                    .build()
+            } else {
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            }
 
             val effectiveInterval = intervalHours.coerceAtLeast(1)
             val syncRequest = PeriodicWorkRequestBuilder<SyncCalendarWorker>(effectiveInterval, TimeUnit.HOURS)

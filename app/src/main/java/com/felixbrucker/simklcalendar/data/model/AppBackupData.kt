@@ -1,8 +1,10 @@
 package com.felixbrucker.simklcalendar.data.model
 
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
+import com.felixbrucker.simklcalendar.data.database.entities.IgnoredMediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.database.entities.NotificationSetting
+import com.felixbrucker.simklcalendar.data.database.entities.SeenTrendingItem
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
@@ -18,5 +20,7 @@ data class AppBackupData(
     val ui: UiPreferences? = null,
     val notificationSettings: List<NotificationSetting> = emptyList(),
     val itemDownloadSettings: List<ItemDownloadSettings> = emptyList(),
-    val customSearchLinks: List<CustomSearchLink> = emptyList()
+    val customSearchLinks: List<CustomSearchLink> = emptyList(),
+    val seenTrendingItems: List<SeenTrendingItem> = emptyList(),
+    val ignoredMediaItems: List<IgnoredMediaItem> = emptyList()
 )

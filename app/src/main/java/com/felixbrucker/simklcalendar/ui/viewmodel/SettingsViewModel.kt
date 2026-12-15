@@ -19,6 +19,7 @@ import com.felixbrucker.simklcalendar.data.repository.UserRepository
 import com.felixbrucker.simklcalendar.data.sentry.SentryManager
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.receiver.alarm.AlarmScheduler
+import com.felixbrucker.simklcalendar.receiver.notification.NotificationManager
 import com.felixbrucker.simklcalendar.di.ApplicationScope
 import android.net.Uri
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +43,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationRepo: NotificationRepository,
     private val torrentServiceHelper: TorrentServiceHelper,
     private val alarmScheduler: AlarmScheduler,
+    private val notificationManager: NotificationManager,
     private val sentryManager: SentryManager,
     private val backupManager: SettingsBackupManager,
     @ApplicationScope private val appScope: CoroutineScope
@@ -82,6 +84,24 @@ class SettingsViewModel @Inject constructor(
     fun updateSyncInterval(hours: Int) {
         viewModelScope.launch {
             appSettingsRepo.setSyncIntervalHours(hours)
+        }
+    }
+
+    fun updateSyncOnlyOnWifi(enabled: Boolean) {
+        viewModelScope.launch {
+            appSettingsRepo.setSyncOnlyOnWifi(enabled)
+        }
+    }
+
+    fun restoreNotifications(onComplete: (Boolean, String) -> Unit) {
+        appScope.launch {
+            try {
+                notificationManager.restoreActiveNotifications()
+                onComplete(true, "Notifications restored")
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to restore notifications")
+                onComplete(false, e.message ?: "Failed to restore notifications")
+            }
         }
     }
 
@@ -360,10 +380,19 @@ class SettingsViewModel @Inject constructor(
         exportAppSettings: Boolean,
         exportNotificationSettings: Boolean,
         exportDownloadSettings: Boolean,
+        exportSeenTrendingItems: Boolean,
+        exportIgnoredMediaItems: Boolean,
         onComplete: (Boolean, String) -> Unit
     ) {
         viewModelScope.launch {
-            val result = backupManager.exportSettings(uri, exportAppSettings, exportNotificationSettings, exportDownloadSettings)
+            val result = backupManager.exportSettings(
+                uri = uri,
+                exportAppSettings = exportAppSettings,
+                exportNotificationSettings = exportNotificationSettings,
+                exportDownloadSettings = exportDownloadSettings,
+                exportSeenTrendingItems = exportSeenTrendingItems,
+                exportIgnoredMediaItems = exportIgnoredMediaItems
+            )
             if (result.isSuccess) {
                 onComplete(true, "Settings exported successfully")
             } else {
@@ -387,10 +416,19 @@ class SettingsViewModel @Inject constructor(
         importAppSettings: Boolean,
         importNotificationSettings: Boolean,
         importDownloadSettings: Boolean,
+        importSeenTrendingItems: Boolean,
+        importIgnoredMediaItems: Boolean,
         onComplete: (Boolean, String) -> Unit
     ) {
         viewModelScope.launch {
-            val result = backupManager.importSettings(backupData, importAppSettings, importNotificationSettings, importDownloadSettings)
+            val result = backupManager.importSettings(
+                backupData = backupData,
+                importAppSettings = importAppSettings,
+                importNotificationSettings = importNotificationSettings,
+                importDownloadSettings = importDownloadSettings,
+                importSeenTrendingItems = importSeenTrendingItems,
+                importIgnoredMediaItems = importIgnoredMediaItems
+            )
             if (result.isSuccess) {
                 onComplete(true, "Settings imported successfully")
             } else {

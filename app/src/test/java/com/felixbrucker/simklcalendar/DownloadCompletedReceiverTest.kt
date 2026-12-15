@@ -7,8 +7,10 @@ import android.util.Log
 import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
 import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
+import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItem
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.database.entities.LocalItemState
 import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
 import com.felixbrucker.simklcalendar.data.database.entities.UserToken
@@ -37,12 +39,14 @@ class DownloadCompletedReceiverTest {
     private lateinit var repositoryMock: CalendarRepository
     private lateinit var notificationManagerMock: NotificationManager
     private lateinit var calendarDao: CalendarItemDao
+    private lateinit var watchlistDao: WatchlistDao
     private lateinit var tokenDao: UserTokenDao
     private lateinit var itemDownloadSettingsDao: ItemDownloadSettingsDao
 
     @Before
     fun setUp() {
         itemDownloadSettingsDao = mockk(relaxed = true)
+        watchlistDao = mockk(relaxed = true)
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         every { Log.e(any(), any(), any()) } returns 0
@@ -56,6 +60,7 @@ class DownloadCompletedReceiverTest {
             val rec = firstArg<DownloadCompletedReceiver>()
             rec.calendarRepository = repositoryMock
             rec.calendarItemDao = calendarDao
+            rec.watchlistDao = watchlistDao
             rec.itemDownloadSettingsDao = itemDownloadSettingsDao
             rec.notificationManager = notificationManagerMock
         }
@@ -147,6 +152,44 @@ class DownloadCompletedReceiverTest {
                 null,
                 MediaStatus.DOWNLOADED,
                 null
+            )
+        }
+    }
+
+    @Test
+    fun testSeasonDownloadCompletedAppliesEpisodeOffsetWhenMappingFiles() {
+        val receiver = spyk(DownloadCompletedReceiver())
+        val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
+        every { receiver.goAsync() } returns pendingResult
+
+        val filePaths = arrayListOf(
+            "/downloads/Show/Show - 13.mkv",
+            "/downloads/Show/Show - 14.mkv"
+        )
+        val intent = mockk<Intent>()
+        every { intent.action } returns DownloadCompletedReceiver.ACTION_SEASON_DOWNLOAD_COMPLETED
+        every { intent.getIntExtra(DownloadCompletedReceiver.EXTRA_SIMKL_ID, 0) } returns 100
+        every { intent.getIntExtra(DownloadCompletedReceiver.EXTRA_SEASON, 0) } returns 2
+        every { intent.getStringArrayListExtra(DownloadCompletedReceiver.EXTRA_FILE_PATHS) } returns filePaths
+
+        val watchItem = TrackedWatchlistItem(100, MediaType.ANIME, "Show", null, null)
+        val ep1 = CalendarItem("v2_100_2_1", 100, "Ep 1", 2, 1, Instant.now(), null, false, false, false, null)
+        val item1 = CalendarItemWithWatchlist(ep1, watchItem, LocalItemState("v2_100_2_1", MediaStatus.DOWNLOADING))
+        coEvery { watchlistDao.getItem(100) } returns watchItem
+        coEvery { calendarDao.getSeasonItems(100, 2) } returns listOf(item1)
+        coEvery { itemDownloadSettingsDao.getSettings(100) } returns ItemDownloadSettings(simklId = 100, episodeOffset = 12)
+        coEvery { calendarDao.findItem("v2_100_2_1") } returns item1
+        coEvery { calendarDao.getSeasonFinaleItem(100, 2) } returns null
+
+        receiver.onReceive(context, intent)
+
+        verify(timeout = 3000) { pendingResult.finish() }
+        coVerify(timeout = 3000) {
+            repositoryMock.updateDownloadCompleted(
+                "v2_100_2_1",
+                null,
+                MediaStatus.DOWNLOADED,
+                "/downloads/Show/Show - 13.mkv"
             )
         }
     }

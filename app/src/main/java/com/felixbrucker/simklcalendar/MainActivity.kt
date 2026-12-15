@@ -150,15 +150,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         notificationManager.createNotificationChannel()
 
-        // Reactively handle sync interval changes
+        // Reactively handle sync interval and network constraint changes
         lifecycleScope.launch {
             appSettingsRepo.preferencesFlow
-                .map { it.syncIntervalHours }
+                .map { it.syncIntervalHours to it.syncOnlyOnWifi }
                 .distinctUntilChanged()
-                .collect { syncIntervalHours ->
+                .collect { (syncIntervalHours, syncOnlyOnWifi) ->
                     SyncCalendarWorker.enqueuePeriodicSync(
-                        this@MainActivity,
-                        syncIntervalHours.toLong()
+                        context = this@MainActivity,
+                        intervalHours = syncIntervalHours.toLong(),
+                        onlyOnWifi = syncOnlyOnWifi
                     )
                 }
         }

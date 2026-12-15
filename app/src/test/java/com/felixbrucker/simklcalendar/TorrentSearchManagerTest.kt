@@ -504,4 +504,52 @@ class TorrentSearchManagerTest {
         assertEquals(1, results.size)
         coVerify { anyConstructed<NyaaProvider>().search(any(), eq(Category.ANIME_ENGLISH_TRANSLATED), any()) }
     }
+
+    @Test
+    fun testEpisodeOffsetAppliesToSearchAndFiltering() = runTest {
+        val customSettings = ItemDownloadSettings(
+            simklId = 100,
+            episodeOffset = 12
+        )
+        coEvery { dao.getSettings(100) } returns customSettings
+        val manager = TorrentSearchManager(calendarDao, watchlistDao, dao, autoDownloadRepository)
+        val calendarItem = CalendarItem("v2_100_2_1", 100, "Ep 1", 2, 1, Instant.now(), null, true, false)
+        val watchlistItem = TrackedWatchlistItem(100, MediaType.ANIME, "Offset Anime", null, null)
+        val item = CalendarItemWithWatchlist(calendarItem, watchlistItem, null, customSettings)
+
+        val wrongEpisodeResult = mockk<SearchResultItem>()
+        every { wrongEpisodeResult.name } returns "[SubsPlease] Offset Anime - 01 [1080p]"
+        every { wrongEpisodeResult.uploadedAt } returns Instant.now()
+        every { wrongEpisodeResult.sizeInBytes } returns 500_000_000L
+
+        val offsetEpisodeResult = mockk<SearchResultItem>()
+        every { offsetEpisodeResult.name } returns "[SubsPlease] Offset Anime - 13 [1080p]"
+        every { offsetEpisodeResult.uploadedAt } returns Instant.now()
+        every { offsetEpisodeResult.sizeInBytes } returns 500_000_000L
+
+        coEvery { anyConstructed<NyaaProvider>().search(match { it.contains("13") }, any(), any()) } returns Result.success(
+            PaginatedSearchResult(listOf(wrongEpisodeResult, offsetEpisodeResult), 1, false)
+        )
+
+        val results = manager.search(item)
+
+        assertEquals(1, results.size)
+        assertEquals("[SubsPlease] Offset Anime - 13 [1080p]", results[0].name)
+        coVerify { anyConstructed<NyaaProvider>().search(match { it.contains("13") }, any(), any()) }
+    }
+
+    @Test
+    fun testNegativeEpisodeOffsetAppliesToSearchTerm() {
+        val settings = ItemDownloadSettings(simklId = 100, episodeOffset = -12)
+        val watchlistItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
+
+        val term = makeItemSearchTerm(
+            watchlistItem = watchlistItem,
+            settings = settings,
+            season = 2,
+            episode = 13
+        )
+
+        assertEquals("Show S02E01", term)
+    }
 }

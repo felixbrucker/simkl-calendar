@@ -2,6 +2,7 @@ package com.felixbrucker.simklcalendar.data.util
 
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.network.getSearchEpisode
 import com.felixbrucker.simklcalendar.data.network.getSeasonAndEpisodeTerm
 import com.felixbrucker.simklcalendar.data.util.MediaFormatter.makeEpisodeTerm
 
@@ -20,7 +21,7 @@ data class Keyword(
         ): Keyword {
             require(mediaType != MediaType.MOVIE) { "Can not create episode variants for movies" }
             val seasonAndEpisodeTerm = settings.getSeasonAndEpisodeTerm(season, episode)
-            val episodeTerm = makeEpisodeTerm(episode)
+            val episodeTerm = makeEpisodeTerm(settings.getSearchEpisode(episode))
 
             return Keyword(
                 variants = listOf(

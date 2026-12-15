@@ -198,12 +198,21 @@ fun SettingsScreen(
     var exportAppSettings by remember { mutableStateOf(true) }
     var exportNotificationSettings by remember { mutableStateOf(true) }
     var exportDownloadSettings by remember { mutableStateOf(true) }
+    var exportSeenTrendingItems by remember { mutableStateOf(true) }
+    var exportIgnoredMediaItems by remember { mutableStateOf(true) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            viewModel.exportSettings(uri, exportAppSettings, exportNotificationSettings, exportDownloadSettings) { _, message ->
+            viewModel.exportSettings(
+                uri = uri,
+                exportAppSettings = exportAppSettings,
+                exportNotificationSettings = exportNotificationSettings,
+                exportDownloadSettings = exportDownloadSettings,
+                exportSeenTrendingItems = exportSeenTrendingItems,
+                exportIgnoredMediaItems = exportIgnoredMediaItems
+            ) { _, message ->
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
         }
@@ -214,9 +223,13 @@ fun SettingsScreen(
     var importAppSettings by remember { mutableStateOf(true) }
     var importNotificationSettings by remember { mutableStateOf(true) }
     var importDownloadSettings by remember { mutableStateOf(true) }
+    var importSeenTrendingItems by remember { mutableStateOf(true) }
+    var importIgnoredMediaItems by remember { mutableStateOf(true) }
     var hasAppSettings by remember { mutableStateOf(false) }
     var hasNotificationSettings by remember { mutableStateOf(false) }
     var hasDownloadSettings by remember { mutableStateOf(false) }
+    var hasSeenTrendingItems by remember { mutableStateOf(false) }
+    var hasIgnoredMediaItems by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -228,9 +241,13 @@ fun SettingsScreen(
                     hasAppSettings = backupData.appSettings != null || backupData.autoDownload != null || backupData.notification != null || backupData.ui != null || backupData.customSearchLinks.isNotEmpty()
                     hasNotificationSettings = backupData.notificationSettings.isNotEmpty()
                     hasDownloadSettings = backupData.itemDownloadSettings.isNotEmpty()
+                    hasSeenTrendingItems = backupData.seenTrendingItems.isNotEmpty()
+                    hasIgnoredMediaItems = backupData.ignoredMediaItems.isNotEmpty()
                     importAppSettings = hasAppSettings
                     importNotificationSettings = hasNotificationSettings
                     importDownloadSettings = hasDownloadSettings
+                    importSeenTrendingItems = hasSeenTrendingItems
+                    importIgnoredMediaItems = hasIgnoredMediaItems
                     showImportDialog = true
                 } else {
                     Toast.makeText(context, "Failed to read backup file", Toast.LENGTH_SHORT).show()
@@ -437,9 +454,13 @@ fun SettingsScreen(
             exportAppSettings = exportAppSettings,
             exportNotificationSettings = exportNotificationSettings,
             exportDownloadSettings = exportDownloadSettings,
+            exportSeenTrendingItems = exportSeenTrendingItems,
+            exportIgnoredMediaItems = exportIgnoredMediaItems,
             onAppSettingsChange = { exportAppSettings = it },
             onNotificationSettingsChange = { exportNotificationSettings = it },
             onDownloadSettingsChange = { exportDownloadSettings = it },
+            onSeenTrendingItemsChange = { exportSeenTrendingItems = it },
+            onIgnoredMediaItemsChange = { exportIgnoredMediaItems = it },
             onDismiss = { showExportDialog = false },
             onConfirm = {
                 showExportDialog = false
@@ -453,12 +474,18 @@ fun SettingsScreen(
             hasAppSettings = hasAppSettings,
             hasNotificationSettings = hasNotificationSettings,
             hasDownloadSettings = hasDownloadSettings,
+            hasSeenTrendingItems = hasSeenTrendingItems,
+            hasIgnoredMediaItems = hasIgnoredMediaItems,
             importAppSettings = importAppSettings,
             importNotificationSettings = importNotificationSettings,
             importDownloadSettings = importDownloadSettings,
+            importSeenTrendingItems = importSeenTrendingItems,
+            importIgnoredMediaItems = importIgnoredMediaItems,
             onAppSettingsChange = { importAppSettings = it },
             onNotificationSettingsChange = { importNotificationSettings = it },
             onDownloadSettingsChange = { importDownloadSettings = it },
+            onSeenTrendingItemsChange = { importSeenTrendingItems = it },
+            onIgnoredMediaItemsChange = { importIgnoredMediaItems = it },
             onDismiss = {
                 showImportDialog = false
                 pendingBackupData = null
@@ -468,7 +495,14 @@ fun SettingsScreen(
                 showImportDialog = false
                 pendingBackupData = null
                 if (data != null) {
-                    viewModel.importSettings(data, importAppSettings, importNotificationSettings, importDownloadSettings) { _, message ->
+                    viewModel.importSettings(
+                        backupData = data,
+                        importAppSettings = importAppSettings,
+                        importNotificationSettings = importNotificationSettings,
+                        importDownloadSettings = importDownloadSettings,
+                        importSeenTrendingItems = importSeenTrendingItems,
+                        importIgnoredMediaItems = importIgnoredMediaItems
+                    ) { _, message ->
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -659,12 +693,14 @@ fun SettingsCategoryContentView(
             SettingsGeneralCategorySection(
                 username = username,
                 syncIntervalHours = syncIntervalHours,
+                syncOnlyOnWifi = appSettings.syncOnlyOnWifi,
                 trendingPeriod = appSettings.trendingPeriod,
                 isTrendingSyncing = isTrendingPeriodSyncing,
                 localLinks = localLinks,
                 onLogout = onLogout,
                 onSyncIntervalChange = onSyncIntervalChange,
                 onSyncIntervalChangeFinished = onSyncIntervalChangeFinished,
+                onUpdateSyncOnlyOnWifi = { viewModel.updateSyncOnlyOnWifi(it) },
                 onTrendingPeriodSelected = { viewModel.updateTrendingPeriod(it) },
                 onOpenAddDialog = onOpenAddDialog,
                 onOpenEditDialog = onOpenEditDialog,
@@ -818,12 +854,14 @@ private fun SettingsCategoryItemContent(
 fun SettingsGeneralCategorySection(
     username: String,
     syncIntervalHours: Float,
+    syncOnlyOnWifi: Boolean,
     trendingPeriod: String,
     isTrendingSyncing: Boolean,
     localLinks: List<CustomSearchLink>,
     onLogout: () -> Unit,
     onSyncIntervalChange: (Float) -> Unit,
     onSyncIntervalChangeFinished: () -> Unit,
+    onUpdateSyncOnlyOnWifi: (Boolean) -> Unit,
     onTrendingPeriodSelected: (TrendingPeriod) -> Unit,
     onOpenAddDialog: () -> Unit,
     onOpenEditDialog: (CustomSearchLink) -> Unit,
@@ -841,8 +879,10 @@ fun SettingsGeneralCategorySection(
         )
         SettingsSyncIntervalCard(
             syncIntervalHours = syncIntervalHours,
+            syncOnlyOnWifi = syncOnlyOnWifi,
             onSyncIntervalChange = onSyncIntervalChange,
-            onSyncIntervalChangeFinished = onSyncIntervalChangeFinished
+            onSyncIntervalChangeFinished = onSyncIntervalChangeFinished,
+            onUpdateSyncOnlyOnWifi = onUpdateSyncOnlyOnWifi
         )
         SettingsTrendingPeriodCard(
             trendingPeriod = trendingPeriod,
@@ -1099,6 +1139,13 @@ fun SettingsDebugCategorySection(
             isForceSyncing = isForceSyncing,
             onForceSync = {
                 viewModel.forceWatchlistResync { _, message ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(message)
+                    }
+                }
+            },
+            onRestoreNotifications = {
+                viewModel.restoreNotifications { _, message ->
                     scope.launch {
                         snackbarHostState.showSnackbar(message)
                     }
@@ -1772,8 +1819,10 @@ private fun SettingsUserSessionContent(username: String, onLogout: () -> Unit) {
 @Composable
 fun SettingsSyncIntervalCard(
     syncIntervalHours: Float,
+    syncOnlyOnWifi: Boolean,
     onSyncIntervalChange: (Float) -> Unit,
     onSyncIntervalChangeFinished: () -> Unit,
+    onUpdateSyncOnlyOnWifi: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -1782,15 +1831,23 @@ fun SettingsSyncIntervalCard(
         border = BorderStroke(1.dp, OutlineVariant),
         modifier = modifier
     ) {
-        SettingsSyncIntervalContent(syncIntervalHours, onSyncIntervalChange, onSyncIntervalChangeFinished)
+        SettingsSyncIntervalContent(
+            syncIntervalHours = syncIntervalHours,
+            syncOnlyOnWifi = syncOnlyOnWifi,
+            onSyncIntervalChange = onSyncIntervalChange,
+            onSyncIntervalChangeFinished = onSyncIntervalChangeFinished,
+            onUpdateSyncOnlyOnWifi = onUpdateSyncOnlyOnWifi
+        )
     }
 }
 
 @Composable
 private fun SettingsSyncIntervalContent(
     syncIntervalHours: Float,
+    syncOnlyOnWifi: Boolean,
     onSyncIntervalChange: (Float) -> Unit,
-    onSyncIntervalChangeFinished: () -> Unit
+    onSyncIntervalChangeFinished: () -> Unit,
+    onUpdateSyncOnlyOnWifi: (Boolean) -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
         Row(
@@ -1865,6 +1922,40 @@ private fun SettingsSyncIntervalContent(
             Text("1 hour", color = TextGrey, fontSize = 11.sp)
             Text("24 hours", color = TextGrey, fontSize = 11.sp)
         }
+
+        HorizontalDivider(
+            color = OutlineVariant,
+            thickness = 1.dp,
+            modifier = Modifier.padding(vertical = 12.dp)
+        )
+
+        SettingsSyncWifiToggleRow(
+            syncOnlyOnWifi = syncOnlyOnWifi,
+            onUpdateSyncOnlyOnWifi = onUpdateSyncOnlyOnWifi
+        )
+    }
+}
+
+@Composable
+private fun SettingsSyncWifiToggleRow(
+    syncOnlyOnWifi: Boolean,
+    onUpdateSyncOnlyOnWifi: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Only Background Sync on Wi-Fi", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text("Restrict periodic calendar sync to Wi-Fi connections", color = TextSubtle, fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        ExpressiveSwitch(
+            checked = syncOnlyOnWifi,
+            onCheckedChange = onUpdateSyncOnlyOnWifi,
+            modifier = Modifier.testTag("sync_only_on_wifi_switch")
+        )
     }
 }
 
@@ -2765,6 +2856,7 @@ fun SettingsAppLogsDiagnosticsCard(
     onNavigateToLogViewer: () -> Unit,
     isForceSyncing: Boolean,
     onForceSync: () -> Unit,
+    onRestoreNotifications: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -2774,15 +2866,16 @@ fun SettingsAppLogsDiagnosticsCard(
         modifier = modifier.fillMaxWidth()
     ) {
         SettingsAppLogsDiagnosticsContent(
-            sentryEnabled,
-            isSentryConfigured,
-            isSentryRunning,
-            onUpdateSentryEnabled,
-            showDebugActions,
-            onUpdateShowDebugActions,
-            isForceSyncing,
-            onForceSync,
-            onNavigateToLogViewer
+            sentryEnabled = sentryEnabled,
+            isSentryConfigured = isSentryConfigured,
+            isSentryRunning = isSentryRunning,
+            onUpdateSentryEnabled = onUpdateSentryEnabled,
+            showDebugActions = showDebugActions,
+            onUpdateShowDebugActions = onUpdateShowDebugActions,
+            isForceSyncing = isForceSyncing,
+            onForceSync = onForceSync,
+            onRestoreNotifications = onRestoreNotifications,
+            onNavigateToLogViewer = onNavigateToLogViewer
         )
     }
 }
@@ -2797,6 +2890,7 @@ private fun SettingsAppLogsDiagnosticsContent(
     onUpdateShowDebugActions: (Boolean) -> Unit,
     isForceSyncing: Boolean,
     onForceSync: () -> Unit,
+    onRestoreNotifications: () -> Unit,
     onNavigateToLogViewer: () -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
@@ -2879,9 +2973,39 @@ private fun SettingsAppLogsDiagnosticsContent(
             modifier = Modifier.padding(vertical = 12.dp)
         )
 
+        SettingsRestoreNotificationsSection(
+            onRestoreNotifications = onRestoreNotifications
+        )
+
+        HorizontalDivider(
+            color = OutlineVariant,
+            thickness = 1.dp,
+            modifier = Modifier.padding(vertical = 12.dp)
+        )
+
         SettingsAppLogsSection(
             onNavigateToLogViewer = onNavigateToLogViewer
         )
+    }
+}
+
+@Composable
+fun SettingsRestoreNotificationsSection(
+    onRestoreNotifications: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text("Notifications", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text("Restores active notifications. Useful in case of Xiaomi auto hiding notifications after some time.", color = TextSubtle, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onRestoreNotifications,
+            modifier = Modifier.fillMaxWidth().height(42.dp)
+        ) {
+            Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Restore Notifications", fontSize = 13.sp)
+        }
     }
 }
 
@@ -3630,9 +3754,13 @@ fun SettingsExportDialog(
     exportAppSettings: Boolean,
     exportNotificationSettings: Boolean,
     exportDownloadSettings: Boolean,
+    exportSeenTrendingItems: Boolean,
+    exportIgnoredMediaItems: Boolean,
     onAppSettingsChange: (Boolean) -> Unit,
     onNotificationSettingsChange: (Boolean) -> Unit,
     onDownloadSettingsChange: (Boolean) -> Unit,
+    onSeenTrendingItemsChange: (Boolean) -> Unit,
+    onIgnoredMediaItemsChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -3644,9 +3772,13 @@ fun SettingsExportDialog(
                 exportAppSettings = exportAppSettings,
                 exportNotificationSettings = exportNotificationSettings,
                 exportDownloadSettings = exportDownloadSettings,
+                exportSeenTrendingItems = exportSeenTrendingItems,
+                exportIgnoredMediaItems = exportIgnoredMediaItems,
                 onAppSettingsChange = onAppSettingsChange,
                 onNotificationSettingsChange = onNotificationSettingsChange,
-                onDownloadSettingsChange = onDownloadSettingsChange
+                onDownloadSettingsChange = onDownloadSettingsChange,
+                onSeenTrendingItemsChange = onSeenTrendingItemsChange,
+                onIgnoredMediaItemsChange = onIgnoredMediaItemsChange
             )
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Export") } },
@@ -3659,15 +3791,21 @@ fun SettingsExportDialogBody(
     exportAppSettings: Boolean,
     exportNotificationSettings: Boolean,
     exportDownloadSettings: Boolean,
+    exportSeenTrendingItems: Boolean,
+    exportIgnoredMediaItems: Boolean,
     onAppSettingsChange: (Boolean) -> Unit,
     onNotificationSettingsChange: (Boolean) -> Unit,
-    onDownloadSettingsChange: (Boolean) -> Unit
+    onDownloadSettingsChange: (Boolean) -> Unit,
+    onSeenTrendingItemsChange: (Boolean) -> Unit,
+    onIgnoredMediaItemsChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Select settings to include in the backup:")
         SettingsCheckboxRow(label = "App Settings", checked = exportAppSettings, onCheckedChange = onAppSettingsChange)
         SettingsCheckboxRow(label = "Per-Item Notification Settings", checked = exportNotificationSettings, onCheckedChange = onNotificationSettingsChange)
         SettingsCheckboxRow(label = "Per-Item Download Settings", checked = exportDownloadSettings, onCheckedChange = onDownloadSettingsChange)
+        SettingsCheckboxRow(label = "Seen Media Items (Trending)", checked = exportSeenTrendingItems, onCheckedChange = onSeenTrendingItemsChange)
+        SettingsCheckboxRow(label = "Ignored Media Items (Trending & Discover)", checked = exportIgnoredMediaItems, onCheckedChange = onIgnoredMediaItemsChange)
     }
 }
 
@@ -3676,12 +3814,18 @@ fun SettingsImportDialog(
     hasAppSettings: Boolean,
     hasNotificationSettings: Boolean,
     hasDownloadSettings: Boolean,
+    hasSeenTrendingItems: Boolean,
+    hasIgnoredMediaItems: Boolean,
     importAppSettings: Boolean,
     importNotificationSettings: Boolean,
     importDownloadSettings: Boolean,
+    importSeenTrendingItems: Boolean,
+    importIgnoredMediaItems: Boolean,
     onAppSettingsChange: (Boolean) -> Unit,
     onNotificationSettingsChange: (Boolean) -> Unit,
     onDownloadSettingsChange: (Boolean) -> Unit,
+    onSeenTrendingItemsChange: (Boolean) -> Unit,
+    onIgnoredMediaItemsChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -3693,12 +3837,18 @@ fun SettingsImportDialog(
                 hasAppSettings = hasAppSettings,
                 hasNotificationSettings = hasNotificationSettings,
                 hasDownloadSettings = hasDownloadSettings,
+                hasSeenTrendingItems = hasSeenTrendingItems,
+                hasIgnoredMediaItems = hasIgnoredMediaItems,
                 importAppSettings = importAppSettings,
                 importNotificationSettings = importNotificationSettings,
                 importDownloadSettings = importDownloadSettings,
+                importSeenTrendingItems = importSeenTrendingItems,
+                importIgnoredMediaItems = importIgnoredMediaItems,
                 onAppSettingsChange = onAppSettingsChange,
                 onNotificationSettingsChange = onNotificationSettingsChange,
-                onDownloadSettingsChange = onDownloadSettingsChange
+                onDownloadSettingsChange = onDownloadSettingsChange,
+                onSeenTrendingItemsChange = onSeenTrendingItemsChange,
+                onIgnoredMediaItemsChange = onIgnoredMediaItemsChange
             )
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Import") } },
@@ -3711,18 +3861,26 @@ fun SettingsImportDialogBody(
     hasAppSettings: Boolean,
     hasNotificationSettings: Boolean,
     hasDownloadSettings: Boolean,
+    hasSeenTrendingItems: Boolean,
+    hasIgnoredMediaItems: Boolean,
     importAppSettings: Boolean,
     importNotificationSettings: Boolean,
     importDownloadSettings: Boolean,
+    importSeenTrendingItems: Boolean,
+    importIgnoredMediaItems: Boolean,
     onAppSettingsChange: (Boolean) -> Unit,
     onNotificationSettingsChange: (Boolean) -> Unit,
-    onDownloadSettingsChange: (Boolean) -> Unit
+    onDownloadSettingsChange: (Boolean) -> Unit,
+    onSeenTrendingItemsChange: (Boolean) -> Unit,
+    onIgnoredMediaItemsChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Select settings to restore from the backup:")
         SettingsCheckboxRow(label = "App Settings", checked = importAppSettings, enabled = hasAppSettings, onCheckedChange = onAppSettingsChange)
         SettingsCheckboxRow(label = "Per-Item Notification Settings", checked = importNotificationSettings, enabled = hasNotificationSettings, onCheckedChange = onNotificationSettingsChange)
         SettingsCheckboxRow(label = "Per-Item Download Settings", checked = importDownloadSettings, enabled = hasDownloadSettings, onCheckedChange = onDownloadSettingsChange)
+        SettingsCheckboxRow(label = "Seen Media Items (Trending)", checked = importSeenTrendingItems, enabled = hasSeenTrendingItems, onCheckedChange = onSeenTrendingItemsChange)
+        SettingsCheckboxRow(label = "Ignored Media Items (Trending & Discover)", checked = importIgnoredMediaItems, enabled = hasIgnoredMediaItems, onCheckedChange = onIgnoredMediaItemsChange)
     }
 }
 

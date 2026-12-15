@@ -3,8 +3,10 @@ package com.felixbrucker.simklcalendar.data.backup
 import android.content.Context
 import android.net.Uri
 import com.felixbrucker.simklcalendar.data.database.daos.CustomSearchLinkDao
+import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
 import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
+import com.felixbrucker.simklcalendar.data.database.daos.SeenTrendingItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
 import com.felixbrucker.simklcalendar.data.model.AppBackupData
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
@@ -31,6 +33,8 @@ class SettingsBackupManager @Inject constructor(
     private val itemDownloadSettingsDao: ItemDownloadSettingsDao,
     private val customSearchLinkDao: CustomSearchLinkDao,
     private val watchlistDao: WatchlistDao,
+    private val seenTrendingItemDao: SeenTrendingItemDao,
+    private val ignoredMediaItemDao: IgnoredMediaItemDao,
     private val moshi: Moshi
 ) {
     companion object {
@@ -40,7 +44,9 @@ class SettingsBackupManager @Inject constructor(
         uri: Uri,
         exportAppSettings: Boolean,
         exportNotificationSettings: Boolean,
-        exportDownloadSettings: Boolean
+        exportDownloadSettings: Boolean,
+        exportSeenTrendingItems: Boolean,
+        exportIgnoredMediaItems: Boolean
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val appSettings = if (exportAppSettings) appSettingsRepo.preferencesFlow.first() else null
@@ -51,6 +57,8 @@ class SettingsBackupManager @Inject constructor(
 
             val notifSettings = if (exportNotificationSettings) notificationSettingDao.getAllNotificationSettings() else emptyList()
             val downloadSettings = if (exportDownloadSettings) itemDownloadSettingsDao.getAllItemDownloadSettings() else emptyList()
+            val seenTrendingItems = if (exportSeenTrendingItems) seenTrendingItemDao.getAllSeenTrendingItems() else emptyList()
+            val ignoredMediaItems = if (exportIgnoredMediaItems) ignoredMediaItemDao.getAllIgnoredMediaItems() else emptyList()
 
             val backupData = AppBackupData(
                 version = 1,
@@ -60,7 +68,9 @@ class SettingsBackupManager @Inject constructor(
                 ui = ui,
                 customSearchLinks = searchLinks,
                 notificationSettings = notifSettings,
-                itemDownloadSettings = downloadSettings
+                itemDownloadSettings = downloadSettings,
+                seenTrendingItems = seenTrendingItems,
+                ignoredMediaItems = ignoredMediaItems
             )
 
             val json = moshi.adapter(AppBackupData::class.java).toJson(backupData)
@@ -98,7 +108,9 @@ class SettingsBackupManager @Inject constructor(
         backupData: AppBackupData,
         importAppSettings: Boolean,
         importNotificationSettings: Boolean,
-        importDownloadSettings: Boolean
+        importDownloadSettings: Boolean,
+        importSeenTrendingItems: Boolean,
+        importIgnoredMediaItems: Boolean
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             if (importAppSettings) {
@@ -148,6 +160,14 @@ class SettingsBackupManager @Inject constructor(
                 excludedDlCount = backupData.itemDownloadSettings.size
             }
 
+            if (importSeenTrendingItems && backupData.seenTrendingItems.isNotEmpty()) {
+                seenTrendingItemDao.insertSeenTrendingItems(backupData.seenTrendingItems)
+            }
+
+            if (importIgnoredMediaItems && backupData.ignoredMediaItems.isNotEmpty()) {
+                ignoredMediaItemDao.insertIgnoredItems(backupData.ignoredMediaItems)
+            }
+
             val parts = mutableListOf<String>()
             if (importAppSettings) {
                 parts.add("appSettings=true")
@@ -164,6 +184,12 @@ class SettingsBackupManager @Inject constructor(
                 if (excludedDlCount > 0) {
                     parts.add("excludedDownloadSettings=$excludedDlCount")
                 }
+            }
+            if (importSeenTrendingItems) {
+                parts.add("seenTrendingItems=${backupData.seenTrendingItems.size}")
+            }
+            if (importIgnoredMediaItems) {
+                parts.add("ignoredMediaItems=${backupData.ignoredMediaItems.size}")
             }
             Timber.tag(TAG).i("Settings imported: version=${backupData.version}, ${parts.joinToString(", ")}")
 

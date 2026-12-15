@@ -30,5 +30,6 @@ data class ItemDownloadSettings(
     val seasonOverrides: Map<Int, Int>? = null,
     val downloadSubdirectoryOverride: String? = null,
     val episodeSearchStyle: EpisodeSearchStyle? = null,
-    val mediaTypeOverride: MediaType? = null
+    val mediaTypeOverride: MediaType? = null,
+    val episodeOffset: Int? = null
 )

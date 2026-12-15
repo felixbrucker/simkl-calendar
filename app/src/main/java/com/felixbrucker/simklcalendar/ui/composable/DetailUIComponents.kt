@@ -248,6 +248,85 @@ fun SeasonOverrideDialog(
 }
 
 @Composable
+fun EpisodeOffsetDialog(
+    currentOffset: Int?,
+    onSave: (Int?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var offsetInput by remember { mutableStateOf(currentOffset?.toString() ?: "") }
+    val parsedOffset = offsetInput.toIntOrNull()
+    val isValid = offsetInput.isBlank() || parsedOffset != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Episode Offset") },
+        text = {
+            EpisodeOffsetDialogBody(
+                offsetInput = offsetInput,
+                onOffsetInputChange = { input ->
+                    if (input.isEmpty() || input == "-" || input.toIntOrNull() != null) {
+                        offsetInput = input
+                    }
+                }
+            )
+        },
+        confirmButton = {
+            EpisodeOffsetConfirmButtons(
+                isValid = isValid,
+                onClear = {
+                    onSave(null)
+                    onDismiss()
+                },
+                onSave = {
+                    onSave(parsedOffset)
+                    onDismiss()
+                }
+            )
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun EpisodeOffsetDialogBody(
+    offsetInput: String,
+    onOffsetInputChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Offset episode numbers when searching and matching torrents (e.g. 12 or -12).",
+            fontSize = 12.sp,
+            color = TextSubtle
+        )
+        OutlinedTextField(
+            value = offsetInput,
+            onValueChange = onOffsetInputChange,
+            label = { Text("Offset") },
+            placeholder = { Text("None") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+    }
+}
+
+@Composable
+private fun EpisodeOffsetConfirmButtons(
+    isValid: Boolean,
+    onClear: () -> Unit,
+    onSave: () -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = onClear) {
+            Text("Clear", color = ErrorPink)
+        }
+        Button(onClick = onSave, enabled = isValid) {
+            Text("Save")
+        }
+    }
+}
+
+@Composable
 fun MediaStatusDropdown(
     currentStatus: MediaStatus,
     onStatusChange: (MediaStatus) -> Unit,
@@ -1104,6 +1183,15 @@ fun DownloadSettingsCard(
                     )
                 }
 
+                // Episode Offset
+                Spacer(modifier = Modifier.height(16.dp))
+                EpisodeOffsetSection(
+                    simklId = simklId,
+                    itemSettings = itemSettings,
+                    isDownloaderInstalled = isDownloaderInstalled,
+                    onSaveItemDownloadSettings = onSaveItemDownloadSettings
+                )
+
                 // Episode Search Style
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1134,6 +1222,65 @@ fun DownloadSettingsCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeOffsetSection(
+    simklId: Int,
+    itemSettings: ItemDownloadSettings?,
+    isDownloaderInstalled: Boolean,
+    onSaveItemDownloadSettings: (ItemDownloadSettings) -> Unit
+) {
+    var showOffsetDialog by remember { mutableStateOf(false) }
+    val episodeOffset = itemSettings?.episodeOffset
+    val offsetLabel = when {
+        episodeOffset == null -> "None"
+        episodeOffset > 0 -> "+$episodeOffset"
+        else -> "$episodeOffset"
+    }
+    EpisodeOffsetRow(
+        offsetLabel = offsetLabel,
+        isSet = episodeOffset != null,
+        enabled = isDownloaderInstalled,
+        onClick = { showOffsetDialog = true }
+    )
+    if (showOffsetDialog) {
+        EpisodeOffsetDialog(
+            currentOffset = episodeOffset,
+            onSave = {
+                onSaveItemDownloadSettings((itemSettings ?: ItemDownloadSettings(simklId)).copy(episodeOffset = it))
+            },
+            onDismiss = { showOffsetDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun EpisodeOffsetRow(
+    offsetLabel: String,
+    isSet: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Episode Offset", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Shift episode numbers for torrent search and matching.", color = TextSubtle, fontSize = 11.sp)
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = SurfaceDark,
+            border = BorderStroke(1.dp, OutlineVariant),
+            modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
+        ) {
+            Text(
+                text = offsetLabel,
+                color = if (isSet) PurpleLight else Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
         }
     }
 }

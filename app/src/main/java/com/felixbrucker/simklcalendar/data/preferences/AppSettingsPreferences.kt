@@ -32,6 +32,7 @@ val Context.appSettingsDataStore: DataStore<Preferences> by preferencesDataStore
 @JsonClass(generateAdapter = true)
 data class AppSettingsPreferences(
     val syncIntervalHours: Int = 12,
+    val syncOnlyOnWifi: Boolean = false,
     val isSentryEnabled: Boolean = true,
     val showDebugActions: Boolean = false,
     val trendingPeriod: String = "today_100"
@@ -45,6 +46,7 @@ class AppSettingsRepository @Inject constructor(
 
     companion object {
         private val KEY_SYNC_INTERVAL_HOURS = intPreferencesKey("sync_interval_hours")
+        private val KEY_SYNC_ONLY_ON_WIFI = booleanPreferencesKey("sync_only_on_wifi")
         private val KEY_IS_SENTRY_ENABLED = booleanPreferencesKey("is_sentry_enabled")
         private val KEY_SHOW_DEBUG_ACTIONS = booleanPreferencesKey("show_debug_actions")
         private val KEY_TRENDING_PERIOD = stringPreferencesKey("trending_period")
@@ -53,6 +55,7 @@ class AppSettingsRepository @Inject constructor(
     val preferencesFlow: Flow<AppSettingsPreferences> = dataStore.data.map { preferences ->
         AppSettingsPreferences(
             syncIntervalHours = preferences[KEY_SYNC_INTERVAL_HOURS] ?: 12,
+            syncOnlyOnWifi = preferences[KEY_SYNC_ONLY_ON_WIFI] ?: false,
             isSentryEnabled = preferences[KEY_IS_SENTRY_ENABLED] ?: true,
             showDebugActions = preferences[KEY_SHOW_DEBUG_ACTIONS] ?: false,
             trendingPeriod = preferences[KEY_TRENDING_PERIOD] ?: "today_100"
@@ -62,6 +65,12 @@ class AppSettingsRepository @Inject constructor(
     suspend fun setSyncIntervalHours(hours: Int) {
         dataStore.edit { preferences ->
             preferences[KEY_SYNC_INTERVAL_HOURS] = hours
+        }
+    }
+
+    suspend fun setSyncOnlyOnWifi(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_SYNC_ONLY_ON_WIFI] = enabled
         }
     }
 
@@ -86,6 +95,7 @@ class AppSettingsRepository @Inject constructor(
     suspend fun setAll(prefs: AppSettingsPreferences) {
         dataStore.edit { preferences ->
             preferences[KEY_SYNC_INTERVAL_HOURS] = prefs.syncIntervalHours
+            preferences[KEY_SYNC_ONLY_ON_WIFI] = prefs.syncOnlyOnWifi
             preferences[KEY_IS_SENTRY_ENABLED] = prefs.isSentryEnabled
             preferences[KEY_SHOW_DEBUG_ACTIONS] = prefs.showDebugActions
             preferences[KEY_TRENDING_PERIOD] = prefs.trendingPeriod

@@ -241,8 +241,13 @@ internal fun MediaType.makeInvalidAnimeEpisodeFilter(
 }
 
 internal fun ItemDownloadSettings?.getSeasonAndEpisodeTerm(season: Int, episode: Int): String {
-    val season = this?.getSearchSeason(season) ?: season
-    return makeSeasonAndEpisodeTerm(season, episode)
+    val searchSeason = this?.getSearchSeason(season) ?: season
+    val searchEpisode = this.getSearchEpisode(episode)
+    return makeSeasonAndEpisodeTerm(searchSeason, searchEpisode)
+}
+
+internal fun ItemDownloadSettings?.getSearchEpisode(episode: Int): Int {
+    return episode + (this?.episodeOffset ?: 0)
 }
 
 internal fun ItemDownloadSettings.getSearchSeason(season: Int): Int {
@@ -327,8 +332,9 @@ internal fun makeItemSearchTerm(
     }
     val searchStyle = settings?.episodeSearchStyle ?: watchlistItem.type.defaultEpisodeSearchStyle
     val searchSeason = settings?.seasonOverrides?.get(season) ?: season
+    val searchEpisode = settings.getSearchEpisode(episode)
 
-    return watchlistItem.type.makeSearchTerm(searchTitle, searchStyle, searchSeason, episode)
+    return watchlistItem.type.makeSearchTerm(searchTitle, searchStyle, searchSeason, searchEpisode)
 }
 
 internal fun MediaType.makeSearchTerm(

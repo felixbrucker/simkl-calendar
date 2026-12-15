@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -107,6 +108,7 @@ import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
 import com.felixbrucker.simklcalendar.ui.theme.YellowWarningLight
 import com.felixbrucker.simklcalendar.ui.viewmodel.LogViewerViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -312,6 +314,9 @@ fun LogViewerEffects(
     onUpdateOffset: (Float) -> Unit,
     onUpdateAutoScroll: (Boolean) -> Unit
 ) {
+    val currentFilteredLogs by rememberUpdatedState(filteredLogs)
+    val currentShouldAutoScroll by rememberUpdatedState(shouldAutoScroll)
+
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collect { (currentIndex, currentOffset) ->
@@ -325,6 +330,15 @@ fun LogViewerEffects(
             .collect { (isScrolling, canScrollForward) ->
                 if (isScrolling) {
                     onUpdateAutoScroll(!canScrollForward)
+                }
+            }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.viewportSize }
+            .distinctUntilChanged()
+            .collect {
+                if (currentShouldAutoScroll && currentFilteredLogs.isNotEmpty()) {
+                    listState.scrollToItem(currentFilteredLogs.size - 1)
                 }
             }
     }
