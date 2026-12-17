@@ -315,6 +315,6 @@ class SettingsViewModelTest {
 
         assertTrue(success)
         assertEquals("Notifications restored", message)
-        coVerify { notificationManager.restoreActiveNotifications() }
+        coVerify { notificationManager.restoreActiveNotifications(restoreEvenIfActive = true) }
     }
 }

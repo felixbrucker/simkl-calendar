@@ -302,7 +302,7 @@ class NotificationManager @Inject constructor(
         }
     }
 
-    suspend fun restoreActiveNotifications() {
+    suspend fun restoreActiveNotifications(restoreEvenIfActive: Boolean = false) {
         createNotificationChannel()
         val isNotificationPermissionGranted = validateNotificationPermissionsGranted()
         if (!isNotificationPermissionGranted) {
@@ -321,7 +321,7 @@ class NotificationManager @Inject constructor(
                     continue
                 }
 
-                if (!currentlyPostedIds.contains(item.notificationId)) {
+                if (restoreEvenIfActive || !currentlyPostedIds.contains(item.notificationId)) {
                     val notification = buildNotification(item)
                     try {
                         systemNotificationManager.notify(item.notificationId, notification)
@@ -333,10 +333,10 @@ class NotificationManager @Inject constructor(
             }
         }
 
-        restoreActiveTrendingNotifications()
+        restoreActiveTrendingNotifications(restoreEvenIfActive)
     }
 
-    private suspend fun restoreActiveTrendingNotifications() {
+    private suspend fun restoreActiveTrendingNotifications(restoreEvenIfActive: Boolean) {
         val activeTrending = getActiveTrendingNotifications()
         if (activeTrending.isEmpty()) {
             return
@@ -365,7 +365,7 @@ class NotificationManager @Inject constructor(
             )
 
             val notificationId = abs(("trending_${mediaItemDetails.mediaType.key}_$simklId").hashCode())
-            if (!currentlyPostedIds.contains(notificationId)) {
+            if (restoreEvenIfActive || !currentlyPostedIds.contains(notificationId)) {
                 try {
                     showTrendingNotificationInternal(trendingItem, shouldLog = false)
                     Timber.tag(TAG).d("Restored missing trending notification simklId=$simklId id=$notificationId")

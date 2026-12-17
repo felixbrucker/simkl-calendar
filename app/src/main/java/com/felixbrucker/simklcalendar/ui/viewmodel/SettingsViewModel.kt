@@ -96,7 +96,7 @@ class SettingsViewModel @Inject constructor(
     fun restoreNotifications(onComplete: (Boolean, String) -> Unit) {
         appScope.launch {
             try {
-                notificationManager.restoreActiveNotifications()
+                notificationManager.restoreActiveNotifications(restoreEvenIfActive = true)
                 onComplete(true, "Notifications restored")
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Failed to restore notifications")
