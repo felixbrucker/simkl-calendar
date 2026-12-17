@@ -284,6 +284,22 @@ class NotificationManagerFullTest {
     }
 
     @Test
+    fun testRestoreActiveNotificationsWhenAlreadyPostedAndForced() = runTest {
+        coEvery { activeNotificationDao.getAllActiveKeys() } returns listOf("v2_100_1_1")
+        val watchItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
+        val calItem = CalendarItem("v2_100_1_1", 100, "Pilot", 1, 1, Instant.now(), null, false, false, false, null)
+        val item = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_1", MediaStatus.WANTED))
+        coEvery { calendarDao.findItem("v2_100_1_1") } returns item
+        val activeNotif = mockk<StatusBarNotification>()
+        every { activeNotif.id } returns item.notificationId
+        every { androidNotificationManager.activeNotifications } returns arrayOf(activeNotif)
+
+        notificationManager.restoreActiveNotifications(restoreEvenIfActive = true)
+
+        verify { androidNotificationManager.notify(item.notificationId, any()) }
+    }
+
+    @Test
     fun testRestoreActiveNotificationsWhenItemDeleted() = runTest {
         coEvery { activeNotificationDao.getAllActiveKeys() } returns listOf("v2_999_1_1")
         coEvery { calendarDao.findItem("v2_999_1_1") } returns null
