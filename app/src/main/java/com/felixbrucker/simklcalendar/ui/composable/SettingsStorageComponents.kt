@@ -56,6 +56,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -374,6 +375,13 @@ private fun SettingsDeviceStorageHeaderRow(
     }
 }
 
+private data class StorageSegment(
+    val fraction: Float,
+    val sizeBytes: Long,
+    val color: Color,
+    val isStriped: Boolean = false
+)
+
 @Composable
 private fun SettingsStorageSegmentedProgressBar(
     metrics: StorageCategoryMetrics
@@ -383,7 +391,7 @@ private fun SettingsStorageSegmentedProgressBar(
     val targetImageFraction = (metrics.imageCache.sizeBytes / total).coerceIn(0f, 1f)
     val targetMediaItemFraction = (metrics.mediaItemCache.sizeBytes / total).coerceIn(0f, 1f)
     val targetDownloadsFraction = (metrics.downloads.sizeBytes / total).coerceIn(0f, 1f)
-    val targetInProgressFraction = (metrics.inProgressDownloads.sizeBytes / total).coerceIn(0f, 1f)
+    val targetInProgressFraction = (metrics.inProgressDownloads.remainingSizeBytes / total).coerceIn(0f, 1f)
 
     val animSpec = tween<Float>(durationMillis = 600, easing = FastOutSlowInEasing)
     val otherFraction by animateFloatAsState(targetValue = targetOtherFraction, animationSpec = animSpec, label = "other_fraction")
@@ -405,11 +413,11 @@ private fun SettingsStorageSegmentedProgressBar(
         drawRect(color = OutlineVariant.copy(alpha = 0.3f), size = size)
 
         val segments = listOf(
-            Triple(otherFraction, metrics.otherUsedBytes, OutlineGrey),
-            Triple(imageFraction, metrics.imageCache.sizeBytes, ImageCacheBlue),
-            Triple(mediaItemFraction, metrics.mediaItemCache.sizeBytes, PurpleLight),
-            Triple(downloadsFraction, metrics.downloads.sizeBytes, GreenSuccess),
-            Triple(inProgressFraction, metrics.inProgressDownloads.sizeBytes, InProgressOrange)
+            StorageSegment(otherFraction, metrics.otherUsedBytes, OutlineGrey, isStriped = false),
+            StorageSegment(imageFraction, metrics.imageCache.sizeBytes, ImageCacheBlue, isStriped = false),
+            StorageSegment(mediaItemFraction, metrics.mediaItemCache.sizeBytes, PurpleLight, isStriped = false),
+            StorageSegment(downloadsFraction, metrics.downloads.sizeBytes, GreenSuccess, isStriped = false),
+            StorageSegment(inProgressFraction, metrics.inProgressDownloads.remainingSizeBytes, InProgressOrange, isStriped = true)
         )
 
         val totalUsedFraction = (otherFraction + imageFraction + mediaItemFraction + downloadsFraction + inProgressFraction).coerceIn(0f, 1f)
@@ -426,18 +434,40 @@ private fun SettingsStorageSegmentedProgressBar(
             }
             clipPath(filledPath) {
                 var startX = 0f
-                val minSegmentWidth = 6.dp.toPx()
-                for ((fraction, sizeBytes, color) in segments) {
-                    if (sizeBytes > 0L) {
-                        val calculatedWidth = width * fraction
+                val minSegmentWidth = 2.dp.toPx()
+                for (segment in segments) {
+                    if (segment.sizeBytes > 0L) {
+                        val calculatedWidth = width * segment.fraction
                         val segWidth = calculatedWidth.coerceAtLeast(minSegmentWidth)
                         val drawWidth = segWidth.coerceAtMost(width - startX)
                         if (drawWidth > 0f) {
                             drawRect(
-                                color = color,
+                                color = segment.color,
                                 topLeft = Offset(startX, 0f),
                                 size = Size(drawWidth, height)
                             )
+                            if (segment.isStriped) {
+                                clipRect(
+                                    left = startX,
+                                    top = 0f,
+                                    right = startX + drawWidth,
+                                    bottom = height
+                                ) {
+                                    val stripeColor = Color.White.copy(alpha = 0.35f)
+                                    val stripeWidth = 3f
+                                    val stripeSpacing = 8f
+                                    var x = -height
+                                    while (x < drawWidth + height) {
+                                        drawLine(
+                                            color = stripeColor,
+                                            start = Offset(startX + x, height),
+                                            end = Offset(startX + x + height, 0f),
+                                            strokeWidth = stripeWidth
+                                        )
+                                        x += stripeSpacing
+                                    }
+                                }
+                            }
                             startX += drawWidth
                         }
                     }

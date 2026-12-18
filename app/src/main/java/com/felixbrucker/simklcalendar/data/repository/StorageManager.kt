@@ -30,7 +30,8 @@ import javax.inject.Singleton
 
 data class StorageItemMetrics(
     val sizeBytes: Long,
-    val itemCount: Int
+    val itemCount: Int,
+    val remainingSizeBytes: Long = sizeBytes
 )
 
 data class StorageCategoryMetrics(
@@ -255,19 +256,22 @@ class StorageManager @Inject constructor(
 
     private fun calculateInProgressDownloadsMetrics(): StorageItemMetrics {
         var totalSize = 0L
+        var remainingSize = 0L
         var itemCount = 0
         try {
             val inProgressDownloads = torrentServiceHelper.downloads.value.values
             for (dl in inProgressDownloads) {
-                val dlSize = dl.totalBytes.coerceAtLeast(0L)
-                if (dlSize > 0L) {
-                    totalSize += dlSize
+                val dlTotal = dl.totalBytes.coerceAtLeast(0L)
+                val dlRemaining = (dl.totalBytes - dl.bytesDownloaded).coerceAtLeast(0L)
+                if (dlTotal > 0L) {
+                    totalSize += dlTotal
+                    remainingSize += dlRemaining
                     itemCount++
                 }
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error calculating in-progress downloads metrics")
         }
-        return StorageItemMetrics(totalSize, itemCount)
+        return StorageItemMetrics(sizeBytes = totalSize, itemCount = itemCount, remainingSizeBytes = remainingSize)
     }
 }
