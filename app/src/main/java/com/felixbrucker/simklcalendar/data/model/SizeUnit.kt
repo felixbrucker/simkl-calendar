@@ -1,12 +1,10 @@
 package com.felixbrucker.simklcalendar.data.model
 
-import com.squareup.moshi.Json
+import com.squareup.moshi.JsonClass
 
+@JsonClass(generateAdapter = false)
 enum class SizeUnit(val symbol: String, val bytesMultiplier: Long) {
-    @Json(name = "MB")
     MB("MB", 1024L * 1024L),
-
-    @Json(name = "GB")
     GB("GB", 1024L * 1024L * 1024L);
 
     companion object {
