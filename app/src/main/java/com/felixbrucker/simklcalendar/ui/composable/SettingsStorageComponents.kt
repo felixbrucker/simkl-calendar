@@ -90,10 +90,6 @@ fun SettingsStorageCategorySection(
     var showClearDialog by remember { mutableStateOf(false) }
     var showWarningDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadStorageMetrics()
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
