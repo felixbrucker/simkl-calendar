@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import android.os.Build
 import com.felixbrucker.simklcalendar.data.model.AppBackupData
+import com.felixbrucker.simklcalendar.data.model.SizeUnit
+import com.felixbrucker.simklcalendar.ui.composable.DataSizeInputRow
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -95,6 +97,7 @@ import com.felixbrucker.simklcalendar.ui.theme.SurfaceSettingsPurpleDark
 import com.felixbrucker.simklcalendar.ui.theme.SurfaceVariantGrey
 import com.felixbrucker.simklcalendar.ui.theme.TextGrey
 import com.felixbrucker.simklcalendar.ui.theme.TextPrimary
+import com.felixbrucker.simklcalendar.ui.composable.SettingsStorageCategorySection
 import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
 import com.felixbrucker.simklcalendar.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +112,7 @@ enum class SettingsCategory(
     GENERAL("General", "Account, sync schedule, and custom search links", Icons.Default.Settings),
     NOTIFICATIONS("Notifications", "Airing and season finale alerts", Icons.Default.Notifications),
     DOWNLOADS("Downloads", "Automatic torrent search management", Icons.Default.Download),
+    STORAGE("Storage", "Manage storage space and caches", Icons.Default.Storage),
     BACKUP("Backup", "Export and import application settings", Icons.Default.SettingsBackupRestore),
     DEBUG("Debug", "Diagnostics, Logs and Sentry crash reporting", Icons.Default.BugReport)
 }
@@ -728,6 +732,11 @@ fun SettingsCategoryContentView(
                 viewModel = viewModel
             )
         }
+        SettingsCategory.STORAGE -> {
+            SettingsStorageCategorySection(
+                viewModel = viewModel
+            )
+        }
         SettingsCategory.BACKUP -> {
             SettingsBackupCategorySection(
                 onExportClick = onExportClick,
@@ -1050,10 +1059,10 @@ data class AutoDownloadActions(
     val onAddIgnoreKeyword: (String) -> Unit,
     val onRemoveIgnoreKeyword: (String) -> Unit,
     val onReorderIgnoreKeywords: (List<String>) -> Unit,
-    val onUpdateSingleItemMinSize: (Double, String) -> Unit,
-    val onUpdateSingleItemMaxSize: (Double, String) -> Unit,
-    val onUpdateSeasonMinSize: (Double, String) -> Unit,
-    val onUpdateSeasonMaxSize: (Double, String) -> Unit
+    val onUpdateSingleItemMinSize: (Double, SizeUnit) -> Unit,
+    val onUpdateSingleItemMaxSize: (Double, SizeUnit) -> Unit,
+    val onUpdateSeasonMinSize: (Double, SizeUnit) -> Unit,
+    val onUpdateSeasonMaxSize: (Double, SizeUnit) -> Unit
 )
 
 data class AllFilesPermissionState(
@@ -3418,128 +3427,13 @@ fun PreferHevcRow(
 }
 
 @Composable
-fun TorrentSizeTrailingUnitDropdown(
-    unit: String,
-    onUnitSelected: (String) -> Unit,
-    enabled: Boolean
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clickable(enabled = enabled) { expanded = true }
-                .padding(end = 8.dp)
-        ) {
-            Text(text = unit, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp), tint = TextSubtle)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("MB", fontSize = 13.sp) }, onClick = { expanded = false; onUnitSelected("MB") })
-            DropdownMenuItem(text = { Text("GB", fontSize = 13.sp) }, onClick = { expanded = false; onUnitSelected("GB") })
-        }
-    }
-}
-
-@Composable
-fun SingleTorrentSizeInput(
-    textValue: String,
-    unit: String,
-    onTextChange: (String) -> Unit,
-    onUnitSelected: (String) -> Unit,
-    enabled: Boolean,
-) {
-    val focusManager = LocalFocusManager.current
-    val textFieldState = rememberTextFieldState(initialText = textValue)
-    val currentTextValue by rememberUpdatedState(textValue)
-    val currentOnTextChange by rememberUpdatedState(onTextChange)
-
-    LaunchedEffect(textValue) {
-        if (textFieldState.text.toString() != textValue) {
-            textFieldState.setTextAndPlaceCursorAtEnd(textValue)
-        }
-    }
-
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }
-            .collect { newText ->
-                if (newText != currentTextValue) {
-                    currentOnTextChange(newText)
-                }
-            }
-    }
-
-    Box(modifier = Modifier.wrapContentWidth()) {
-        CustomOutlinedTextField(
-            state = textFieldState,
-            enabled = enabled,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            contentPadding = PaddingValues(start = 14.dp, top = 0.dp, end = 14.dp, bottom = 0.dp),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Decimal,
-                imeAction = ImeAction.Done,
-            ),
-            onKeyboardAction = KeyboardActionHandler {
-                focusManager.clearFocus()
-            },
-            trailingIcon = {
-                TorrentSizeTrailingUnitDropdown(
-                    unit = unit,
-                    onUnitSelected = onUnitSelected,
-                    enabled = enabled,
-                )
-            },
-            minHeight = 16.dp,
-            minWidth = 104.dp,
-        )
-    }
-}
-
-@Composable
-fun TorrentSizeInputRow(
-    label: String,
-    subtitle: String,
-    value: Double,
-    unit: String,
-    onValueUnitChange: (Double, String) -> Unit,
-    enabled: Boolean
-) {
-    val formatted = remember(value) { if (value % 1.0 == 0.0) value.toLong().toString() else value.toString() }
-    var textState by remember(formatted) { mutableStateOf(formatted) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(text = label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(text = subtitle, color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp)
-        }
-        SingleTorrentSizeInput(
-            textValue = textState,
-            unit = unit,
-            onTextChange = { newText ->
-                textState = newText
-                newText.toDoubleOrNull()?.takeIf { it >= 0 }?.let { onValueUnitChange(it, unit) }
-            },
-            onUnitSelected = { newUnit ->
-                val curVal = textState.toDoubleOrNull() ?: value
-                onValueUnitChange(curVal, newUnit)
-            },
-            enabled = enabled
-        )
-    }
-}
-
-@Composable
 fun SettingsSingleItemSizeRows(
     prefs: AutoDownloadPreferences,
     enabled: Boolean,
     actions: AutoDownloadActions
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TorrentSizeInputRow(
+        DataSizeInputRow(
             label = "Single Item Min Size",
             subtitle = "Minimum size for single movies/episodes.",
             value = prefs.singleItemMinSizeValue,
@@ -3547,7 +3441,7 @@ fun SettingsSingleItemSizeRows(
             onValueUnitChange = actions.onUpdateSingleItemMinSize,
             enabled = enabled
         )
-        TorrentSizeInputRow(
+        DataSizeInputRow(
             label = "Single Item Max Size",
             subtitle = "Maximum size for single movies/episodes.",
             value = prefs.singleItemMaxSizeValue,
@@ -3565,7 +3459,7 @@ fun SettingsSeasonSizeRows(
     actions: AutoDownloadActions
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TorrentSizeInputRow(
+        DataSizeInputRow(
             label = "Season Min Size",
             subtitle = "Minimum size for complete season packs.",
             value = prefs.seasonMinSizeValue,
@@ -3573,7 +3467,7 @@ fun SettingsSeasonSizeRows(
             onValueUnitChange = actions.onUpdateSeasonMinSize,
             enabled = enabled
         )
-        TorrentSizeInputRow(
+        DataSizeInputRow(
             label = "Season Max Size",
             subtitle = "Maximum size for complete season packs.",
             value = prefs.seasonMaxSizeValue,

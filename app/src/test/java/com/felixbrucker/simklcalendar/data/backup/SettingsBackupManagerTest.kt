@@ -54,6 +54,7 @@ class SettingsBackupManagerTest {
             autoDownloadRepo = mockk<AutoDownloadRepository>(relaxed = true),
             notificationRepo = mockk<NotificationRepository>(relaxed = true),
             uiRepo = mockk<UiRepository>(relaxed = true),
+            storageRepo = mockk<com.felixbrucker.simklcalendar.data.preferences.StorageRepository>(relaxed = true),
             notificationSettingDao = mockk<NotificationSettingDao>(relaxed = true),
             itemDownloadSettingsDao = mockk<ItemDownloadSettingsDao>(relaxed = true),
             customSearchLinkDao = mockk<CustomSearchLinkDao>(relaxed = true),

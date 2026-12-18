@@ -105,6 +105,9 @@ class SimklRepositoryTest {
             appScope = testScope,
         )
 
+        val storageManager = mockk<com.felixbrucker.simklcalendar.data.repository.StorageManager>(relaxed = true)
+        coEvery { storageManager.isBelowRetainSpace() } returns false
+
         downloadRepository = DownloadRepository(
             context = context,
             calendarDao = calendarDao,
@@ -113,6 +116,7 @@ class SimklRepositoryTest {
             torrentSearchManager = TorrentSearchManager(calendarDao, watchlistDao, itemDownloadSettingsDao, autoDownloadRepo),
             torrentServiceHelper = torrentServiceHelper,
             notificationManager = notificationManager,
+            storageManager = storageManager,
         )
 
         coEvery { torrentServiceHelper.addTorrent(any(), any(), any(), any(), any(), any(), any()) } returns Result.success("taskId")

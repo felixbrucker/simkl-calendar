@@ -30,6 +30,7 @@ import com.felixbrucker.simklcalendar.data.repository.CalendarFilterParams
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
 import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
 import com.felixbrucker.simklcalendar.data.repository.NotificationSettingRepository
+import com.felixbrucker.simklcalendar.data.repository.StorageManager
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
 import com.felixbrucker.simklcalendar.data.repository.UserRepository
 import com.felixbrucker.simklcalendar.data.repository.WatchHistoryRepository
@@ -111,12 +112,15 @@ class CalendarViewModel @Inject constructor(
     private val uiRepo: UiRepository,
     appSettingsRepo: AppSettingsRepository,
     private val torrentServiceHelper: TorrentServiceHelper,
+    private val storageManager: StorageManager,
     defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "CalendarViewModel"
     }
+
+    val isBelowRetainSpaceFlow: StateFlow<Boolean> = storageManager.isBelowRetainSpaceFlow
 
     private val _selectedCalendarItem = MutableStateFlow<CalendarItemWithWatchlist?>(null)
     val selectedCalendarItem: StateFlow<CalendarItemWithWatchlist?> = _selectedCalendarItem.asStateFlow()
@@ -708,8 +712,10 @@ class CalendarViewModel @Inject constructor(
 
         // Start polling for downloading items
         viewModelScope.launch {
-            downloadingItems.collect { items ->
-                updatePolling(items)
+            combine(downloadingItems, torrentServiceHelper.isBound) { items, isBound ->
+                Pair(items, isBound)
+            }.collect { (items, isBound) ->
+                updatePolling(items, isBound)
             }
         }
     }
@@ -832,20 +838,28 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
-    private fun updatePolling(items: List<CalendarItemWithWatchlist>) {
+    private fun updatePolling(items: List<CalendarItemWithWatchlist>, isBound: Boolean) {
         if (items.isEmpty()) {
             pollingJob?.cancel()
             pollingJob = null
-            torrentServiceHelper.unbind()
+            if (isBound) {
+                torrentServiceHelper.unbind()
+            }
+            storageManager.refreshStorageStatus()
             return
         }
 
         if (pollingJob == null || pollingJob?.isActive == false) {
-            torrentServiceHelper.bind()
+            if (!isBound) {
+                torrentServiceHelper.bind()
+            }
             pollingJob = viewModelScope.launch {
+                var pollCount = 0
                 while (true) {
-                    if (!isTorrentServiceBound.value) {
-                        delay(1.seconds)
+                    if (!torrentServiceHelper.isBound.value) {
+                        torrentServiceHelper.bind()
+                        delay(2.seconds)
+                        pollCount = 0
                         continue
                     }
 
@@ -888,6 +902,12 @@ class CalendarViewModel @Inject constructor(
                             }
                         }
                     }
+
+                    if (pollCount % 30 == 0) {
+                        storageManager.refreshStorageStatus()
+                        pollCount = 0
+                    }
+                    pollCount++
                     delay(1.seconds)
                 }
             }

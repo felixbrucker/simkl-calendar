@@ -8,6 +8,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.SeenTrendingItem
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
+import com.felixbrucker.simklcalendar.data.preferences.StoragePreferences
 import com.felixbrucker.simklcalendar.data.preferences.UiPreferences
 import com.squareup.moshi.JsonClass
 
@@ -18,6 +19,7 @@ data class AppBackupData(
     val autoDownload: AutoDownloadPreferences? = null,
     val notification: NotificationPreferences? = null,
     val ui: UiPreferences? = null,
+    val storage: StoragePreferences? = null,
     val notificationSettings: List<NotificationSetting> = emptyList(),
     val itemDownloadSettings: List<ItemDownloadSettings> = emptyList(),
     val customSearchLinks: List<CustomSearchLink> = emptyList(),

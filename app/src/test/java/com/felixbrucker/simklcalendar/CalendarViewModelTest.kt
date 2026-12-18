@@ -156,6 +156,8 @@ class CalendarViewModelTest {
 
     private fun createViewModel(): CalendarViewModel {
         userTokenFlow.value = null
+        val storageManagerMock = mockk<com.felixbrucker.simklcalendar.data.repository.StorageManager>(relaxed = true)
+        coEvery { storageManagerMock.isBelowRetainSpace() } returns false
         return CalendarViewModel(
             userRepository = userRepositoryMock,
             calendarRepository = calendarRepositoryMock,
@@ -169,6 +171,7 @@ class CalendarViewModelTest {
             uiRepo = uiRepo,
             appSettingsRepo = appSettingsRepo,
             torrentServiceHelper = torrentServiceHelper,
+            storageManager = storageManagerMock,
             defaultDispatcher = testDispatcher
         )
     }

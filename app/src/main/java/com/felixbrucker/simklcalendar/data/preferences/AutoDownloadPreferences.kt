@@ -10,12 +10,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.felixbrucker.simklcalendar.data.model.SizeUnit
+import com.felixbrucker.simklcalendar.data.model.convertToBytes
+import com.squareup.moshi.JsonClass
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
-import com.squareup.moshi.JsonClass
 
 val Context.autoDownloadDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "auto_download_settings",
@@ -46,34 +48,25 @@ data class AutoDownloadPreferences(
     val ignoreKeywords: List<String> = emptyList(),
     val searchIntervalHours: Int = 2,
     val singleItemMinSizeValue: Double = 100.0,
-    val singleItemMinSizeUnit: String = "MB",
+    val singleItemMinSizeUnit: SizeUnit = SizeUnit.MB,
     val singleItemMaxSizeValue: Double = 10.0,
-    val singleItemMaxSizeUnit: String = "GB",
+    val singleItemMaxSizeUnit: SizeUnit = SizeUnit.GB,
     val seasonMinSizeValue: Double = 2.0,
-    val seasonMinSizeUnit: String = "GB",
+    val seasonMinSizeUnit: SizeUnit = SizeUnit.GB,
     val seasonMaxSizeValue: Double = 40.0,
-    val seasonMaxSizeUnit: String = "GB"
+    val seasonMaxSizeUnit: SizeUnit = SizeUnit.GB
 ) {
     val singleItemMinSizeBytes: Long
-        get() = convertToBytes(singleItemMinSizeValue, singleItemMinSizeUnit)
+        get() = singleItemMinSizeValue.convertToBytes(singleItemMinSizeUnit)
 
     val singleItemMaxSizeBytes: Long
-        get() = convertToBytes(singleItemMaxSizeValue, singleItemMaxSizeUnit)
+        get() = singleItemMaxSizeValue.convertToBytes(singleItemMaxSizeUnit)
 
     val seasonMinSizeBytes: Long
-        get() = convertToBytes(seasonMinSizeValue, seasonMinSizeUnit)
+        get() = seasonMinSizeValue.convertToBytes(seasonMinSizeUnit)
 
     val seasonMaxSizeBytes: Long
-        get() = convertToBytes(seasonMaxSizeValue, seasonMaxSizeUnit)
-}
-
-internal fun convertToBytes(value: Double, unit: String): Long {
-    val bytesPerUnit = if (unit.equals("GB", ignoreCase = true)) {
-        1024L * 1024L * 1024L
-    } else {
-        1024L * 1024L
-    }
-    return (value * bytesPerUnit).toLong()
+        get() = seasonMaxSizeValue.convertToBytes(seasonMaxSizeUnit)
 }
 
 @Singleton
@@ -120,13 +113,13 @@ class AutoDownloadRepository @Inject constructor(
             ignoreKeywords = preferences[KEY_IGNORE_KEYWORDS]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList(),
             searchIntervalHours = preferences[KEY_SEARCH_INTERVAL_HOURS] ?: 2,
             singleItemMinSizeValue = preferences[KEY_SINGLE_ITEM_MIN_SIZE_VALUE] ?: 100.0,
-            singleItemMinSizeUnit = preferences[KEY_SINGLE_ITEM_MIN_SIZE_UNIT] ?: "MB",
+            singleItemMinSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SINGLE_ITEM_MIN_SIZE_UNIT]),
             singleItemMaxSizeValue = preferences[KEY_SINGLE_ITEM_MAX_SIZE_VALUE] ?: 10.0,
-            singleItemMaxSizeUnit = preferences[KEY_SINGLE_ITEM_MAX_SIZE_UNIT] ?: "GB",
+            singleItemMaxSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SINGLE_ITEM_MAX_SIZE_UNIT] ?: "GB"),
             seasonMinSizeValue = preferences[KEY_SEASON_MIN_SIZE_VALUE] ?: 2.0,
-            seasonMinSizeUnit = preferences[KEY_SEASON_MIN_SIZE_UNIT] ?: "GB",
+            seasonMinSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SEASON_MIN_SIZE_UNIT] ?: "GB"),
             seasonMaxSizeValue = preferences[KEY_SEASON_MAX_SIZE_VALUE] ?: 40.0,
-            seasonMaxSizeUnit = preferences[KEY_SEASON_MAX_SIZE_UNIT] ?: "GB"
+            seasonMaxSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SEASON_MAX_SIZE_UNIT] ?: "GB")
         )
     }
 
@@ -178,31 +171,31 @@ class AutoDownloadRepository @Inject constructor(
         dataStore.edit { it[KEY_SEARCH_INTERVAL_HOURS] = hours }
     }
 
-    suspend fun setSingleItemMinSize(value: Double, unit: String) {
+    suspend fun setSingleItemMinSize(value: Double, unit: SizeUnit) {
         dataStore.edit {
             it[KEY_SINGLE_ITEM_MIN_SIZE_VALUE] = value
-            it[KEY_SINGLE_ITEM_MIN_SIZE_UNIT] = unit
+            it[KEY_SINGLE_ITEM_MIN_SIZE_UNIT] = unit.symbol
         }
     }
 
-    suspend fun setSingleItemMaxSize(value: Double, unit: String) {
+    suspend fun setSingleItemMaxSize(value: Double, unit: SizeUnit) {
         dataStore.edit {
             it[KEY_SINGLE_ITEM_MAX_SIZE_VALUE] = value
-            it[KEY_SINGLE_ITEM_MAX_SIZE_UNIT] = unit
+            it[KEY_SINGLE_ITEM_MAX_SIZE_UNIT] = unit.symbol
         }
     }
 
-    suspend fun setSeasonMinSize(value: Double, unit: String) {
+    suspend fun setSeasonMinSize(value: Double, unit: SizeUnit) {
         dataStore.edit {
             it[KEY_SEASON_MIN_SIZE_VALUE] = value
-            it[KEY_SEASON_MIN_SIZE_UNIT] = unit
+            it[KEY_SEASON_MIN_SIZE_UNIT] = unit.symbol
         }
     }
 
-    suspend fun setSeasonMaxSize(value: Double, unit: String) {
+    suspend fun setSeasonMaxSize(value: Double, unit: SizeUnit) {
         dataStore.edit {
             it[KEY_SEASON_MAX_SIZE_VALUE] = value
-            it[KEY_SEASON_MAX_SIZE_UNIT] = unit
+            it[KEY_SEASON_MAX_SIZE_UNIT] = unit.symbol
         }
     }
 
@@ -221,13 +214,13 @@ class AutoDownloadRepository @Inject constructor(
             preferences[KEY_IGNORE_KEYWORDS] = prefs.ignoreKeywords.joinToString("\n")
             preferences[KEY_SEARCH_INTERVAL_HOURS] = prefs.searchIntervalHours
             preferences[KEY_SINGLE_ITEM_MIN_SIZE_VALUE] = prefs.singleItemMinSizeValue
-            preferences[KEY_SINGLE_ITEM_MIN_SIZE_UNIT] = prefs.singleItemMinSizeUnit
+            preferences[KEY_SINGLE_ITEM_MIN_SIZE_UNIT] = prefs.singleItemMinSizeUnit.symbol
             preferences[KEY_SINGLE_ITEM_MAX_SIZE_VALUE] = prefs.singleItemMaxSizeValue
-            preferences[KEY_SINGLE_ITEM_MAX_SIZE_UNIT] = prefs.singleItemMaxSizeUnit
+            preferences[KEY_SINGLE_ITEM_MAX_SIZE_UNIT] = prefs.singleItemMaxSizeUnit.symbol
             preferences[KEY_SEASON_MIN_SIZE_VALUE] = prefs.seasonMinSizeValue
-            preferences[KEY_SEASON_MIN_SIZE_UNIT] = prefs.seasonMinSizeUnit
+            preferences[KEY_SEASON_MIN_SIZE_UNIT] = prefs.seasonMinSizeUnit.symbol
             preferences[KEY_SEASON_MAX_SIZE_VALUE] = prefs.seasonMaxSizeValue
-            preferences[KEY_SEASON_MAX_SIZE_UNIT] = prefs.seasonMaxSizeUnit
+            preferences[KEY_SEASON_MAX_SIZE_UNIT] = prefs.seasonMaxSizeUnit.symbol
         }
     }
 

@@ -939,12 +939,26 @@ class MediaItemDetailViewModel @Inject constructor(
     fun updateMediaStatus(primaryKey: String, status: MediaStatus) {
         viewModelScope.launch {
             calendarRepository.updateMediaStatus(primaryKey, status)
+            if (status == MediaStatus.WANTED) {
+                val item = calendarRepository.findCalendarItem(primaryKey) ?: return@launch
+                if (item.date.isBefore(Instant.now())) {
+                    downloadRepository.searchAndDownloadItem(item)
+                }
+            }
         }
     }
 
     fun updateSeasonMediaStatus(simklId: Int, season: Int, status: MediaStatus) {
         viewModelScope.launch {
             calendarRepository.updateSeasonMediaStatus(simklId, season, status)
+            if (status == MediaStatus.WANTED) {
+                val seasonEpisodes = calendarRepository.getItemsInSeasonOrRelatedItems(simklId, season)
+                val now = Instant.now()
+                val airedEpisodes = seasonEpisodes.filter { it.date.isBefore(now) }
+                airedEpisodes.forEach { item ->
+                    downloadRepository.searchAndDownloadItem(item)
+                }
+            }
         }
     }
 }

@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.felixbrucker.simklcalendar.ui.composable.SettingsStorageWarningDialog
+import com.felixbrucker.simklcalendar.ui.theme.YellowWarning
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -78,6 +80,7 @@ import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
 import com.felixbrucker.simklcalendar.ui.composable.WatchlistOverlayPoster
+import com.felixbrucker.simklcalendar.ui.icons.EmergencyHome
 import com.felixbrucker.simklcalendar.ui.viewmodel.WatchlistTableItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -204,6 +207,9 @@ fun MainScreen(
         }
     }
 
+    val isBelowRetainSpace by viewModel.isBelowRetainSpaceFlow.collectAsState()
+    var showStorageWarningDialog by remember { mutableStateOf(false) }
+
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -256,6 +262,18 @@ fun MainScreen(
                     },
                     actions = {
                         if (effectiveSearchDisplayMode == SearchBarDisplayMode.HIDDEN) {
+                            if (isBelowRetainSpace) {
+                                IconButton(
+                                    onClick = { showStorageWarningDialog = true },
+                                    modifier = Modifier.testTag("storage_warning_button")
+                                ) {
+                                    Icon(
+                                        imageVector = EmergencyHome,
+                                        contentDescription = "Storage warning",
+                                        tint = YellowWarning
+                                    )
+                                }
+                            }
                             if (isDownloaderInstalled && hasWantedCalendarItems) {
                                 MainAutoDownloadActionButton(
                                     shouldShowAutoDownloadStatus = shouldShowAutoDownloadStatus,
@@ -498,6 +516,12 @@ fun MainScreen(
             onViewModeChange = { viewModel.setViewMode(it) },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+
+        if (showStorageWarningDialog) {
+            SettingsStorageWarningDialog(
+                onDismiss = { showStorageWarningDialog = false }
+            )
+        }
     }
 }
 

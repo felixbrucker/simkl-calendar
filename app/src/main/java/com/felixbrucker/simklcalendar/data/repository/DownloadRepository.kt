@@ -11,6 +11,7 @@ import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.network.TorrentSearchManager
 import com.felixbrucker.simklcalendar.data.util.DirectoryUtils
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
+import com.felixbrucker.simklcalendar.extensions.formatBytes
 import com.felixbrucker.simklcalendar.data.util.formattedAutoDownloadLabel
 import com.felixbrucker.simklcalendar.extensions.destinationSubdirectory
 import com.felixbrucker.simklcalendar.receiver.download.DownloadCompletedReceiver
@@ -43,6 +44,7 @@ class DownloadRepository @Inject constructor(
     private val torrentSearchManager: TorrentSearchManager,
     private val torrentServiceHelper: TorrentServiceHelper,
     private val notificationManager: NotificationManager,
+    private val storageManager: StorageManager,
 ) {
     private val _downloadSubdirectories = MutableStateFlow<List<String>>(emptyList())
     val downloadSubdirectories: StateFlow<List<String>> = _downloadSubdirectories.asStateFlow()
@@ -91,6 +93,11 @@ class DownloadRepository @Inject constructor(
         item: CalendarItemWithWatchlist,
         resultItem: SearchResultItem
     ): Result<String> = withContext(Dispatchers.IO) {
+        if (storageManager.isSpaceBelowThresholdAfterDownload(resultItem.sizeInBytes)) {
+            Timber.tag(TAG).w("Downloading '${resultItem.name}' (${resultItem.sizeInBytes.formatBytes()}) would drop free space below retain limit. Skipping download.")
+            return@withContext Result.failure(Exception("Free space below retained limit."))
+        }
+
         if (item.mediaStatus != MediaStatus.WANTED) {
             calendarDao.updateMediaStatus(item.primaryKey, MediaStatus.WANTED)
         }
@@ -118,6 +125,11 @@ class DownloadRepository @Inject constructor(
         season: Int,
         resultItem: SearchResultItem
     ): Result<String> = withContext(Dispatchers.IO) {
+        if (storageManager.isSpaceBelowThresholdAfterDownload(resultItem.sizeInBytes)) {
+            Timber.tag(TAG).w("Downloading '${resultItem.name}' (${resultItem.sizeInBytes.formatBytes()}) would drop free space below retain limit. Skipping season download.")
+            return@withContext Result.failure(Exception("Free space below retained limit."))
+        }
+
         val watchlistItem = watchlistDao.getItem(simklId)
             ?: return@withContext Result.failure(Exception("Watchlist item not found for simklId $simklId"))
         val itemSettings = itemDownloadSettingsDao.getSettings(simklId)
@@ -149,6 +161,11 @@ class DownloadRepository @Inject constructor(
             calendarDao.updateMediaStatus(item.primaryKey, MediaStatus.WANTED)
         }
 
+        if (storageManager.isBelowRetainSpace()) {
+            Timber.tag(TAG).w("Free space below retained limit. Skipping auto-download batch.")
+            return@withContext Result.failure(Exception("Free space below retained limit."))
+        }
+
         // 2. Search torrents
         val results = try {
             torrentSearchManager.search(item)
@@ -168,6 +185,11 @@ class DownloadRepository @Inject constructor(
         withDelay: Duration = 50.milliseconds,
         onProgress: (current: Int, total: Int, itemTitle: String, success: Boolean) -> Unit = { _, _, _, _ -> }
     ) = withContext(Dispatchers.IO) {
+        if (storageManager.isBelowRetainSpace()) {
+            Timber.tag(TAG).w("Free space below retained limit. Skipping auto-download batch.")
+            return@withContext
+        }
+
         val wantedItems = calendarDao.getWantedCalendarItems().first()
 
         if (wantedItems.isEmpty()) return@withContext

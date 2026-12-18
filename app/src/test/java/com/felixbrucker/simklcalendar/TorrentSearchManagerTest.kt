@@ -14,12 +14,15 @@ import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 
+import com.felixbrucker.simklcalendar.data.repository.StorageManager
+
 class TorrentSearchManagerTest {
 
     private lateinit var calendarDao: CalendarItemDao
     private lateinit var watchlistDao: WatchlistDao
     private lateinit var dao: ItemDownloadSettingsDao
     private lateinit var autoDownloadRepository: AutoDownloadRepository
+    private lateinit var storageManager: StorageManager
     private val preferencesStateFlow = MutableStateFlow(AutoDownloadPreferences())
 
     @Before
@@ -28,6 +31,8 @@ class TorrentSearchManagerTest {
         watchlistDao = mockk(relaxed = true)
         dao = mockk(relaxed = true)
         autoDownloadRepository = mockk(relaxed = true)
+        storageManager = mockk(relaxed = true)
+        coEvery { storageManager.isBelowRetainSpace() } returns false
 
         coEvery { dao.getSettings(any()) } returns null
         every { autoDownloadRepository.preferencesFlow } returns preferencesStateFlow

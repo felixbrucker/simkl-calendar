@@ -20,6 +20,11 @@ data class CalendarFilteredCounts(
     val earlierCount: Int
 )
 
+data class PrimaryKeyAndFilePath(
+    val primaryKey: String,
+    val filePath: String
+)
+
 @Dao
 interface CalendarItemDao {
     @Query("""
@@ -145,6 +150,13 @@ interface CalendarItemDao {
         query: String,
         startOfToday: Instant
     ): Flow<CalendarFilteredCounts>
+
+    @Query("""
+        SELECT EXISTS (
+            SELECT 1 FROM local_item_state WHERE mediaStatus = 'DOWNLOADING'
+        )
+    """)
+    suspend fun hasDownloadingItems(): Boolean
 
     @Transaction
     @Query("""
@@ -307,6 +319,15 @@ interface CalendarItemDao {
         ensureLocalStateExists(primaryKey)
         performUpdateDownloadCompleted(primaryKey, taskId, status, filePath)
     }
+
+    @Query("SELECT primaryKey, filePath FROM local_item_state WHERE filePath IS NOT NULL")
+    suspend fun getDownloadedItemFilePaths(): List<PrimaryKeyAndFilePath>
+
+    @Query("UPDATE local_item_state SET filePath = NULL WHERE primaryKey = :primaryKey")
+    suspend fun clearFilePath(primaryKey: String)
+
+    @Query("UPDATE local_item_state SET filePath = NULL WHERE primaryKey IN (:primaryKeys)")
+    suspend fun clearFilePaths(primaryKeys: List<String>)
 
     @Query("UPDATE calendar_items SET watchedAt = :watchedAt WHERE simklId = :simklId AND season = :season AND episodeNumber = :episodeNumber")
     suspend fun markEpisodeWatched(simklId: Int, season: Int?, episodeNumber: Int, watchedAt: Instant?)

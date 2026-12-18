@@ -13,6 +13,7 @@ import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
 import com.felixbrucker.simklcalendar.data.preferences.UiRepository
+import com.felixbrucker.simklcalendar.data.preferences.StorageRepository
 import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ class SettingsBackupManager @Inject constructor(
     private val autoDownloadRepo: AutoDownloadRepository,
     private val notificationRepo: NotificationRepository,
     private val uiRepo: UiRepository,
+    private val storageRepo: StorageRepository,
     private val notificationSettingDao: NotificationSettingDao,
     private val itemDownloadSettingsDao: ItemDownloadSettingsDao,
     private val customSearchLinkDao: CustomSearchLinkDao,
@@ -53,6 +55,7 @@ class SettingsBackupManager @Inject constructor(
             val autoDownload = if (exportAppSettings) autoDownloadRepo.preferencesFlow.first() else null
             val notification = if (exportAppSettings) notificationRepo.preferencesFlow.first() else null
             val ui = if (exportAppSettings) uiRepo.preferencesFlow.first() else null
+            val storage = if (exportAppSettings) storageRepo.preferencesFlow.first() else null
             val searchLinks = if (exportAppSettings) customSearchLinkDao.getAllSearchLinksList() else emptyList()
 
             val notifSettings = if (exportNotificationSettings) notificationSettingDao.getAllNotificationSettings() else emptyList()
@@ -66,6 +69,7 @@ class SettingsBackupManager @Inject constructor(
                 autoDownload = autoDownload,
                 notification = notification,
                 ui = ui,
+                storage = storage,
                 customSearchLinks = searchLinks,
                 notificationSettings = notifSettings,
                 itemDownloadSettings = downloadSettings,
@@ -118,6 +122,7 @@ class SettingsBackupManager @Inject constructor(
                 backupData.autoDownload?.let { autoDownloadRepo.setAll(it) }
                 backupData.notification?.let { notificationRepo.setAll(it) }
                 backupData.ui?.let { uiRepo.setAllPreferences(it) }
+                backupData.storage?.let { storageRepo.setAll(it) }
 
                 if (backupData.customSearchLinks.isNotEmpty()) {
                     customSearchLinkDao.clearAll()

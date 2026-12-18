@@ -84,6 +84,12 @@ interface MediaItemDao {
     @Query("DELETE FROM media_items WHERE lastUpdatedAt < :cutoff")
     suspend fun deleteExpiredMediaItems(cutoff: Instant): Int
 
+    @Query("SELECT COUNT(*) FROM media_items")
+    suspend fun getMediaItemCount(): Int
+
+    @Query("DELETE FROM media_items")
+    suspend fun deleteAllMediaItems(): Int
+
     @Query("""
         SELECT DISTINCT dc.simklId, dc.mediaType
         FROM discover_candidates dc

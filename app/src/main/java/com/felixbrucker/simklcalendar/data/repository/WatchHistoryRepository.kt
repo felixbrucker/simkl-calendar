@@ -266,6 +266,7 @@ class WatchHistoryRepository @Inject constructor(
                 val path = item.filePath
                 if (!path.isNullOrBlank()) {
                     File(path).deleteWith(removeEmptyParent = autoPrefs.deleteEmptyParentDirectory)
+                    calendarDao.clearFilePath(item.primaryKey)
                 }
             }
         } catch (e: Exception) {

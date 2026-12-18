@@ -27,6 +27,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import com.felixbrucker.simklcalendar.data.model.SizeUnit
+import com.felixbrucker.simklcalendar.data.repository.StorageManager
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,6 +50,7 @@ class SettingsViewModelTest {
     private val notificationManager: NotificationManager = mockk(relaxed = true)
     private val sentryManager: SentryManager = mockk(relaxed = true)
     private val backupManager: SettingsBackupManager = mockk(relaxed = true)
+    private val storageManager: StorageManager = mockk(relaxed = true)
 
     private val userTokenFlow = MutableStateFlow<UserToken?>(null)
     private val customSearchLinksFlow = MutableStateFlow<List<CustomSearchLink>>(emptyList())
@@ -85,6 +88,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
 
@@ -130,6 +134,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
 
@@ -149,10 +154,10 @@ class SettingsViewModelTest {
         viewModel.removeIgnoreKeyword("Skip1")
         viewModel.updateIgnoreKeywordsOrder(listOf("Skip2", "Skip1"))
 
-        viewModel.updateSingleItemMinSize(200.0, "MB")
-        viewModel.updateSingleItemMaxSize(15.0, "GB")
-        viewModel.updateSeasonMinSize(3.0, "GB")
-        viewModel.updateSeasonMaxSize(50.0, "GB")
+        viewModel.updateSingleItemMinSize(200.0, SizeUnit.MB)
+        viewModel.updateSingleItemMaxSize(15.0, SizeUnit.GB)
+        viewModel.updateSeasonMinSize(3.0, SizeUnit.GB)
+        viewModel.updateSeasonMaxSize(50.0, SizeUnit.GB)
         advanceUntilIdle()
 
         coVerify { autoDownloadRepo.setQuality("1080p") }
@@ -164,10 +169,10 @@ class SettingsViewModelTest {
         coVerify { autoDownloadRepo.setAutoDownloadSeasonUnwatchedAnime(true) }
         coVerify { autoDownloadRepo.setPreferredKeywords(any()) }
         coVerify { autoDownloadRepo.setIgnoreKeywords(any()) }
-        coVerify { autoDownloadRepo.setSingleItemMinSize(200.0, "MB") }
-        coVerify { autoDownloadRepo.setSingleItemMaxSize(15.0, "GB") }
-        coVerify { autoDownloadRepo.setSeasonMinSize(3.0, "GB") }
-        coVerify { autoDownloadRepo.setSeasonMaxSize(50.0, "GB") }
+        coVerify { autoDownloadRepo.setSingleItemMinSize(200.0, SizeUnit.MB) }
+        coVerify { autoDownloadRepo.setSingleItemMaxSize(15.0, SizeUnit.GB) }
+        coVerify { autoDownloadRepo.setSeasonMinSize(3.0, SizeUnit.GB) }
+        coVerify { autoDownloadRepo.setSeasonMaxSize(50.0, SizeUnit.GB) }
     }
 
     @Test
@@ -184,6 +189,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
         val link1 = CustomSearchLink(id = 0L, name = "Link 1", urlTemplate = "https://test.com/{query}", position = 0)
@@ -216,6 +222,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
 
@@ -257,6 +264,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
 
@@ -280,6 +288,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
 
@@ -302,6 +311,7 @@ class SettingsViewModelTest {
             notificationManager = notificationManager,
             sentryManager = sentryManager,
             backupManager = backupManager,
+            storageManager = storageManager,
             appScope = testScope
         )
 

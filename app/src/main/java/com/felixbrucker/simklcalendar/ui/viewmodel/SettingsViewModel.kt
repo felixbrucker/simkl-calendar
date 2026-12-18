@@ -6,6 +6,7 @@ import com.felixbrucker.simklcalendar.data.backup.SettingsBackupManager
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.model.AppBackupData
+import com.felixbrucker.simklcalendar.data.model.SizeUnit
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
@@ -13,7 +14,10 @@ import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
+import com.felixbrucker.simklcalendar.data.preferences.StoragePreferences
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
+import com.felixbrucker.simklcalendar.data.repository.StorageCategoryMetrics
+import com.felixbrucker.simklcalendar.data.repository.StorageManager
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
 import com.felixbrucker.simklcalendar.data.repository.UserRepository
 import com.felixbrucker.simklcalendar.data.sentry.SentryManager
@@ -33,6 +37,12 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 
+data class StorageMetricsUiState(
+    val isLoading: Boolean = false,
+    val metrics: StorageCategoryMetrics? = null,
+    val isBelowRetainSpace: Boolean = false
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userRepository: UserRepository,
@@ -46,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationManager: NotificationManager,
     private val sentryManager: SentryManager,
     private val backupManager: SettingsBackupManager,
+    private val storageManager: StorageManager,
     @ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
 
@@ -60,6 +71,56 @@ class SettingsViewModel @Inject constructor(
 
     val autoDownloadPreferences: StateFlow<AutoDownloadPreferences> = autoDownloadRepo.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AutoDownloadPreferences())
+
+    val storagePreferences: StateFlow<StoragePreferences> = storageManager.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoragePreferences())
+
+    private val _storageMetrics = MutableStateFlow(StorageMetricsUiState())
+    val storageMetrics: StateFlow<StorageMetricsUiState> = _storageMetrics.asStateFlow()
+
+    fun loadStorageMetrics() {
+        viewModelScope.launch {
+            if (_storageMetrics.value.metrics == null) {
+                _storageMetrics.value = _storageMetrics.value.copy(isLoading = true)
+            }
+            val metrics = storageManager.calculateStorageMetrics()
+            val isBelow = storageManager.isBelowRetainSpace()
+            _storageMetrics.value = StorageMetricsUiState(
+                isLoading = false,
+                metrics = metrics,
+                isBelowRetainSpace = isBelow
+            )
+        }
+    }
+
+    fun updateRetainFreeSpace(value: Double, unit: SizeUnit) {
+        viewModelScope.launch {
+            storageManager.setRetainFreeSpace(value, unit)
+            loadStorageMetrics()
+            storageManager.refreshStorageStatus()
+        }
+    }
+
+    fun clearImageCache() {
+        viewModelScope.launch {
+            storageManager.clearImageCache()
+            loadStorageMetrics()
+        }
+    }
+
+    fun clearMediaItemCache() {
+        viewModelScope.launch {
+            storageManager.clearMediaItemCache()
+            loadStorageMetrics()
+        }
+    }
+
+    fun clearAllCaches() {
+        viewModelScope.launch {
+            storageManager.clearAllCaches()
+            loadStorageMetrics()
+        }
+    }
 
     val customSearchLinks: StateFlow<List<CustomSearchLink>> = customSearchLinkRepository.customSearchLinks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -302,25 +363,25 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun updateSingleItemMinSize(value: Double, unit: String) {
+    fun updateSingleItemMinSize(value: Double, unit: SizeUnit) {
         viewModelScope.launch {
             autoDownloadRepo.setSingleItemMinSize(value, unit)
         }
     }
 
-    fun updateSingleItemMaxSize(value: Double, unit: String) {
+    fun updateSingleItemMaxSize(value: Double, unit: SizeUnit) {
         viewModelScope.launch {
             autoDownloadRepo.setSingleItemMaxSize(value, unit)
         }
     }
 
-    fun updateSeasonMinSize(value: Double, unit: String) {
+    fun updateSeasonMinSize(value: Double, unit: SizeUnit) {
         viewModelScope.launch {
             autoDownloadRepo.setSeasonMinSize(value, unit)
         }
     }
 
-    fun updateSeasonMaxSize(value: Double, unit: String) {
+    fun updateSeasonMaxSize(value: Double, unit: SizeUnit) {
         viewModelScope.launch {
             autoDownloadRepo.setSeasonMaxSize(value, unit)
         }

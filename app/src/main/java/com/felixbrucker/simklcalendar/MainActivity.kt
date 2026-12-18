@@ -65,6 +65,7 @@ import java.net.URLDecoder
 import dagger.hilt.android.AndroidEntryPoint
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
+import com.felixbrucker.simklcalendar.data.repository.StorageManager
 import com.felixbrucker.simklcalendar.data.util.OAuthEventHub
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.ui.viewmodel.TrendingViewModel
@@ -94,6 +95,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var downloadRepository: DownloadRepository
+
+    @Inject
+    lateinit var storageManager: StorageManager
 
     private val _pendingReleaseDetailKey = MutableStateFlow<String?>(null)
     val pendingReleaseDetailKey: StateFlow<String?> = _pendingReleaseDetailKey.asStateFlow()
@@ -196,6 +200,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         torrentServiceHelper.refreshServiceStatus()
         downloadRepository.refreshDownloadSubdirectories()
+        storageManager.refreshStorageStatus()
     }
 
     override fun onNewIntent(intent: Intent) {
