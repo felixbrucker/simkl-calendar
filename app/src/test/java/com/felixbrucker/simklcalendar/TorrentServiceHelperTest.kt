@@ -15,29 +15,11 @@ class TorrentServiceHelperTest {
             bytesDownloaded = 1000L,
             totalBytes = 2000L,
             downloadSpeed = 50.0,
-            isCompleted = false,
-            error = null
         )
 
         assertEquals("task_123", progress.taskId)
         assertEquals(1000L, progress.bytesDownloaded)
         assertEquals(2000L, progress.totalBytes)
         assertEquals(50.0, progress.downloadSpeed, 0.001)
-        assertFalse(progress.isCompleted)
-        assertNull(progress.error)
-    }
-
-    @Test
-    fun testDownloadProgressCompleted() {
-        val completed = DownloadProgress(
-            taskId = "task_456",
-            bytesDownloaded = 2000L,
-            totalBytes = 2000L,
-            downloadSpeed = 0.0,
-            isCompleted = true,
-            error = null
-        )
-
-        assertTrue(completed.isCompleted)
     }
 }

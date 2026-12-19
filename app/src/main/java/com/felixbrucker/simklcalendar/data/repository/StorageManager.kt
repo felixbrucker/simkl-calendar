@@ -3,6 +3,7 @@ package com.felixbrucker.simklcalendar.data.repository
 import android.content.Context
 import android.os.Environment
 import android.os.StatFs
+import androidx.compose.runtime.Immutable
 import coil.Coil
 import coil.annotation.ExperimentalCoilApi
 import com.felixbrucker.simklcalendar.data.database.AppDatabase
@@ -69,12 +70,25 @@ data class StorageStateDto(
     }
 }
 
+@Immutable
 data class StorageItemMetrics(
     val sizeBytes: Long,
     val itemCount: Int,
-    val remainingSizeBytes: Long = sizeBytes,
 )
 
+@Immutable
+data class InProgressDownloadsMetrics(
+    val sizeBytes: Long,
+    val itemCount: Int,
+    val totalItemCount: Int,
+    val remainingSizeBytes: Long,
+) {
+    val downloadedBytes: Long get() {
+        return (sizeBytes - remainingSizeBytes).coerceAtLeast(0L)
+    }
+}
+
+@Immutable
 data class StorageCategoryMetrics(
     val totalDeviceBytes: Long,
     val freeDeviceBytes: Long,
@@ -83,8 +97,16 @@ data class StorageCategoryMetrics(
     val imageCache: StorageItemMetrics,
     val mediaItemCache: StorageItemMetrics,
     val downloads: StorageItemMetrics,
-    val inProgressDownloads: StorageItemMetrics
-)
+    val inProgressDownloads: InProgressDownloadsMetrics,
+    val pendingDownloadsSizeBytes: Long,
+) {
+    val hasInProgress: Boolean by lazy {
+        inProgressDownloads.itemCount > 0 ||
+            inProgressDownloads.totalItemCount > 0 ||
+            inProgressDownloads.downloadedBytes > 0L ||
+            pendingDownloadsSizeBytes > 0L
+    }
+}
 
 @Singleton
 class StorageManager @Inject constructor(
@@ -135,23 +157,32 @@ class StorageManager @Inject constructor(
             initialValue = false
         )
 
-    private val inProgressDownloadsMetricsFlow: Flow<StorageItemMetrics> = torrentServiceHelper.downloads
+    private val inProgressDownloadsMetricsFlow: Flow<InProgressDownloadsMetrics> = torrentServiceHelper.downloads
         .map { downloadsMap ->
             var totalSize = 0L
             var remainingSize = 0L
             var itemCount = 0
+            var totalItemCount = 0
             try {
                 for (dl in downloadsMap.values) {
                     val dlTotal = dl.totalBytes.coerceAtLeast(0L)
                     val dlRemaining = (dl.totalBytes - dl.bytesDownloaded).coerceAtLeast(0L)
                     totalSize += dlTotal
                     remainingSize += dlRemaining
-                    itemCount++
+                    if (dl.downloadSpeed > 0) {
+                        itemCount++
+                    }
+                    totalItemCount++
                 }
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Error calculating in-progress downloads metrics")
             }
-            StorageItemMetrics(sizeBytes = totalSize, itemCount = itemCount, remainingSizeBytes = remainingSize)
+            InProgressDownloadsMetrics(
+                sizeBytes = totalSize,
+                itemCount = itemCount,
+                totalItemCount = totalItemCount,
+                remainingSizeBytes = remainingSize
+            )
         }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
@@ -187,21 +218,24 @@ class StorageManager @Inject constructor(
         .flowOn(Dispatchers.IO)
 
     val storageCategoryMetricsFlow: Flow<StorageCategoryMetrics> = combine(
-        _deviceStorageInfoFlow,
+        storageStateFlow,
         _imageCacheMetricsFlow,
         mediaItemDao.getMediaItemCountFlow().distinctUntilChanged(),
         downloadsMetricsFlow,
         inProgressDownloadsMetricsFlow
-    ) { deviceStorage, imageCache, mediaItemCount, downloadsMetrics, inProgressDownloadsMetrics ->
+    ) { storageState, imageCache, mediaItemCount, downloadsMetrics, inProgressDownloadsMetrics ->
         val mediaItemMetrics = StorageItemMetrics(
             sizeBytes = mediaItemCount * AVERAGE_MEDIA_ITEM_BYTES,
             itemCount = mediaItemCount
         )
 
-        val totalDeviceBytes = deviceStorage.totalBytes
-        val freeDeviceBytes = deviceStorage.freeBytes
+        val totalDeviceBytes = storageState.totalBytes
+        val freeDeviceBytes = storageState.freeBytes
 
-        val simklTotalBytes = imageCache.sizeBytes + mediaItemMetrics.sizeBytes + downloadsMetrics.sizeBytes + inProgressDownloadsMetrics.sizeBytes
+        val simklTotalBytes = imageCache.sizeBytes
+            .plus(mediaItemMetrics.sizeBytes)
+            .plus(downloadsMetrics.sizeBytes)
+            .plus(inProgressDownloadsMetrics.downloadedBytes)
         val usedDeviceBytes = (totalDeviceBytes - freeDeviceBytes).coerceAtLeast(0L)
         val otherUsedBytes = (usedDeviceBytes - simklTotalBytes).coerceAtLeast(0L)
 
@@ -213,7 +247,8 @@ class StorageManager @Inject constructor(
             imageCache = imageCache,
             mediaItemCache = mediaItemMetrics,
             downloads = downloadsMetrics,
-            inProgressDownloads = inProgressDownloadsMetrics
+            inProgressDownloads = inProgressDownloadsMetrics,
+            pendingDownloadsSizeBytes = storageState.pendingDownloadsSizeBytes,
         )
     }.flowOn(Dispatchers.IO)
 

@@ -37,8 +37,6 @@ data class DownloadProgress(
     val bytesDownloaded: Long,
     val totalBytes: Long,
     val downloadSpeed: Double,
-    val isCompleted: Boolean = false,
-    val error: String? = null
 )
 
 @Singleton

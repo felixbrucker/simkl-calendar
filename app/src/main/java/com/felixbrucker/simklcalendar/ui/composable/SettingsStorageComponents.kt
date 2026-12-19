@@ -194,12 +194,14 @@ private fun SettingsStorageManagerCard(
                     itemCount = metrics.downloads.itemCount,
                     color = GreenSuccess
                 )
-                if (metrics.inProgressDownloads.itemCount > 0 || metrics.inProgressDownloads.sizeBytes > 0L) {
+                if (metrics.hasInProgress) {
                     SettingsStorageDetailRow(
                         label = "In-progress downloads:",
-                        sizeBytes = metrics.inProgressDownloads.sizeBytes,
+                        sizeBytes = metrics.inProgressDownloads.downloadedBytes,
                         itemCount = metrics.inProgressDownloads.itemCount,
-                        color = InProgressOrange
+                        color = InProgressOrange,
+                        totalSizeBytes = metrics.pendingDownloadsSizeBytes,
+                        totalItemCount = metrics.inProgressDownloads.totalItemCount
                     )
                 }
                 SettingsClearCacheButtonRow(onOpenClearDialog = onOpenClearDialog)
@@ -373,8 +375,7 @@ private fun SettingsDeviceStorageHeaderRow(
 private data class StorageSegment(
     val fraction: Float,
     val sizeBytes: Long,
-    val color: Color,
-    val isStriped: Boolean = false
+    val color: Color
 )
 
 @Composable
@@ -386,14 +387,27 @@ private fun SettingsStorageSegmentedProgressBar(
     val targetImageFraction = (metrics.imageCache.sizeBytes / total).coerceIn(0f, 1f)
     val targetMediaItemFraction = (metrics.mediaItemCache.sizeBytes / total).coerceIn(0f, 1f)
     val targetDownloadsFraction = (metrics.downloads.sizeBytes / total).coerceIn(0f, 1f)
-    val targetInProgressFraction = (metrics.inProgressDownloads.remainingSizeBytes / total).coerceIn(0f, 1f)
+    val targetPendingFraction = (metrics.pendingDownloadsSizeBytes / total).coerceIn(0f, 1f)
+    val targetDownloadedFraction = (metrics.inProgressDownloads.downloadedBytes / total).coerceIn(0f, targetPendingFraction)
 
     val animSpec = tween<Float>(durationMillis = 600, easing = FastOutSlowInEasing)
     val otherFraction by animateFloatAsState(targetValue = targetOtherFraction, animationSpec = animSpec, label = "other_fraction")
     val imageFraction by animateFloatAsState(targetValue = targetImageFraction, animationSpec = animSpec, label = "image_fraction")
     val mediaItemFraction by animateFloatAsState(targetValue = targetMediaItemFraction, animationSpec = animSpec, label = "media_item_fraction")
     val downloadsFraction by animateFloatAsState(targetValue = targetDownloadsFraction, animationSpec = animSpec, label = "downloads_fraction")
-    val inProgressFraction by animateFloatAsState(targetValue = targetInProgressFraction, animationSpec = animSpec, label = "in_progress_fraction")
+    val pendingFraction by animateFloatAsState(targetValue = targetPendingFraction, animationSpec = animSpec, label = "pending_fraction")
+    val downloadedFraction by animateFloatAsState(targetValue = targetDownloadedFraction, animationSpec = animSpec, label = "downloaded_fraction")
+
+    val stripeTransition = rememberInfiniteTransition(label = "stripe_transition")
+    val stripeProgress by stripeTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "stripe_progress"
+    )
 
     Canvas(
         modifier = Modifier
@@ -407,15 +421,7 @@ private fun SettingsStorageSegmentedProgressBar(
         // Background track (free space)
         drawRect(color = OutlineVariant.copy(alpha = 0.3f), size = size)
 
-        val segments = listOf(
-            StorageSegment(otherFraction, metrics.otherUsedBytes, OutlineGrey, isStriped = false),
-            StorageSegment(imageFraction, metrics.imageCache.sizeBytes, ImageCacheBlue, isStriped = false),
-            StorageSegment(mediaItemFraction, metrics.mediaItemCache.sizeBytes, PurpleLight, isStriped = false),
-            StorageSegment(downloadsFraction, metrics.downloads.sizeBytes, GreenSuccess, isStriped = false),
-            StorageSegment(inProgressFraction, metrics.inProgressDownloads.remainingSizeBytes, InProgressOrange, isStriped = true)
-        )
-
-        val totalUsedFraction = (otherFraction + imageFraction + mediaItemFraction + downloadsFraction + inProgressFraction).coerceIn(0f, 1f)
+        val totalUsedFraction = (otherFraction + imageFraction + mediaItemFraction + downloadsFraction + pendingFraction).coerceIn(0f, 1f)
         val totalUsedWidth = width * totalUsedFraction
 
         if (totalUsedWidth > 0f) {
@@ -430,7 +436,15 @@ private fun SettingsStorageSegmentedProgressBar(
             clipPath(filledPath) {
                 var startX = 0f
                 val minSegmentWidth = 2.dp.toPx()
-                for (segment in segments) {
+
+                val solidSegments = listOf(
+                    StorageSegment(otherFraction, metrics.otherUsedBytes, OutlineGrey),
+                    StorageSegment(imageFraction, metrics.imageCache.sizeBytes, ImageCacheBlue),
+                    StorageSegment(mediaItemFraction, metrics.mediaItemCache.sizeBytes, PurpleLight),
+                    StorageSegment(downloadsFraction, metrics.downloads.sizeBytes, GreenSuccess)
+                )
+
+                for (segment in solidSegments) {
                     if (segment.sizeBytes > 0L) {
                         val calculatedWidth = width * segment.fraction
                         val segWidth = calculatedWidth.coerceAtLeast(minSegmentWidth)
@@ -441,18 +455,46 @@ private fun SettingsStorageSegmentedProgressBar(
                                 topLeft = Offset(startX, 0f),
                                 size = Size(drawWidth, height)
                             )
-                            if (segment.isStriped) {
+                            startX += drawWidth
+                        }
+                    }
+                }
+
+                if (metrics.pendingDownloadsSizeBytes > 0L) {
+                    val calculatedPendingWidth = width * pendingFraction
+                    val pendingSegWidth = calculatedPendingWidth.coerceAtLeast(minSegmentWidth)
+                    val drawPendingWidth = pendingSegWidth.coerceAtMost(width - startX)
+
+                    if (drawPendingWidth > 0f) {
+                        drawRect(
+                            color = InProgressOrange.copy(alpha = 0.3f),
+                            topLeft = Offset(startX, 0f),
+                            size = Size(drawPendingWidth, height)
+                        )
+
+                        if (metrics.inProgressDownloads.downloadedBytes > 0L) {
+                            val calculatedDownloadedWidth = width * downloadedFraction
+                            val drawDownloadedWidth = calculatedDownloadedWidth.coerceAtMost(drawPendingWidth)
+
+                            if (drawDownloadedWidth > 0f) {
+                                drawRect(
+                                    color = InProgressOrange,
+                                    topLeft = Offset(startX, 0f),
+                                    size = Size(drawDownloadedWidth, height)
+                                )
+
                                 clipRect(
                                     left = startX,
                                     top = 0f,
-                                    right = startX + drawWidth,
+                                    right = startX + drawDownloadedWidth,
                                     bottom = height
                                 ) {
-                                    val stripeColor = Color.White.copy(alpha = 0.35f)
-                                    val stripeWidth = 3f
-                                    val stripeSpacing = 8f
-                                    var x = -height
-                                    while (x < drawWidth + height) {
+                                    val stripeColor = Color.White.copy(alpha = 0.7f)
+                                    val stripeWidth = 2.dp.toPx()
+                                    val stripeSpacing = 5.dp.toPx()
+                                    val stripeOffset = stripeProgress * stripeSpacing
+                                    var x = -height + stripeOffset
+                                    while (x < drawDownloadedWidth + height) {
                                         drawLine(
                                             color = stripeColor,
                                             start = Offset(startX + x, height),
@@ -463,7 +505,6 @@ private fun SettingsStorageSegmentedProgressBar(
                                     }
                                 }
                             }
-                            startX += drawWidth
                         }
                     }
                 }
@@ -515,7 +556,9 @@ private fun SettingsStorageDetailRow(
     sizeBytes: Long,
     itemCount: Int,
     color: Color,
-    isEstimated: Boolean = false
+    isEstimated: Boolean = false,
+    totalSizeBytes: Long? = null,
+    totalItemCount: Int? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -530,7 +573,17 @@ private fun SettingsStorageDetailRow(
             Text(text = label, fontSize = 13.sp, color = TextPrimary)
         }
         val formattedSize = if (isEstimated) "~${sizeBytes.formatBytes()}" else sizeBytes.formatBytes()
-        val textRight = "$formattedSize • $itemCount items"
+        val sizeText = if (totalSizeBytes != null) {
+            "$formattedSize / ${totalSizeBytes.formatBytes()}"
+        } else {
+            formattedSize
+        }
+        val itemsText = if (totalItemCount != null) {
+            "$itemCount / $totalItemCount items"
+        } else {
+            "$itemCount items"
+        }
+        val textRight = "$sizeText • $itemsText"
         Text(text = textRight, fontSize = 13.sp, color = TextSubtle)
     }
 }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
@@ -136,5 +137,30 @@ class RepositoryAdditionalCoverageTest {
                 )
             )
         }
+    }
+
+    @Test
+    fun testStorageCategoryMetricsPendingCalculations() {
+        val inProgress = InProgressDownloadsMetrics(
+            sizeBytes = 1_000_000_000L,
+            itemCount = 1,
+            totalItemCount = 2,
+            remainingSizeBytes = 600_000_000L
+        )
+        val metrics = StorageCategoryMetrics(
+            totalDeviceBytes = 100_000_000_000L,
+            freeDeviceBytes = 50_000_000_000L,
+            otherUsedBytes = 40_000_000_000L,
+            simklTotalBytes = 500_000_000L,
+            imageCache = StorageItemMetrics(50_000_000L, 5),
+            mediaItemCache = StorageItemMetrics(50_000_000L, 5),
+            downloads = StorageItemMetrics(0L, 0),
+            inProgressDownloads = inProgress,
+            pendingDownloadsSizeBytes = 2_000_000_000L
+        )
+
+        assertEquals(400_000_000L, inProgress.downloadedBytes)
+        assertEquals(2_000_000_000L, metrics.pendingDownloadsSizeBytes)
+        assertTrue(metrics.hasInProgress)
     }
 }
