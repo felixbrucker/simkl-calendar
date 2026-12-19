@@ -30,6 +30,7 @@ fun String.unescapeHtml(): String {
 private val INVALID_CHARACTERS_FOR_PATH = listOf(
     ":",
     "|",
+    "\"",
 )
 
 private val MULTIPLE_WHITESPACES_REGEX = Regex("\\s+")
