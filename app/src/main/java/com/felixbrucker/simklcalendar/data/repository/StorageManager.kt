@@ -144,11 +144,9 @@ class StorageManager @Inject constructor(
                 for (dl in downloadsMap.values) {
                     val dlTotal = dl.totalBytes.coerceAtLeast(0L)
                     val dlRemaining = (dl.totalBytes - dl.bytesDownloaded).coerceAtLeast(0L)
-                    if (dlTotal > 0L) {
-                        totalSize += dlTotal
-                        remainingSize += dlRemaining
-                        itemCount++
-                    }
+                    totalSize += dlTotal
+                    remainingSize += dlRemaining
+                    itemCount++
                 }
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Error calculating in-progress downloads metrics")
