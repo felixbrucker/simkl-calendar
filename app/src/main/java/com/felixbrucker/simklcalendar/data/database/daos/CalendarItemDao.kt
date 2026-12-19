@@ -272,34 +272,67 @@ interface CalendarItemDao {
         performUpdateSeasonMediaStatus(simklId, season, status, now)
     }
 
-    @Query("UPDATE local_item_state SET mediaStatus = :status, downloadTaskId = :taskId WHERE primaryKey = :primaryKey")
-    suspend fun performUpdateDownloadTaskId(primaryKey: String, taskId: String?, status: MediaStatus)
+    @Query("""
+        UPDATE local_item_state 
+        SET mediaStatus = :status, 
+            downloadTaskId = :taskId, 
+            downloadTaskSize = CASE WHEN :taskId IS NULL THEN NULL ELSE :taskSize END 
+        WHERE primaryKey = :primaryKey
+    """)
+    suspend fun performUpdateDownloadTaskId(
+        primaryKey: String,
+        taskId: String?,
+        status: MediaStatus,
+        taskSize: Long? = null
+    )
 
     @Transaction
-    suspend fun updateDownloadTaskId(primaryKey: String, taskId: String?, status: MediaStatus) {
+    suspend fun updateDownloadTaskId(
+        primaryKey: String,
+        taskId: String?,
+        status: MediaStatus,
+        taskSize: Long? = null
+    ) {
         ensureLocalStateExists(primaryKey)
-        performUpdateDownloadTaskId(primaryKey, taskId, status)
+        performUpdateDownloadTaskId(primaryKey, taskId, status, taskSize)
     }
 
     @Query("""
         UPDATE local_item_state
-        SET mediaStatus = :status, downloadTaskId = :taskId
+        SET mediaStatus = :status, 
+            downloadTaskId = :taskId,
+            downloadTaskSize = CASE WHEN :taskId IS NULL THEN NULL ELSE :taskSize END
         WHERE primaryKey IN (
             SELECT primaryKey FROM calendar_items 
             WHERE simklId = :simklId AND season = :season
         )
     """)
-    suspend fun performUpdateSeasonDownloadTaskId(simklId: Int, season: Int, taskId: String?, status: MediaStatus)
+    suspend fun performUpdateSeasonDownloadTaskId(
+        simklId: Int,
+        season: Int,
+        taskId: String?,
+        status: MediaStatus,
+        taskSize: Long? = null
+    )
 
     @Transaction
-    suspend fun updateSeasonDownloadTaskId(simklId: Int, season: Int, taskId: String?, status: MediaStatus) {
+    suspend fun updateSeasonDownloadTaskId(
+        simklId: Int,
+        season: Int,
+        taskId: String?,
+        status: MediaStatus,
+        taskSize: Long? = null
+    ) {
         ensureLocalStatesExistForSeason(simklId, season)
-        performUpdateSeasonDownloadTaskId(simklId, season, taskId, status)
+        performUpdateSeasonDownloadTaskId(simklId, season, taskId, status, taskSize)
     }
 
     @Query("""
         UPDATE local_item_state 
-        SET mediaStatus = :status, downloadTaskId = :taskId, filePath = :filePath 
+        SET mediaStatus = :status, 
+            downloadTaskId = :taskId, 
+            downloadTaskSize = CASE WHEN :taskId IS NULL THEN NULL ELSE downloadTaskSize END, 
+            filePath = :filePath 
         WHERE primaryKey = :primaryKey
     """)
     suspend fun performUpdateDownloadCompleted(
@@ -320,8 +353,19 @@ interface CalendarItemDao {
         performUpdateDownloadCompleted(primaryKey, taskId, status, filePath)
     }
 
+    @Query("""
+        SELECT COALESCE(SUM(task_size), 0) FROM (
+            SELECT DISTINCT downloadTaskId, downloadTaskSize AS task_size
+            FROM local_item_state
+            WHERE mediaStatus = 'DOWNLOADING'
+              AND downloadTaskId IS NOT NULL
+              AND downloadTaskSize IS NOT NULL
+        )
+    """)
+    fun getPendingDownloadsTotalSizeFlow(): Flow<Long>
+
     @Query("SELECT primaryKey, filePath FROM local_item_state WHERE filePath IS NOT NULL")
-    suspend fun getDownloadedItemFilePaths(): List<PrimaryKeyAndFilePath>
+    fun getDownloadedItemFilePathsFlow(): Flow<List<PrimaryKeyAndFilePath>>
 
     @Query("SELECT COUNT(filePath) FROM local_item_state WHERE filePath IS NOT NULL")
     fun getNumberOfDownloadedItemsFlow(): Flow<Int>

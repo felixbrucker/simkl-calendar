@@ -85,7 +85,7 @@ interface MediaItemDao {
     suspend fun deleteExpiredMediaItems(cutoff: Instant): Int
 
     @Query("SELECT COUNT(*) FROM media_items")
-    suspend fun getMediaItemCount(): Int
+    fun getMediaItemCountFlow(): Flow<Int>
 
     @Query("DELETE FROM media_items")
     suspend fun deleteAllMediaItems(): Int

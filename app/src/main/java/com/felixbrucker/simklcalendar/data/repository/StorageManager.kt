@@ -18,26 +18,61 @@ import com.felixbrucker.simklcalendar.worker.AutoDownloadWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+
+data class DeviceStorageInfo(
+    val freeBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+) {
+    fun toStorageState(): StorageStateDto {
+        return StorageStateDto(
+            freeBytes = freeBytes,
+            totalBytes = totalBytes,
+        )
+    }
+}
+
+data class StorageStateDto(
+    val freeBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val retainFreeSizeBytes: Long = 0L,
+    val pendingDownloadsSizeBytes: Long = 0L,
+) {
+    val effectiveFreeSizeBytes: Long
+        get() = (freeBytes - pendingDownloadsSizeBytes).coerceAtLeast(0L)
+
+    val isBelowRetainSpace: Boolean
+        get() = effectiveFreeSizeBytes < retainFreeSizeBytes
+
+    fun isSpaceBelowThresholdAfterDownload(torrentSizeBytes: Long): Boolean {
+        return (effectiveFreeSizeBytes - torrentSizeBytes) < retainFreeSizeBytes
+    }
+}
 
 data class StorageItemMetrics(
     val sizeBytes: Long,
     val itemCount: Int,
-    val remainingSizeBytes: Long = sizeBytes
+    val remainingSizeBytes: Long = sizeBytes,
 )
 
 data class StorageCategoryMetrics(
@@ -57,7 +92,7 @@ class StorageManager @Inject constructor(
     private val storageRepo: StorageRepository,
     private val mediaItemDao: MediaItemDao,
     private val calendarDao: CalendarItemDao,
-    private val torrentServiceHelper: TorrentServiceHelper,
+    torrentServiceHelper: TorrentServiceHelper,
     private val appDatabase: AppDatabase,
     @ApplicationScope private val appScope: CoroutineScope
 ) {
@@ -72,17 +107,143 @@ class StorageManager @Inject constructor(
         storageRepo.setRetainFreeSpace(value, unit)
     }
 
-    private val _isBelowRetainSpaceFlow = MutableStateFlow(false)
-    val isBelowRetainSpaceFlow: StateFlow<Boolean> = _isBelowRetainSpaceFlow.asStateFlow()
+    private val _deviceStorageInfoFlow = MutableStateFlow(readLiveDeviceStorageInfo())
+    private val _imageCacheMetricsFlow = MutableStateFlow(calculateImageCacheMetrics())
+
+    val storageStateFlow: StateFlow<StorageStateDto> = combine(
+        _deviceStorageInfoFlow,
+        storageRepo.preferencesFlow.map { it.retainFreeSizeBytes }.distinctUntilChanged(),
+        calendarDao.getPendingDownloadsTotalSizeFlow().distinctUntilChanged()
+    ) { deviceStorage, retainFreeSizeBytes, pendingDownloadsSize ->
+        StorageStateDto(
+            freeBytes = deviceStorage.freeBytes,
+            totalBytes = deviceStorage.totalBytes,
+            retainFreeSizeBytes = retainFreeSizeBytes,
+            pendingDownloadsSizeBytes = pendingDownloadsSize
+        )
+    }.stateIn(
+        scope = appScope,
+        started = SharingStarted.Eagerly,
+        initialValue = _deviceStorageInfoFlow.value.toStorageState()
+    )
+
+    val isBelowRetainSpaceFlow: StateFlow<Boolean> = storageStateFlow
+        .map { it.isBelowRetainSpace }
+        .stateIn(
+            scope = appScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
+    private val inProgressDownloadsMetricsFlow: Flow<StorageItemMetrics> = torrentServiceHelper.downloads
+        .map { downloadsMap ->
+            var totalSize = 0L
+            var remainingSize = 0L
+            var itemCount = 0
+            try {
+                for (dl in downloadsMap.values) {
+                    val dlTotal = dl.totalBytes.coerceAtLeast(0L)
+                    val dlRemaining = (dl.totalBytes - dl.bytesDownloaded).coerceAtLeast(0L)
+                    if (dlTotal > 0L) {
+                        totalSize += dlTotal
+                        remainingSize += dlRemaining
+                        itemCount++
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Error calculating in-progress downloads metrics")
+            }
+            StorageItemMetrics(sizeBytes = totalSize, itemCount = itemCount, remainingSizeBytes = remainingSize)
+        }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    private val downloadsMetricsFlow: Flow<StorageItemMetrics> = calendarDao.getDownloadedItemFilePathsFlow()
+        .distinctUntilChanged()
+        .map { itemsWithFilePath ->
+            var totalSize = 0L
+            var itemCount = 0
+            val missingKeys = mutableListOf<String>()
+            val missingPaths = mutableListOf<String>()
+            try {
+                for (item in itemsWithFilePath) {
+                    val file = File(item.filePath)
+                    if (file.exists() && file.isFile) {
+                        totalSize += file.length()
+                        itemCount++
+                    } else {
+                        missingKeys.add(item.primaryKey)
+                        missingPaths.add(item.filePath)
+                    }
+                }
+                if (missingKeys.isNotEmpty()) {
+                    calendarDao.clearFilePaths(missingKeys)
+                    Timber.tag(TAG).i("Unset ${missingKeys.size} stale filePaths where files no longer exist: $missingPaths")
+                }
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Error calculating downloads metrics")
+            }
+            StorageItemMetrics(totalSize, itemCount)
+        }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    val storageCategoryMetricsFlow: Flow<StorageCategoryMetrics> = combine(
+        _deviceStorageInfoFlow,
+        _imageCacheMetricsFlow,
+        mediaItemDao.getMediaItemCountFlow().distinctUntilChanged(),
+        downloadsMetricsFlow,
+        inProgressDownloadsMetricsFlow
+    ) { deviceStorage, imageCache, mediaItemCount, downloadsMetrics, inProgressDownloadsMetrics ->
+        val mediaItemMetrics = StorageItemMetrics(
+            sizeBytes = mediaItemCount * AVERAGE_MEDIA_ITEM_BYTES,
+            itemCount = mediaItemCount
+        )
+
+        val totalDeviceBytes = deviceStorage.totalBytes
+        val freeDeviceBytes = deviceStorage.freeBytes
+
+        val simklTotalBytes = imageCache.sizeBytes + mediaItemMetrics.sizeBytes + downloadsMetrics.sizeBytes + inProgressDownloadsMetrics.sizeBytes
+        val usedDeviceBytes = (totalDeviceBytes - freeDeviceBytes).coerceAtLeast(0L)
+        val otherUsedBytes = (usedDeviceBytes - simklTotalBytes).coerceAtLeast(0L)
+
+        StorageCategoryMetrics(
+            totalDeviceBytes = totalDeviceBytes,
+            freeDeviceBytes = freeDeviceBytes,
+            otherUsedBytes = otherUsedBytes,
+            simklTotalBytes = simklTotalBytes,
+            imageCache = imageCache,
+            mediaItemCache = mediaItemMetrics,
+            downloads = downloadsMetrics,
+            inProgressDownloads = inProgressDownloadsMetrics
+        )
+    }.flowOn(Dispatchers.IO)
 
     init {
-        refreshStorageStatus()
-        startStorageStatusRefreshFlow()
+        observeSpaceRecovery()
+        startDeviceStorageInfoRefreshFlow()
+        startPeriodicDeviceStorageInfoRefreshFlow()
+    }
+
+    private fun observeSpaceRecovery() {
+        appScope.launch(Dispatchers.IO) {
+            isBelowRetainSpaceFlow
+                .scan(false to false) { accum, current -> accum.second to current }
+                .collect { (wasBelow, isBelow) ->
+                    if (wasBelow && !isBelow) {
+                        val wantedItems = calendarDao.getWantedCalendarItems().first()
+                        if (wantedItems.isNotEmpty()) {
+                            Timber.tag(TAG).i("Space recovered above retain threshold. Triggering auto-download search.")
+                            AutoDownloadWorker.enqueueImmediateSearch(context)
+                        }
+                    }
+                }
+        }
     }
 
     // Trigger a refresh when a download finished, a downloaded file gets removed and every 30
     // seconds while there are active downloads running.
-    private fun startStorageStatusRefreshFlow() {
+    private fun startDeviceStorageInfoRefreshFlow() {
         appScope.launch(Dispatchers.IO) {
             combine(
                 calendarDao.getDownloadingCalendarItemsFlow()
@@ -95,63 +256,35 @@ class StorageManager @Inject constructor(
             }
                 .distinctUntilChanged()
                 .pollWhile(30.seconds) { (hasDownloadingItems, _) -> hasDownloadingItems }
-                .collect { refreshStorageStatus() }
+                .collect { refreshDeviceStorageInfo() }
         }
     }
 
-    fun refreshStorageStatus() {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val below = isBelowRetainSpace()
-                val wasBelow = _isBelowRetainSpaceFlow.value
-                _isBelowRetainSpaceFlow.value = below
-
-                if (wasBelow && !below) {
-                    val wantedItems = calendarDao.getWantedCalendarItems().first()
-                    if (wantedItems.isNotEmpty()) {
-                        Timber.tag(TAG).i("Space recovered above retain threshold. Triggering auto-download search.")
-                        AutoDownloadWorker.enqueueImmediateSearch(context)
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Error refreshing storage status")
+    private fun startPeriodicDeviceStorageInfoRefreshFlow() {
+        appScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                delay(10.minutes)
+                refreshDeviceStorageInfo()
             }
         }
     }
 
-    suspend fun isBelowRetainSpace(): Boolean = withContext(Dispatchers.IO) {
-        val prefs = storageRepo.preferencesFlow.first()
-        getEffectiveFreeSizeBytes() < prefs.retainFreeSizeBytes
+    fun refreshDeviceStorageInfo() {
+        CoroutineScope(Dispatchers.IO).launch {
+            _deviceStorageInfoFlow.value = readLiveDeviceStorageInfoAsync()
+        }
     }
 
-    suspend fun isSpaceBelowThresholdAfterDownload(torrentSizeBytes: Long): Boolean = withContext(Dispatchers.IO) {
-        val prefs = storageRepo.preferencesFlow.first()
-        (getEffectiveFreeSizeBytes() - torrentSizeBytes) < prefs.retainFreeSizeBytes
-    }
+    fun isBelowRetainSpace(): Boolean = storageStateFlow.value.isBelowRetainSpace
 
-    suspend fun calculateStorageMetrics(): StorageCategoryMetrics = withContext(Dispatchers.IO) {
-        val totalDeviceBytes = getLiveTotalSizeBytes()
-        val freeDeviceBytes = getLiveFreeSizeBytes()
+    fun isSpaceBelowThresholdAfterDownload(torrentSizeBytes: Long): Boolean =
+        storageStateFlow.value.isSpaceBelowThresholdAfterDownload(torrentSizeBytes)
 
-        val imageCacheMetrics = calculateImageCacheMetrics()
-        val mediaItemMetrics = calculateMediaItemCacheMetrics()
-        val downloadsMetrics = calculateDownloadsMetrics()
-        val inProgressDownloadsMetrics = calculateInProgressDownloadsMetrics()
-
-        val simklTotalBytes = imageCacheMetrics.sizeBytes + mediaItemMetrics.sizeBytes + downloadsMetrics.sizeBytes + inProgressDownloadsMetrics.sizeBytes
-        val usedDeviceBytes = (totalDeviceBytes - freeDeviceBytes).coerceAtLeast(0L)
-        val otherUsedBytes = (usedDeviceBytes - simklTotalBytes).coerceAtLeast(0L)
-
-        StorageCategoryMetrics(
-            totalDeviceBytes = totalDeviceBytes,
-            freeDeviceBytes = freeDeviceBytes,
-            otherUsedBytes = otherUsedBytes,
-            simklTotalBytes = simklTotalBytes,
-            imageCache = imageCacheMetrics,
-            mediaItemCache = mediaItemMetrics,
-            downloads = downloadsMetrics,
-            inProgressDownloads = inProgressDownloadsMetrics
-        )
+    fun refreshStorageMetrics() {
+        CoroutineScope(Dispatchers.IO).launch {
+            _imageCacheMetricsFlow.value = calculateImageCacheMetricsAsync()
+            refreshDeviceStorageInfo()
+        }
     }
 
     @OptIn(ExperimentalCoilApi::class)
@@ -168,7 +301,7 @@ class StorageManager @Inject constructor(
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error clearing image cache")
         }
-        refreshStorageStatus()
+        refreshStorageMetrics()
     }
 
     suspend fun clearMediaItemCache(): Unit = withContext(Dispatchers.IO) {
@@ -181,7 +314,7 @@ class StorageManager @Inject constructor(
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error clearing media item cache")
         }
-        refreshStorageStatus()
+        refreshDeviceStorageInfo()
     }
 
     suspend fun clearAllCaches(): Unit = withContext(Dispatchers.IO) {
@@ -189,40 +322,21 @@ class StorageManager @Inject constructor(
         clearMediaItemCache()
     }
 
-    private fun getLiveFreeSizeBytes(): Long {
+    private fun readLiveDeviceStorageInfo(): DeviceStorageInfo {
         return try {
             val stat = StatFs(Environment.getDataDirectory().path)
-            stat.availableBytes
+            DeviceStorageInfo(
+                freeBytes = stat.availableBytes,
+                totalBytes = stat.totalBytes
+            )
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error reading live free space")
-            0L
+            Timber.tag(TAG).e(e, "Error reading live device storage info")
+            DeviceStorageInfo(freeBytes = 0L, totalBytes = 0L)
         }
     }
 
-    private fun getLiveTotalSizeBytes(): Long {
-        return try {
-            val stat = StatFs(Environment.getDataDirectory().path)
-            stat.totalBytes
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error reading live total space")
-            0L
-        }
-    }
-
-    private suspend fun getInProgressDownloadSizeBytes(): Long = withContext(Dispatchers.IO) {
-        try {
-            val downloadsMap = torrentServiceHelper.downloads.value
-            downloadsMap.values.sumOf { dl ->
-                dl.totalBytes.coerceAtLeast(0L)
-            }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error calculating in-progress download size")
-            0L
-        }
-    }
-
-    private suspend fun getEffectiveFreeSizeBytes(): Long = withContext(Dispatchers.IO) {
-        (getLiveFreeSizeBytes() - getInProgressDownloadSizeBytes()).coerceAtLeast(0L)
+    private suspend fun readLiveDeviceStorageInfoAsync(): DeviceStorageInfo = withContext(Dispatchers.IO) {
+        readLiveDeviceStorageInfo()
     }
 
     private fun calculateImageCacheMetrics(): StorageItemMetrics {
@@ -242,63 +356,7 @@ class StorageManager @Inject constructor(
         return StorageItemMetrics(totalSize, itemCount)
     }
 
-    private suspend fun calculateMediaItemCacheMetrics(): StorageItemMetrics {
-        var totalSize = 0L
-        var itemCount = 0
-        try {
-            itemCount = mediaItemDao.getMediaItemCount()
-            totalSize = itemCount * AVERAGE_MEDIA_ITEM_BYTES
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error calculating media item cache metrics")
-        }
-        return StorageItemMetrics(totalSize, itemCount)
-    }
-
-    private suspend fun calculateDownloadsMetrics(): StorageItemMetrics {
-        var totalSize = 0L
-        var itemCount = 0
-        val missingKeys = mutableListOf<String>()
-        val missingPaths = mutableListOf<String>()
-        try {
-            val itemsWithFilePath = calendarDao.getDownloadedItemFilePaths()
-            for (item in itemsWithFilePath) {
-                val file = File(item.filePath)
-                if (file.exists() && file.isFile) {
-                    totalSize += file.length()
-                    itemCount++
-                } else {
-                    missingKeys.add(item.primaryKey)
-                    missingPaths.add(item.filePath)
-                }
-            }
-            if (missingKeys.isNotEmpty()) {
-                calendarDao.clearFilePaths(missingKeys)
-                Timber.tag(TAG).i("Unset ${missingKeys.size} stale filePaths where files no longer exist: $missingPaths")
-            }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error calculating downloads metrics")
-        }
-        return StorageItemMetrics(totalSize, itemCount)
-    }
-
-    private fun calculateInProgressDownloadsMetrics(): StorageItemMetrics {
-        var totalSize = 0L
-        var remainingSize = 0L
-        var itemCount = 0
-        try {
-            val inProgressDownloads = torrentServiceHelper.downloads.value.values
-            for (dl in inProgressDownloads) {
-                val dlTotal = dl.totalBytes.coerceAtLeast(0L)
-                val dlRemaining = (dl.totalBytes - dl.bytesDownloaded).coerceAtLeast(0L)
-                if (dlTotal > 0L) {
-                    totalSize += dlTotal
-                    remainingSize += dlRemaining
-                    itemCount++
-                }
-            }
-        } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Error calculating in-progress downloads metrics")
-        }
-        return StorageItemMetrics(sizeBytes = totalSize, itemCount = itemCount, remainingSizeBytes = remainingSize)
+    private suspend fun calculateImageCacheMetricsAsync(): StorageItemMetrics = withContext(Dispatchers.IO) {
+        calculateImageCacheMetrics()
     }
 }

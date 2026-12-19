@@ -26,5 +26,6 @@ data class LocalItemState(
     @PrimaryKey val primaryKey: String, // Reference to CalendarItem.primaryKey
     @ColumnInfo(defaultValue = "NOT_AIRED_YET") val mediaStatus: MediaStatus = MediaStatus.NOT_AIRED_YET,
     val downloadTaskId: String? = null,
-    val filePath: String? = null
+    val filePath: String? = null,
+    val downloadTaskSize: Long? = null,
 )

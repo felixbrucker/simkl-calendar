@@ -114,7 +114,7 @@ class DownloadRepository @Inject constructor(
         )
 
         result.onSuccess { taskId ->
-            calendarDao.updateDownloadTaskId(item.primaryKey, taskId, MediaStatus.DOWNLOADING)
+            calendarDao.updateDownloadTaskId(item.primaryKey, taskId, MediaStatus.DOWNLOADING, resultItem.sizeInBytes)
         }
 
         result
@@ -147,7 +147,7 @@ class DownloadRepository @Inject constructor(
         )
 
         result.onSuccess { taskId ->
-            calendarDao.updateSeasonDownloadTaskId(simklId, season, taskId, MediaStatus.DOWNLOADING)
+            calendarDao.updateSeasonDownloadTaskId(simklId, season, taskId, MediaStatus.DOWNLOADING, resultItem.sizeInBytes)
         }
 
         result

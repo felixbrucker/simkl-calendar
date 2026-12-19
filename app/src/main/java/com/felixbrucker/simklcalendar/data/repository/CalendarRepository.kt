@@ -16,6 +16,7 @@ import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.util.MediaStatusResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -93,8 +94,13 @@ class CalendarRepository @Inject constructor(
         calendarDao.updateSeasonMediaStatus(simklId, season, status, Instant.now())
     }
 
-    suspend fun updateDownloadTaskId(primaryKey: String, taskId: String?, status: MediaStatus) = withContext(Dispatchers.IO) {
-        calendarDao.updateDownloadTaskId(primaryKey, taskId, status)
+    suspend fun updateDownloadTaskId(
+        primaryKey: String,
+        taskId: String?,
+        status: MediaStatus,
+        taskSize: Long? = null
+    ) = withContext(Dispatchers.IO) {
+        calendarDao.updateDownloadTaskId(primaryKey, taskId, status, taskSize)
     }
 
     suspend fun updateDownloadCompleted(primaryKey: String, taskId: String?, status: MediaStatus, filePath: String?) = withContext(Dispatchers.IO) {

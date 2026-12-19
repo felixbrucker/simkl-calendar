@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         torrentServiceHelper.refreshServiceStatus()
         downloadRepository.refreshDownloadSubdirectories()
-        storageManager.refreshStorageStatus()
+        storageManager.refreshDeviceStorageInfo()
     }
 
     override fun onNewIntent(intent: Intent) {

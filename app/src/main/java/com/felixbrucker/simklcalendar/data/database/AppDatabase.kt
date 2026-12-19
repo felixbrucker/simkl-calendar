@@ -68,7 +68,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
     views = [
         DiscoverCandidate::class,
     ],
-    version = 51,
+    version = 52,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 7, to = 8),
@@ -110,6 +110,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.WatchlistItem
         AutoMigration(from = 48, to = 49),
         AutoMigration(from = 49, to = 50),
         AutoMigration(from = 50, to = 51),
+        AutoMigration(from = 51, to = 52),
     ]
 )
 @TypeConverters(Converters::class)

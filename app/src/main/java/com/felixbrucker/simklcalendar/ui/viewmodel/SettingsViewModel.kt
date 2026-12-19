@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -75,50 +76,49 @@ class SettingsViewModel @Inject constructor(
     val storagePreferences: StateFlow<StoragePreferences> = storageManager.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoragePreferences())
 
-    private val _storageMetrics = MutableStateFlow(StorageMetricsUiState())
-    val storageMetrics: StateFlow<StorageMetricsUiState> = _storageMetrics.asStateFlow()
+    val storageMetrics: StateFlow<StorageMetricsUiState> = combine(
+        storageManager.storageCategoryMetricsFlow,
+        storageManager.isBelowRetainSpaceFlow
+    ) { metrics, isBelow ->
+        StorageMetricsUiState(
+            isLoading = false,
+            metrics = metrics,
+            isBelowRetainSpace = isBelow
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = StorageMetricsUiState(isLoading = true)
+    )
 
-    fun loadStorageMetrics() {
-        viewModelScope.launch {
-            if (_storageMetrics.value.metrics == null) {
-                _storageMetrics.value = _storageMetrics.value.copy(isLoading = true)
-            }
-            val metrics = storageManager.calculateStorageMetrics()
-            val isBelow = storageManager.isBelowRetainSpace()
-            _storageMetrics.value = StorageMetricsUiState(
-                isLoading = false,
-                metrics = metrics,
-                isBelowRetainSpace = isBelow
-            )
-        }
+    fun refreshStorageMetrics() {
+        storageManager.refreshStorageMetrics()
     }
 
     fun updateRetainFreeSpace(value: Double, unit: SizeUnit) {
         viewModelScope.launch {
             storageManager.setRetainFreeSpace(value, unit)
-            loadStorageMetrics()
-            storageManager.refreshStorageStatus()
         }
     }
 
     fun clearImageCache() {
         viewModelScope.launch {
             storageManager.clearImageCache()
-            loadStorageMetrics()
+            refreshStorageMetrics()
         }
     }
 
     fun clearMediaItemCache() {
         viewModelScope.launch {
             storageManager.clearMediaItemCache()
-            loadStorageMetrics()
+            refreshStorageMetrics()
         }
     }
 
     fun clearAllCaches() {
         viewModelScope.launch {
             storageManager.clearAllCaches()
-            loadStorageMetrics()
+            refreshStorageMetrics()
         }
     }
 
