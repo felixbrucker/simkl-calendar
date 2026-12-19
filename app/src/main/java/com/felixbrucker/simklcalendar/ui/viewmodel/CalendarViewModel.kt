@@ -48,8 +48,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +64,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import timber.log.Timber
 
 enum class TableSortField {
     NAME,
@@ -111,8 +108,8 @@ class CalendarViewModel @Inject constructor(
     notificationRepo: NotificationRepository,
     private val uiRepo: UiRepository,
     appSettingsRepo: AppSettingsRepository,
-    private val torrentServiceHelper: TorrentServiceHelper,
-    private val storageManager: StorageManager,
+    torrentServiceHelper: TorrentServiceHelper,
+    storageManager: StorageManager,
     defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
@@ -138,7 +135,6 @@ class CalendarViewModel @Inject constructor(
     val torrentDownloads: StateFlow<Map<String, DownloadProgress>> = torrentServiceHelper.downloads
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val isTorrentServiceBound: StateFlow<Boolean> = torrentServiceHelper.isBound
     val isTorrentServiceInstalled: StateFlow<Boolean> = torrentServiceHelper.isInstalled
     val hasWantedCalendarItems: StateFlow<Boolean> = calendarRepository.wantedCalendarItems
         .map { it.isNotEmpty() }
@@ -163,10 +159,6 @@ class CalendarViewModel @Inject constructor(
     val viewMode: StateFlow<ViewMode> = uiPreferences
         .map { it.viewMode }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ViewMode.CALENDAR)
-
-    private var pollingJob: Job? = null
-    private val downloadingItems = calendarRepository.downloadingCalendarItems
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun setViewMode(mode: ViewMode) {
         viewModelScope.launch {
@@ -707,17 +699,6 @@ class CalendarViewModel @Inject constructor(
                 .filter { it }
                 .collect { syncLocalCalendar() }
         }
-        // Refresh torrent service status
-        torrentServiceHelper.refreshServiceStatus()
-
-        // Start polling for downloading items
-        viewModelScope.launch {
-            combine(downloadingItems, torrentServiceHelper.isBound) { items, isBound ->
-                Pair(items, isBound)
-            }.collect { (items, isBound) ->
-                updatePolling(items, isBound)
-            }
-        }
     }
 
     fun syncLocalCalendar() {
@@ -835,82 +816,6 @@ class CalendarViewModel @Inject constructor(
                 downloadRepository.searchAndDownloadItem(item)
             }
             _isSearchingTorrents.value = false
-        }
-    }
-
-    private fun updatePolling(items: List<CalendarItemWithWatchlist>, isBound: Boolean) {
-        if (items.isEmpty()) {
-            pollingJob?.cancel()
-            pollingJob = null
-            if (isBound) {
-                torrentServiceHelper.unbind()
-            }
-            storageManager.refreshStorageStatus()
-            return
-        }
-
-        if (pollingJob == null || pollingJob?.isActive == false) {
-            if (!isBound) {
-                torrentServiceHelper.bind()
-            }
-            pollingJob = viewModelScope.launch {
-                var pollCount = 0
-                while (true) {
-                    if (!torrentServiceHelper.isBound.value) {
-                        torrentServiceHelper.bind()
-                        delay(2.seconds)
-                        pollCount = 0
-                        continue
-                    }
-
-                    val currentDownloading = downloadingItems.value
-                    if (currentDownloading.isEmpty()) break
-
-                    coroutineScope {
-                        currentDownloading.map { item ->
-                            launch(Dispatchers.IO) {
-                                val taskId = item.downloadTaskId ?: return@launch
-                                try {
-                                    if (!isTorrentServiceBound.value) {
-                                        return@launch
-                                    }
-                                    var stats = torrentServiceHelper.getProgress(taskId)
-                                    if (stats == null) {
-                                      // Wait a few seconds to allow completion intent to be processed
-                                      // or progress to become available
-                                      delay(3.seconds)
-                                      stats = torrentServiceHelper.getProgress(taskId)
-                                    }
-                                    if (stats != null) {
-                                        torrentServiceHelper.updateDownloadProgress(taskId, stats)
-                                    } else {
-                                        // Task was removed from downloader
-                                        // Fetch current items from repository flow
-                                        val currentEntity = calendarRepository.findCalendarItem(item.primaryKey)
-                                        if (currentEntity?.mediaStatus == MediaStatus.DOWNLOADING && currentEntity.downloadTaskId == taskId) {
-                                            Timber.tag(TAG).w("Task $taskId still not found after 3s and status is still DOWNLOADING with same taskId, reverting for ${item.primaryKey}")
-                                            calendarRepository.updateDownloadTaskId(item.primaryKey, null, MediaStatus.WANTED)
-                                            torrentServiceHelper.clearDownload(taskId)
-                                        } else {
-                                            Timber.tag(TAG).d("Task $taskId not found, but status is now ${currentEntity?.mediaStatus} or taskId changed, skipping revert")
-                                            torrentServiceHelper.clearDownload(taskId)
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    Timber.tag(TAG).e(e, "Error polling progress for $taskId")
-                                }
-                            }
-                        }
-                    }
-
-                    if (pollCount % 30 == 0) {
-                        storageManager.refreshStorageStatus()
-                        pollCount = 0
-                    }
-                    pollCount++
-                    delay(1.seconds)
-                }
-            }
         }
     }
 

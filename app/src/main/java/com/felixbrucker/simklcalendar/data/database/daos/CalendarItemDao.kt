@@ -323,6 +323,9 @@ interface CalendarItemDao {
     @Query("SELECT primaryKey, filePath FROM local_item_state WHERE filePath IS NOT NULL")
     suspend fun getDownloadedItemFilePaths(): List<PrimaryKeyAndFilePath>
 
+    @Query("SELECT COUNT(filePath) FROM local_item_state WHERE filePath IS NOT NULL")
+    fun getNumberOfDownloadedItemsFlow(): Flow<Int>
+
     @Query("UPDATE local_item_state SET filePath = NULL WHERE primaryKey = :primaryKey")
     suspend fun clearFilePath(primaryKey: String)
 

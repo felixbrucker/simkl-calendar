@@ -169,7 +169,6 @@ class MainActivity : ComponentActivity() {
         }
         AutoDownloadWorker.cancelLegacyPeriodicWorker(this)
 
-        downloadRepository.refreshDownloadSubdirectories()
         handleOAuthIntent(intent)
 
         lifecycleScope.launch(Dispatchers.Default) {

@@ -11,21 +11,29 @@ import com.felixbrucker.torrenthttpdownloader.AddTorrentParams
 import com.felixbrucker.torrenthttpdownloader.IAddTorrentCallback
 import com.felixbrucker.torrenthttpdownloader.ITorrentDownloadService
 import com.felixbrucker.torrenthttpdownloader.TorrentProgressStats
+import com.felixbrucker.simklcalendar.data.model.MediaStatus
+import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
+import com.felixbrucker.simklcalendar.di.ApplicationScope
+import com.felixbrucker.simklcalendar.extensions.pollWhile
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.seconds
 
 data class DownloadProgress(
     val taskId: String,
-    val uri: String?,
     val bytesDownloaded: Long,
     val totalBytes: Long,
     val downloadSpeed: Double,
@@ -35,7 +43,9 @@ data class DownloadProgress(
 
 @Singleton
 class TorrentServiceHelper @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext context: Context,
+    private val calendarRepository: CalendarRepository,
+    @ApplicationScope private val appScope: CoroutineScope
 ) {
     private val appContext = context.applicationContext
 
@@ -51,10 +61,9 @@ class TorrentServiceHelper @Inject constructor(
     private val _downloads = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
     val downloads: StateFlow<Map<String, DownloadProgress>> = _downloads.asStateFlow()
 
-    private val taskIdToUri = mutableMapOf<String, String>()
-
     init {
         refreshServiceStatus()
+        startDownloadProgressObserving()
     }
 
     fun refreshServiceStatus() {
@@ -83,7 +92,7 @@ class TorrentServiceHelper @Inject constructor(
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            Timber.tag(TAG).i("Torrent Download Service disconnected")
+            Timber.tag(TAG).i("Torrent Download Service disconnected unexpectedly")
             _service.value = null
             _isBound.value = false
         }
@@ -122,24 +131,60 @@ class TorrentServiceHelper @Inject constructor(
         return s.getProgress(taskId)
     }
 
-    fun updateDownloadProgress(taskId: String, stats: TorrentProgressStats) {
-        val uri = taskIdToUri[taskId]
-        val newProgress = DownloadProgress(
-            taskId = taskId,
-            uri = uri,
-            bytesDownloaded = stats.bytesDownloaded,
-            totalBytes = stats.totalBytes,
-            downloadSpeed = stats.downloadSpeed
-        )
-        // Avoid map reallocation and StateFlow emission if progress has not changed
-        _downloads.update { current ->
-            if (current[taskId] == newProgress) current else current + (taskId to newProgress)
-        }
-    }
+    private fun startDownloadProgressObserving() {
+        appScope.launch(Dispatchers.IO) {
+            calendarRepository.downloadingCalendarItems
+                .distinctUntilChanged()
+                .pollWhile(1.seconds) { items -> items.isNotEmpty() }
+                .collect { items ->
+                    val isBound = isBound.value
+                    if (items.isEmpty()) {
+                        if (isBound) {
+                            unbind()
+                        }
+                        _downloads.value = emptyMap()
 
-    fun clearDownload(taskId: String) {
-        _downloads.update { it - taskId }
-        taskIdToUri.remove(taskId)
+                        return@collect
+                    }
+
+                    if (!isBound) {
+                        bind()
+
+                        return@collect
+                    }
+
+                    val currentMap = mutableMapOf<String, DownloadProgress>()
+                    for (item in items) {
+                        val taskId = item.downloadTaskId ?: continue
+                        try {
+                            var stats = getProgress(taskId)
+                            if (stats == null) {
+                                delay(3.seconds)
+                                stats = getProgress(taskId)
+                            }
+                            if (stats != null) {
+                                currentMap[taskId] = DownloadProgress(
+                                    taskId = taskId,
+                                    bytesDownloaded = stats.bytesDownloaded,
+                                    totalBytes = stats.totalBytes,
+                                    downloadSpeed = stats.downloadSpeed
+                                )
+                            } else {
+                                val currentEntity = calendarRepository.findCalendarItem(item.primaryKey)
+                                if (currentEntity?.mediaStatus == MediaStatus.DOWNLOADING && currentEntity.downloadTaskId == taskId) {
+                                    Timber.tag(TAG).w("Task $taskId still not found after 3s and status is still DOWNLOADING with same taskId, reverting for ${item.primaryKey}")
+                                    calendarRepository.updateDownloadTaskId(item.primaryKey, null, MediaStatus.WANTED)
+                                } else {
+                                    Timber.tag(TAG).d("Task $taskId not found, but status is now ${currentEntity?.mediaStatus} or taskId changed, skipping revert")
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Timber.tag(TAG).e(e, "Error polling progress for $taskId")
+                        }
+                    }
+                    _downloads.value = currentMap
+                }
+        }
     }
 
     suspend fun addTorrent(
@@ -175,7 +220,6 @@ class TorrentServiceHelper @Inject constructor(
             try {
                 s.addTorrent(params, object : IAddTorrentCallback.Stub() {
                     override fun onSuccess(taskId: String) {
-                        taskIdToUri[taskId] = uri
                         if (continuation.isActive) {
                             continuation.resume(Result.success(taskId))
                         }

@@ -12,6 +12,8 @@ import com.felixbrucker.simklcalendar.data.model.SizeUnit
 import com.felixbrucker.simklcalendar.data.preferences.StoragePreferences
 import com.felixbrucker.simklcalendar.data.preferences.StorageRepository
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
+import com.felixbrucker.simklcalendar.di.ApplicationScope
+import com.felixbrucker.simklcalendar.extensions.pollWhile
 import com.felixbrucker.simklcalendar.worker.AutoDownloadWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -20,13 +22,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 data class StorageItemMetrics(
     val sizeBytes: Long,
@@ -52,7 +58,8 @@ class StorageManager @Inject constructor(
     private val mediaItemDao: MediaItemDao,
     private val calendarDao: CalendarItemDao,
     private val torrentServiceHelper: TorrentServiceHelper,
-    private val appDatabase: AppDatabase
+    private val appDatabase: AppDatabase,
+    @ApplicationScope private val appScope: CoroutineScope
 ) {
     companion object {
         private const val TAG = "StorageManager"
@@ -70,6 +77,26 @@ class StorageManager @Inject constructor(
 
     init {
         refreshStorageStatus()
+        startStorageStatusRefreshFlow()
+    }
+
+    // Trigger a refresh when a download finished, a downloaded file gets removed and every 30
+    // seconds while there are active downloads running.
+    private fun startStorageStatusRefreshFlow() {
+        appScope.launch(Dispatchers.IO) {
+            combine(
+                calendarDao.getDownloadingCalendarItemsFlow()
+                    .map { it.isNotEmpty() }
+                    .distinctUntilChanged(),
+                calendarDao.getNumberOfDownloadedItemsFlow()
+                    .distinctUntilChanged()
+            ) { hasDownloadingItems, numberOfDownloadedItems ->
+                Pair(hasDownloadingItems, numberOfDownloadedItems)
+            }
+                .distinctUntilChanged()
+                .pollWhile(30.seconds) { (hasDownloadingItems, _) -> hasDownloadingItems }
+                .collect { refreshStorageStatus() }
+        }
     }
 
     fun refreshStorageStatus() {
