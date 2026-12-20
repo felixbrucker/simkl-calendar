@@ -118,6 +118,8 @@ fun TopAppBarDownloadProgress(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (speedEtaText != null) {
