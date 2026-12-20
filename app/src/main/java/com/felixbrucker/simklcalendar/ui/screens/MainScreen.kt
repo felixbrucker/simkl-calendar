@@ -557,14 +557,18 @@ private fun MainDefaultTitleBar(
             text = "Simkl Calendar",
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
-            color = Color.White
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = "Hi, $username • Tracked Schedule",
             fontSize = 12.sp,
             color = TextSubtle,
             fontWeight = FontWeight.Normal,
-            lineHeight = 16.sp
+            lineHeight = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
