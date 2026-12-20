@@ -128,21 +128,23 @@ fun AlignedPopover(
 
     Box(modifier = modifier) {
         if (popoverSize == null) {
-            Box(
-                modifier = Modifier
-                    .wrapContentWidth()
-                    .alpha(0f)
-                    .onGloballyPositioned {
-                        if (it.size.width > 0 && it.size.height > 0) {
-                            popoverSize = it.size
+            Popup(properties = PopupProperties(focusable = false)) {
+                Box(
+                    modifier = Modifier
+                        .wrapContentWidth()
+                        .alpha(0f)
+                        .onGloballyPositioned {
+                            if (it.size.width > 0 && it.size.height > 0) {
+                                popoverSize = it.size
+                            }
                         }
-                    }
-            ) {
-                AlignedPopoverSurfaceContainer(
-                    anchorBounds = anchorBounds,
-                    clampedX = 0,
-                    content = content
-                )
+                ) {
+                    AlignedPopoverSurfaceContainer(
+                        anchorBounds = anchorBounds,
+                        clampedX = 0,
+                        content = content
+                    )
+                }
             }
         } else {
             AlignedPopoverPopup(

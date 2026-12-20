@@ -78,6 +78,7 @@ import com.felixbrucker.simklcalendar.ui.viewmodel.CalendarViewModel
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeBadge
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
+import com.felixbrucker.simklcalendar.ui.composable.TopAppBarDownloadProgress
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
 import com.felixbrucker.simklcalendar.ui.composable.WatchlistOverlayPoster
 import com.felixbrucker.simklcalendar.ui.icons.EmergencyHome
@@ -208,6 +209,7 @@ fun MainScreen(
     }
 
     val isBelowRetainSpace by viewModel.isBelowRetainSpaceFlow.collectAsState()
+    val downloadProgress by viewModel.activeDownloadProgress.collectAsState()
     var showStorageWarningDialog by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -255,9 +257,27 @@ fun MainScreen(
                             imeAction = imeAction,
                             isLoading = isApiSearchActive && apiSearchQuery.isNotBlank() && apiSearchResults.loadState.refresh is LoadState.Loading
                         ) {
-                            MainDefaultTitleBar(
-                                username = username
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                MainDefaultTitleBar(
+                                    username = username
+                                )
+                                val currentProgress = downloadProgress
+                                val isProgressVisible = !isSmallScreen &&
+                                        effectiveSearchDisplayMode == SearchBarDisplayMode.HIDDEN &&
+                                        currentProgress != null &&
+                                        currentProgress.pendingDownloadsSizeBytes > 0L
+                                if (currentProgress != null) {
+                                    TopAppBarDownloadProgress(
+                                        inProgressDownloads = currentProgress.inProgressDownloads,
+                                        totalBytes = currentProgress.pendingDownloadsSizeBytes,
+                                        visible = isProgressVisible,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
                     },
                     actions = {

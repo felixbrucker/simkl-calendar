@@ -29,6 +29,7 @@ import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
 import com.felixbrucker.simklcalendar.data.repository.CalendarFilterParams
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
 import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
+import com.felixbrucker.simklcalendar.data.repository.ActiveDownloadProgressMetrics
 import com.felixbrucker.simklcalendar.data.repository.NotificationSettingRepository
 import com.felixbrucker.simklcalendar.data.repository.StorageManager
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
@@ -118,6 +119,8 @@ class CalendarViewModel @Inject constructor(
     }
 
     val isBelowRetainSpaceFlow: StateFlow<Boolean> = storageManager.isBelowRetainSpaceFlow
+    val activeDownloadProgress: StateFlow<ActiveDownloadProgressMetrics?> = storageManager.activeDownloadProgressFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _selectedCalendarItem = MutableStateFlow<CalendarItemWithWatchlist?>(null)
     val selectedCalendarItem: StateFlow<CalendarItemWithWatchlist?> = _selectedCalendarItem.asStateFlow()

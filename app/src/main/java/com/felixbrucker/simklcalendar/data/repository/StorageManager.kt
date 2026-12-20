@@ -90,6 +90,12 @@ data class InProgressDownloadsMetrics(
 }
 
 @Immutable
+data class ActiveDownloadProgressMetrics(
+    val inProgressDownloads: InProgressDownloadsMetrics,
+    val pendingDownloadsSizeBytes: Long,
+)
+
+@Immutable
 data class StorageCategoryMetrics(
     val totalDeviceBytes: Long,
     val freeDeviceBytes: Long,
@@ -189,6 +195,18 @@ class StorageManager @Inject constructor(
                 downloadSpeed = totalDownloadSpeed,
             )
         }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    val activeDownloadProgressFlow: Flow<ActiveDownloadProgressMetrics> = combine(
+        storageStateFlow,
+        inProgressDownloadsMetricsFlow
+    ) { storageState, inProgressMetrics ->
+        ActiveDownloadProgressMetrics(
+            inProgressDownloads = inProgressMetrics,
+            pendingDownloadsSizeBytes = storageState.pendingDownloadsSizeBytes
+        )
+    }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
