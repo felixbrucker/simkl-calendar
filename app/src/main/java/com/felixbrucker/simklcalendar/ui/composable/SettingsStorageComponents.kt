@@ -610,7 +610,7 @@ private fun SettingsInProgressStorageDetailRow(
     }
 
     SettingsStorageDetailRow(
-        label = if (isSmallScreen) "In Progress" else "In-progress downloads:",
+        label = if (isSmallScreen) "In Progress:" else "In-progress downloads:",
         color = color,
         modifier = modifier
     ) {
