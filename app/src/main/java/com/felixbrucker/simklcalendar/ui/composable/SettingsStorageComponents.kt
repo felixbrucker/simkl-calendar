@@ -56,7 +56,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -602,8 +605,12 @@ private fun SettingsInProgressStorageDetailRow(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    val isSmallScreen = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp() < 600.dp
+    }
+
     SettingsStorageDetailRow(
-        label = "In-progress downloads:",
+        label = if (isSmallScreen) "In Progress" else "In-progress downloads:",
         color = color,
         modifier = modifier
     ) {
@@ -627,7 +634,9 @@ private fun SettingsInProgressStorageDetailRow(
         Text(
             text = parts.joinToString(" • "),
             fontSize = 13.sp,
-            color = TextSubtle
+            color = TextSubtle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

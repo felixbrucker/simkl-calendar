@@ -620,7 +620,8 @@ private fun MainAutoDownloadActionButton(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = TextPrimary,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         } else {
