@@ -28,6 +28,7 @@ import androidx.paging.compose.LazyPagingItems
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.network.SimklSearchItem
+import com.felixbrucker.simklcalendar.data.repository.ActiveDownloadProgressMetrics
 import com.felixbrucker.simklcalendar.ui.viewmodel.SimklSearchViewModel
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.*
@@ -77,8 +78,11 @@ import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
 import com.felixbrucker.simklcalendar.ui.viewmodel.CalendarViewModel
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeBadge
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
+import com.felixbrucker.simklcalendar.ui.composable.AutoDownloadStatusContent
+import com.felixbrucker.simklcalendar.ui.composable.DownloadProgressContent
 import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
-import com.felixbrucker.simklcalendar.ui.composable.TopAppBarDownloadProgress
+import com.felixbrucker.simklcalendar.ui.composable.StatusSlotItem
+import com.felixbrucker.simklcalendar.ui.composable.TopAppBarStatusSlot
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
 import com.felixbrucker.simklcalendar.ui.composable.WatchlistOverlayPoster
 import com.felixbrucker.simklcalendar.ui.icons.EmergencyHome
@@ -261,22 +265,23 @@ fun MainScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                MainDefaultTitleBar(
-                                    username = username
+                                val statusItems = rememberMainStatusSlotItems(
+                                    shouldShowAutoDownloadStatus = shouldShowAutoDownloadStatus,
+                                    isSearchingWantedTorrents = isSearchingWantedTorrents,
+                                    autoDownloadStatus = autoDownloadStatus,
+                                    downloadProgress = downloadProgress,
                                 )
-                                val currentProgress = downloadProgress
-                                val isProgressVisible = !isSmallScreen &&
-                                        effectiveSearchDisplayMode == SearchBarDisplayMode.HIDDEN &&
-                                        currentProgress != null &&
-                                        currentProgress.pendingDownloadsSizeBytes > 0L
-                                if (currentProgress != null) {
-                                    TopAppBarDownloadProgress(
-                                        inProgressDownloads = currentProgress.inProgressDownloads,
-                                        totalBytes = currentProgress.pendingDownloadsSizeBytes,
-                                        visible = isProgressVisible,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
+                                val isTitleBarVisible = !isSmallScreen || statusItems.isEmpty()
+
+                                MainDefaultTitleBar(
+                                    visible = isTitleBarVisible,
+                                    username = username,
+                                )
+                                TopAppBarStatusSlot(
+                                    items = statusItems,
+                                    visible = effectiveSearchDisplayMode == SearchBarDisplayMode.HIDDEN,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     },
@@ -296,9 +301,7 @@ fun MainScreen(
                             }
                             if (isDownloaderInstalled && hasWantedCalendarItems) {
                                 MainAutoDownloadActionButton(
-                                    shouldShowAutoDownloadStatus = shouldShowAutoDownloadStatus,
-                                    isSearchingWantedTorrents = isSearchingWantedTorrents,
-                                    autoDownloadStatus = autoDownloadStatus,
+                                    visible = !shouldShowAutoDownloadStatus,
                                     onRunAutoDownload = { viewModel.runAutoDownloadManual() }
                                 )
                             }
@@ -321,19 +324,9 @@ fun MainScreen(
                                 )
                             }
 
-                            IconButton(
-                                onClick = { viewModel.toggleCalendarFilterSidebarVisible() },
-                                modifier = Modifier.testTag("filter_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = "Filters",
-                                    tint = if (isFilterSidebarOpen) PurpleLight else Color.White
-                                )
-                            }
-
                             if (isSmallScreen) {
                                 MainMobileMenuButton(
+                                    onToggleFilterSidebar = { viewModel.toggleCalendarFilterSidebarVisible() },
                                     onNavigateToTrending = onNavigateToTrending,
                                     onNavigateToDiscover = onNavigateToDiscover,
                                     onNavigateToSettings = onNavigateToSettings,
@@ -347,6 +340,16 @@ fun MainScreen(
                                     }
                                 )
                             } else {
+                                IconButton(
+                                    onClick = { viewModel.toggleCalendarFilterSidebarVisible() },
+                                    modifier = Modifier.testTag("filter_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = "Filters",
+                                        tint = if (isFilterSidebarOpen) PurpleLight else Color.White
+                                    )
+                                }
                                 IconButton(
                                     onClick = onNavigateToTrending,
                                     modifier = Modifier.testTag("trending_button")
@@ -547,11 +550,79 @@ fun MainScreen(
 
 
 @Composable
+private fun rememberMainStatusSlotItems(
+    shouldShowAutoDownloadStatus: Boolean,
+    isSearchingWantedTorrents: Boolean,
+    autoDownloadStatus: String,
+    downloadProgress: ActiveDownloadProgressMetrics?,
+): List<StatusSlotItem> {
+    return remember(
+        shouldShowAutoDownloadStatus,
+        isSearchingWantedTorrents,
+        autoDownloadStatus,
+        downloadProgress,
+    ) {
+        val items = mutableListOf<StatusSlotItem>()
+        if (downloadProgress != null && downloadProgress.pendingDownloadsSizeBytes > 0L) {
+            items.add(
+                StatusSlotItem(
+                    key = "download_progress",
+                    content = {
+                        DownloadProgressContent(
+                            inProgressDownloads = downloadProgress.inProgressDownloads,
+                            totalBytes = downloadProgress.pendingDownloadsSizeBytes,
+                        )
+                    },
+                )
+            )
+        }
+        if (shouldShowAutoDownloadStatus) {
+            items.add(
+                StatusSlotItem(
+                    key = "auto_download",
+                    content = {
+                        AutoDownloadStatusContent(
+                            statusText = autoDownloadStatus,
+                            isSearching = isSearchingWantedTorrents,
+                        )
+                    },
+                )
+            )
+        }
+        items.toList()
+    }
+}
+
+@Composable
 private fun MainDefaultTitleBar(
-    username: String
+    visible: Boolean,
+    username: String,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInHorizontally(
+            initialOffsetX = { -it },
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        ) + fadeIn(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)),
+        exit = slideOutHorizontally(
+            targetOffsetX = { -it },
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        ) + fadeOut(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)),
+        modifier = modifier,
+    ) {
+        MainTitleTextColumn(username = username)
+    }
+}
+
+@Composable
+private fun MainTitleTextColumn(
+    username: String,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        verticalArrangement = Arrangement.Center
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = "Simkl Calendar",
@@ -559,7 +630,7 @@ private fun MainDefaultTitleBar(
             fontSize = 18.sp,
             color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = "Hi, $username • Tracked Schedule",
@@ -568,77 +639,38 @@ private fun MainDefaultTitleBar(
             fontWeight = FontWeight.Normal,
             lineHeight = 16.sp,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
 private fun MainAutoDownloadActionButton(
-    shouldShowAutoDownloadStatus: Boolean,
-    isSearchingWantedTorrents: Boolean,
-    autoDownloadStatus: String,
-    onRunAutoDownload: () -> Unit
+    visible: Boolean,
+    onRunAutoDownload: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    AnimatedContent(
-        targetState = shouldShowAutoDownloadStatus,
-        transitionSpec = {
-            (fadeIn(animationSpec = tween(300)) + expandHorizontally()).togetherWith(
-                fadeOut(animationSpec = tween(300)) + shrinkHorizontally()
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInHorizontally(
+            initialOffsetX = { it },
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        ) + fadeIn(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)),
+        exit = slideOutHorizontally(
+            targetOffsetX = { it },
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+            ) + fadeOut(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)),
+        modifier = modifier,
+    ) {
+        IconButton(
+            onClick = onRunAutoDownload,
+            modifier = Modifier.testTag("auto_download_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Download,
+                contentDescription = "Search Wanted Episodes",
+                tint = Color.White,
             )
-        },
-        label = "auto_download_action_transition"
-    ) { showAutoDownloadStatus ->
-        if (showAutoDownloadStatus) {
-            Row(
-                modifier = Modifier
-                    .padding(end = 4.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(SurfaceContainer)
-                    .border(1.dp, OutlineVariant, RoundedCornerShape(20.dp))
-                    .animateContentSize()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(22.dp)
-                ) {
-                    if (isSearchingWantedTorrents) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.fillMaxSize(),
-                            strokeWidth = 2.dp,
-                            color = PurpleLight
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Default.Download,
-                        contentDescription = null,
-                        tint = PurpleLight,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = autoDownloadStatus,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        } else {
-            IconButton(
-                onClick = onRunAutoDownload,
-                modifier = Modifier.testTag("auto_download_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = "Search Wanted Episodes",
-                    tint = Color.White
-                )
-            }
         }
     }
 }
@@ -1333,6 +1365,7 @@ fun ApiSearchResultsLazyColumn(
 
 @Composable
 private fun MainMobileMenuButton(
+    onToggleFilterSidebar: () -> Unit,
     onNavigateToTrending: () -> Unit,
     onNavigateToDiscover: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -1349,6 +1382,7 @@ private fun MainMobileMenuButton(
         MainMobileDropdownMenu(
             expanded = menuExpanded,
             onDismiss = { menuExpanded = false },
+            onToggleFilterSidebar = onToggleFilterSidebar,
             onNavigateToTrending = onNavigateToTrending,
             onNavigateToDiscover = onNavigateToDiscover,
             onNavigateToSettings = onNavigateToSettings,
@@ -1361,6 +1395,7 @@ private fun MainMobileMenuButton(
 private fun MainMobileDropdownMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
+    onToggleFilterSidebar: () -> Unit,
     onNavigateToTrending: () -> Unit,
     onNavigateToDiscover: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -1371,63 +1406,122 @@ private fun MainMobileDropdownMenu(
         onDismissRequest = onDismiss,
         modifier = Modifier.background(SurfaceContainer)
     ) {
-        DropdownMenuItem(
-            text = { Text("Trending", color = TextPrimary) },
+        MobileMenuFilterItem(
+            onClick = {
+                onDismiss()
+                onToggleFilterSidebar()
+            }
+        )
+        MobileMenuTrendingItem(
             onClick = {
                 onDismiss()
                 onNavigateToTrending()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                    contentDescription = null,
-                    tint = PurpleLight
-                )
             }
         )
-        DropdownMenuItem(
-            text = { Text("Discover", color = TextPrimary) },
+        MobileMenuDiscoverItem(
             onClick = {
                 onDismiss()
                 onNavigateToDiscover()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Radar,
-                    contentDescription = null,
-                    tint = PurpleLight
-                )
             }
         )
-        DropdownMenuItem(
-            text = { Text("Global Search", color = TextPrimary) },
+        MobileMenuSearchItem(
             onClick = {
                 onDismiss()
                 onOpenApiSearch()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.TravelExplore,
-                    contentDescription = null,
-                    tint = PurpleLight
-                )
             }
         )
-        DropdownMenuItem(
-            text = { Text("Settings", color = TextPrimary) },
+        MobileMenuSettingsItem(
             onClick = {
                 onDismiss()
                 onNavigateToSettings()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = null,
-                    tint = PurpleLight
-                )
             }
         )
     }
+}
+
+@Composable
+private fun MobileMenuFilterItem(
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text("Filters", color = TextPrimary) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Tune,
+                contentDescription = null,
+                tint = PurpleLight
+            )
+        }
+    )
+}
+
+@Composable
+private fun MobileMenuTrendingItem(
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text("Trending", color = TextPrimary) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                contentDescription = null,
+                tint = PurpleLight
+            )
+        }
+    )
+}
+
+@Composable
+private fun MobileMenuDiscoverItem(
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text("Discover", color = TextPrimary) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Radar,
+                contentDescription = null,
+                tint = PurpleLight
+            )
+        }
+    )
+}
+
+@Composable
+private fun MobileMenuSearchItem(
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text("Global Search", color = TextPrimary) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.TravelExplore,
+                contentDescription = null,
+                tint = PurpleLight
+            )
+        }
+    )
+}
+
+@Composable
+private fun MobileMenuSettingsItem(
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text("Settings", color = TextPrimary) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = null,
+                tint = PurpleLight
+            )
+        }
+    )
 }
 
 
