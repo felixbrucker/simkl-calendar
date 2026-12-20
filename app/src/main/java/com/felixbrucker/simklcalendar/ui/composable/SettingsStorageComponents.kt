@@ -64,7 +64,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.felixbrucker.simklcalendar.data.model.SizeUnit
 import com.felixbrucker.simklcalendar.data.preferences.StoragePreferences
+import com.felixbrucker.simklcalendar.data.repository.InProgressDownloadsMetrics
 import com.felixbrucker.simklcalendar.data.repository.StorageCategoryMetrics
+import com.felixbrucker.simklcalendar.data.util.DateUtil
 import com.felixbrucker.simklcalendar.extensions.formatBytes
 import com.felixbrucker.simklcalendar.ui.icons.EmergencyHome
 import com.felixbrucker.simklcalendar.ui.theme.ImageCacheBlue
@@ -195,13 +197,10 @@ private fun SettingsStorageManagerCard(
                     color = GreenSuccess
                 )
                 if (metrics.hasInProgress) {
-                    SettingsStorageDetailRow(
-                        label = "In-progress downloads:",
-                        sizeBytes = metrics.inProgressDownloads.downloadedBytes,
-                        itemCount = metrics.inProgressDownloads.itemCount,
-                        color = InProgressOrange,
-                        totalSizeBytes = metrics.pendingDownloadsSizeBytes,
-                        totalItemCount = metrics.inProgressDownloads.totalItemCount
+                    SettingsInProgressStorageDetailRow(
+                        inProgressDownloads = metrics.inProgressDownloads,
+                        pendingDownloadsSizeBytes = metrics.pendingDownloadsSizeBytes,
+                        color = InProgressOrange
                     )
                 }
                 SettingsClearCacheButtonRow(onOpenClearDialog = onOpenClearDialog)
@@ -553,15 +552,12 @@ private fun SettingsSimklStorageHeaderRow(
 @Composable
 private fun SettingsStorageDetailRow(
     label: String,
-    sizeBytes: Long,
-    itemCount: Int,
     color: Color,
-    isEstimated: Boolean = false,
-    totalSizeBytes: Long? = null,
-    totalItemCount: Int? = null
+    modifier: Modifier = Modifier,
+    trailingContent: @Composable () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -572,19 +568,67 @@ private fun SettingsStorageDetailRow(
             Spacer(modifier = Modifier.width(8.dp))
             Text(text = label, fontSize = 13.sp, color = TextPrimary)
         }
+        trailingContent()
+    }
+}
+
+@Composable
+private fun SettingsStorageDetailRow(
+    label: String,
+    sizeBytes: Long,
+    itemCount: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+    isEstimated: Boolean = false
+) {
+    SettingsStorageDetailRow(
+        label = label,
+        color = color,
+        modifier = modifier
+    ) {
         val formattedSize = if (isEstimated) "~${sizeBytes.formatBytes()}" else sizeBytes.formatBytes()
-        val sizeText = if (totalSizeBytes != null) {
-            "$formattedSize / ${totalSizeBytes.formatBytes()}"
-        } else {
-            formattedSize
+        Text(
+            text = "$formattedSize • $itemCount items",
+            fontSize = 13.sp,
+            color = TextSubtle
+        )
+    }
+}
+
+@Composable
+private fun SettingsInProgressStorageDetailRow(
+    inProgressDownloads: InProgressDownloadsMetrics,
+    pendingDownloadsSizeBytes: Long,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    SettingsStorageDetailRow(
+        label = "In-progress downloads:",
+        color = color,
+        modifier = modifier
+    ) {
+        val parts = mutableListOf<String>()
+
+        if (inProgressDownloads.downloadSpeed > 0L) {
+            val speedStr = "${inProgressDownloads.downloadSpeed.formatBytes()}/s"
+            val etaStr = if (inProgressDownloads.remainingSizeBytes > 0L) {
+                val remainingSeconds = (inProgressDownloads.remainingSizeBytes / inProgressDownloads.downloadSpeed.toDouble()).toLong()
+                DateUtil.formatDuration(remainingSeconds)
+            } else null
+            val speedEtaText = if (etaStr != null) "$speedStr (ETA: $etaStr)" else speedStr
+            parts.add(speedEtaText)
         }
-        val itemsText = if (totalItemCount != null) {
-            "$itemCount / $totalItemCount items"
-        } else {
-            "$itemCount items"
-        }
-        val textRight = "$sizeText • $itemsText"
-        Text(text = textRight, fontSize = 13.sp, color = TextSubtle)
+
+        val downloadedStr = inProgressDownloads.downloadedBytes.formatBytes()
+        val totalSizeStr = pendingDownloadsSizeBytes.formatBytes()
+        parts.add("$downloadedStr / $totalSizeStr")
+        parts.add("${inProgressDownloads.itemCount} / ${inProgressDownloads.totalItemCount} items")
+
+        Text(
+            text = parts.joinToString(" • "),
+            fontSize = 13.sp,
+            color = TextSubtle
+        )
     }
 }
 

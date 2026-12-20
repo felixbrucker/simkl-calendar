@@ -82,6 +82,7 @@ data class InProgressDownloadsMetrics(
     val itemCount: Int,
     val totalItemCount: Int,
     val remainingSizeBytes: Long,
+    val downloadSpeed: Long = 0L,
 ) {
     val downloadedBytes: Long get() {
         return (sizeBytes - remainingSizeBytes).coerceAtLeast(0L)
@@ -163,14 +164,17 @@ class StorageManager @Inject constructor(
             var remainingSize = 0L
             var itemCount = 0
             var totalItemCount = 0
+            var totalDownloadSpeed = 0L
             try {
                 for (dl in downloadsMap.values) {
                     val dlTotal = dl.totalBytes.coerceAtLeast(0L)
                     val dlRemaining = (dl.totalBytes - dl.bytesDownloaded).coerceAtLeast(0L)
                     totalSize += dlTotal
                     remainingSize += dlRemaining
-                    if (dl.downloadSpeed > 0) {
+                    val speed = dl.downloadSpeed.toLong().coerceAtLeast(0L)
+                    if (speed > 0) {
                         itemCount++
+                        totalDownloadSpeed += speed
                     }
                     totalItemCount++
                 }
@@ -181,7 +185,8 @@ class StorageManager @Inject constructor(
                 sizeBytes = totalSize,
                 itemCount = itemCount,
                 totalItemCount = totalItemCount,
-                remainingSizeBytes = remainingSize
+                remainingSizeBytes = remainingSize,
+                downloadSpeed = totalDownloadSpeed,
             )
         }
         .distinctUntilChanged()
