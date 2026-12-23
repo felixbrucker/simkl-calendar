@@ -35,6 +35,7 @@ import com.felixbrucker.simklcalendar.data.repository.StorageManager
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
 import com.felixbrucker.simklcalendar.data.repository.UserRepository
 import com.felixbrucker.simklcalendar.data.repository.WatchHistoryRepository
+import com.felixbrucker.simklcalendar.data.util.ConnectivityObserver
 import com.felixbrucker.simklcalendar.data.util.DownloadProgress
 import com.felixbrucker.simklcalendar.data.util.MediaFormatter
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
@@ -111,6 +112,7 @@ class CalendarViewModel @Inject constructor(
     appSettingsRepo: AppSettingsRepository,
     private val torrentServiceHelper: TorrentServiceHelper,
     storageManager: StorageManager,
+    private val connectivityObserver: ConnectivityObserver,
     defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
@@ -705,6 +707,9 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun syncLocalCalendar() {
+        if (!connectivityObserver.isOnline) {
+            return
+        }
         viewModelScope.launch {
             val token = userRepository.getActiveUserToken()
             if (token == null || token.accessToken.isEmpty()) {

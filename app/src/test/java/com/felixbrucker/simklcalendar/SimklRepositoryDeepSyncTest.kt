@@ -17,6 +17,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.felixbrucker.simklcalendar.data.util.ConnectivityObserver
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
@@ -112,7 +114,11 @@ class SimklRepositoryDeepSyncTest {
             mediaItemDao = mediaItemDao,
             seenTrendingItemDao = mockk(relaxed = true),
             mediaRepository = mediaRepository,
-            notificationManager = mockk(relaxed = true)
+            notificationManager = mockk(relaxed = true),
+            connectivityObserver = mockk<ConnectivityObserver>(relaxed = true).apply {
+                every { isOnline } returns true
+                every { isOnlineFlow } returns MutableStateFlow(true)
+            }
         )
 
 

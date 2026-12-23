@@ -33,6 +33,7 @@ import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
 import com.felixbrucker.simklcalendar.data.preferences.SyncMetadataRepository
+import com.felixbrucker.simklcalendar.data.util.ConnectivityObserver
 import com.felixbrucker.simklcalendar.data.util.DateUtil
 import com.felixbrucker.simklcalendar.data.util.MediaStatusResolver
 import com.felixbrucker.simklcalendar.receiver.alarm.AlarmScheduler
@@ -103,6 +104,7 @@ class SyncRepository @Inject constructor(
     private val seenTrendingItemDao: SeenTrendingItemDao,
     private val mediaRepository: MediaRepository,
     private val notificationManager: NotificationManager,
+    private val connectivityObserver: ConnectivityObserver,
 ) {
 
     companion object {
@@ -121,6 +123,10 @@ class SyncRepository @Inject constructor(
     }
 
     suspend fun syncCalendar(force: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping calendar sync: device is offline")
+            return@withContext
+        }
         val token = tokenDao.getActiveToken()
         if (token == null || token.accessToken.isEmpty()) {
             Timber.tag(TAG).w("Skipping calendar sync: user is not authenticated")
@@ -169,6 +175,10 @@ class SyncRepository @Inject constructor(
      * Only transfers tiny JSON payloads on delta updates.
      */
     internal suspend fun syncWatchlist(forceFullSync: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping watchlist sync: device is offline")
+            return@withContext SyncResult()
+        }
         val token = tokenDao.getActiveToken()
         if (token == null || token.accessToken.isEmpty()) {
             Timber.tag(TAG).w("Skipping watchlist sync: user is not authenticated")
@@ -412,6 +422,10 @@ class SyncRepository @Inject constructor(
     }
 
     suspend fun syncTrending(force: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping trending sync: device is offline")
+            return@withContext
+        }
         Timber.tag(TAG).v("Starting trending sync (force=$force)...")
         val oneHourMillis = 60 * 60 * 1000L
         val nowMillis = System.currentTimeMillis()
@@ -564,6 +578,10 @@ class SyncRepository @Inject constructor(
      * not currently on any watchlist) that haven't been updated in 24 hours.
      */
     suspend fun syncDiscover(force: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping discover sync: device is offline")
+            return@withContext
+        }
         Timber.tag(TAG).v("Starting discover sync (force=$force)...")
         val semaphore = Semaphore(16)
 
@@ -633,6 +651,10 @@ class SyncRepository @Inject constructor(
      * Skips inserting episodes that were already watched over a month ago to prevent calendar backlog clutter.
      */
     internal suspend fun syncCalendarJsons(forceFullSync: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping calendar jsons sync: device is offline")
+            return@withContext SyncResult()
+        }
         Timber.tag(TAG).v("Starting calendar JSONs sync (forceFullSync=$forceFullSync)...")
         // 1. Load local tracked items (IDs only for filtering)
         val allTrackedIds = watchlistDao.getAllTrackedIds().toSet()
@@ -985,6 +1007,10 @@ class SyncRepository @Inject constructor(
         lastSyncTimestamp: Long,
         targetSimklIds: Set<Int> = emptySet()
     ): SyncResult = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping backfill sync: device is offline")
+            return@withContext SyncResult()
+        }
         Timber.tag(TAG).v("Starting backfill sync (targetSimklIdsCount=${targetSimklIds.size})...")
         val userToken = tokenDao.getActiveToken()
         if (userToken == null || userToken.accessToken.isEmpty()) {
@@ -1242,6 +1268,10 @@ class SyncRepository @Inject constructor(
      * Processes each media type sequentially to avoid loading all items into memory at once.
      */
     internal suspend fun syncWatchlistItemDetails(force: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        if (!connectivityObserver.isOnline) {
+            Timber.tag(TAG).v("Skipping watchlist item details sync: device is offline")
+            return@withContext SyncResult()
+        }
         Timber.tag(TAG).v("Starting watchlist item details sync (force=$force)...")
         val now = Instant.now()
         val cutoff = now.minus(7, ChronoUnit.DAYS)

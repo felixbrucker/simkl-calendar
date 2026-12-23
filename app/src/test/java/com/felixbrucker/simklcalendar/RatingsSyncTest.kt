@@ -26,6 +26,8 @@ import com.felixbrucker.simklcalendar.data.preferences.SyncMetadataPreferences
 import com.felixbrucker.simklcalendar.data.preferences.SyncMetadataRepository
 import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
 import com.felixbrucker.simklcalendar.data.repository.SyncRepository
+import com.felixbrucker.simklcalendar.data.util.ConnectivityObserver
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.felixbrucker.simklcalendar.data.util.MediaStatusResolver
 import com.felixbrucker.simklcalendar.receiver.alarm.AlarmScheduler
 import com.squareup.moshi.Moshi
@@ -98,7 +100,11 @@ class RatingsSyncTest {
             mediaItemDao = mockk(relaxed = true),
             seenTrendingItemDao = mockk(relaxed = true),
             mediaRepository = mockk(relaxed = true),
-            notificationManager = mockk(relaxed = true)
+            notificationManager = mockk(relaxed = true),
+            connectivityObserver = mockk<ConnectivityObserver>(relaxed = true).apply {
+                every { isOnline } returns true
+                every { isOnlineFlow } returns MutableStateFlow(true)
+            }
         )
 
 
