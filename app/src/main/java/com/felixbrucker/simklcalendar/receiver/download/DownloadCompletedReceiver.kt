@@ -193,6 +193,7 @@ class DownloadCompletedReceiver: BroadcastReceiver() {
 
         val file = File(filePath)
         val rawName = file.name
+        Timber.tag(TAG).d("Post-processing completed file '$rawName' for item '${item.title}'")
         val metadata = MediaFilenameParser.parse(rawName)
         val mediaType = item.type
         val (template, useDots) = when (mediaType) {
@@ -261,7 +262,10 @@ class DownloadCompletedReceiver: BroadcastReceiver() {
             val parent = file.parentFile
             val newFile = if (parent != null) File(parent, formattedFilename) else File(formattedFilename)
             if (file.renameTo(newFile)) {
+                Timber.tag(TAG).d("Post-processing renamed file '$rawName' to '$formattedFilename'")
                 return newFile.absolutePath
+            } else {
+                Timber.tag(TAG).w("Failed to rename post-processed file '$rawName' to '$formattedFilename'")
             }
         }
 
