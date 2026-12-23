@@ -84,6 +84,7 @@ import com.felixbrucker.simklcalendar.ui.composable.SearchBarDisplayMode
 import com.felixbrucker.simklcalendar.ui.composable.StatusSlotItem
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarStatusSlot
 import com.felixbrucker.simklcalendar.ui.composable.TopAppBarTitleSectionWithExpandableSearch
+import com.felixbrucker.simklcalendar.ui.composable.PersistentNotificationTopAppBarAction
 import com.felixbrucker.simklcalendar.ui.composable.WatchlistOverlayPoster
 import com.felixbrucker.simklcalendar.ui.icons.EmergencyHome
 import com.felixbrucker.simklcalendar.ui.viewmodel.WatchlistTableItem
@@ -306,6 +307,8 @@ fun MainScreen(
                                     onRunAutoDownload = { viewModel.runAutoDownloadManual() }
                                 )
                             }
+
+                            PersistentNotificationTopAppBarAction()
 
                             IconButton(
                                 onClick = {

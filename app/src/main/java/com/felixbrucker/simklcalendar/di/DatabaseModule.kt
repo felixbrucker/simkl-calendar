@@ -10,6 +10,7 @@ import com.felixbrucker.simklcalendar.data.database.daos.IgnoredMediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
 import com.felixbrucker.simklcalendar.data.database.daos.MediaItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.NotificationSettingDao
+import com.felixbrucker.simklcalendar.data.database.daos.PersistentNotificationDao
 import com.felixbrucker.simklcalendar.data.database.daos.SeenTrendingItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.TrendingEntryDao
 import com.felixbrucker.simklcalendar.data.database.daos.UserTokenDao
@@ -88,4 +89,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideIgnoredMediaItemDao(db: AppDatabase): IgnoredMediaItemDao = db.ignoredMediaItemDao()
+
+    @Provides
+    @Singleton
+    fun providePersistentNotificationDao(db: AppDatabase): PersistentNotificationDao = db.persistentNotificationDao()
 }
