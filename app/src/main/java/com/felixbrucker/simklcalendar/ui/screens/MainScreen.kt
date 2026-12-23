@@ -270,6 +270,7 @@ fun MainScreen(
                                     isSearchingWantedTorrents = isSearchingWantedTorrents,
                                     autoDownloadStatus = autoDownloadStatus,
                                     downloadProgress = downloadProgress,
+                                    onOpenDownloader = { viewModel.openTorrentDownloaderApp() },
                                 )
                                 val isTitleBarVisible = !isSmallScreen || statusItems.isEmpty()
 
@@ -555,12 +556,14 @@ private fun rememberMainStatusSlotItems(
     isSearchingWantedTorrents: Boolean,
     autoDownloadStatus: String,
     downloadProgress: ActiveDownloadProgressMetrics?,
+    onOpenDownloader: () -> Unit,
 ): List<StatusSlotItem> {
     return remember(
         shouldShowAutoDownloadStatus,
         isSearchingWantedTorrents,
         autoDownloadStatus,
         downloadProgress,
+        onOpenDownloader,
     ) {
         val items = mutableListOf<StatusSlotItem>()
         if (downloadProgress != null && downloadProgress.pendingDownloadsSizeBytes > 0L) {
@@ -571,6 +574,7 @@ private fun rememberMainStatusSlotItems(
                         DownloadProgressContent(
                             inProgressDownloads = downloadProgress.inProgressDownloads,
                             totalBytes = downloadProgress.pendingDownloadsSizeBytes,
+                            onOpenDownloader = onOpenDownloader,
                         )
                     },
                 )

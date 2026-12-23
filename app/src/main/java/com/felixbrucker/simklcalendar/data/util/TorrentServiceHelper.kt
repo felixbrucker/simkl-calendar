@@ -1,5 +1,6 @@
 package com.felixbrucker.simklcalendar.data.util
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -239,6 +240,20 @@ class TorrentServiceHelper @Inject constructor(
 
     fun isServiceInstalled(): Boolean {
         return _isInstalled.value
+    }
+
+    fun openTorrentDownloaderApp(context: Context = appContext): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(SERVICE_PACKAGE) ?: return false
+        if (context !is Activity) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Failed to open torrent downloader app")
+            false
+        }
     }
 
     companion object {

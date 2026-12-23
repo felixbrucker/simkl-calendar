@@ -3,6 +3,7 @@ package com.felixbrucker.simklcalendar.ui.composable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,12 +28,18 @@ import com.felixbrucker.simklcalendar.extensions.formatBytes
 import com.felixbrucker.simklcalendar.ui.theme.InProgressOrange
 import com.felixbrucker.simklcalendar.ui.theme.TextPrimary
 
+private data class DownloadProgressUiState(
+    val animatedProgress: Float,
+    val percentage: Int,
+    val leftText: String,
+    val speedEtaText: String?,
+)
+
 @Composable
-fun DownloadProgressContent(
+private fun rememberDownloadProgressUiState(
     inProgressDownloads: InProgressDownloadsMetrics,
     totalBytes: Long,
-    modifier: Modifier = Modifier,
-) {
+): DownloadProgressUiState {
     val downloadedBytes = inProgressDownloads.downloadedBytes.coerceAtMost(totalBytes)
     val progress = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
     val animatedProgress by animateFloatAsState(
@@ -49,20 +56,40 @@ fun DownloadProgressContent(
         speed = inProgressDownloads.downloadSpeed,
         remainingBytes = inProgressDownloads.remainingSizeBytes,
     )
+    return DownloadProgressUiState(
+        animatedProgress = animatedProgress,
+        percentage = percentage,
+        leftText = leftText,
+        speedEtaText = speedEtaText,
+    )
+}
+
+@Composable
+fun DownloadProgressContent(
+    inProgressDownloads: InProgressDownloadsMetrics,
+    totalBytes: Long,
+    onOpenDownloader: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiState = rememberDownloadProgressUiState(
+        inProgressDownloads = inProgressDownloads,
+        totalBytes = totalBytes,
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clickable(onClick = onOpenDownloader)
             .padding(start = 16.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy((-12).dp),
     ) {
         ProgressBarRow(
-            animatedProgress = animatedProgress,
-            percentage = percentage,
+            animatedProgress = uiState.animatedProgress,
+            percentage = uiState.percentage,
         )
         ProgressDetailsRow(
-            leftText = leftText,
-            speedEtaText = speedEtaText,
+            leftText = uiState.leftText,
+            speedEtaText = uiState.speedEtaText,
         )
     }
 }

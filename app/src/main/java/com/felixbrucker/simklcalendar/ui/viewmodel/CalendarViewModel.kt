@@ -109,7 +109,7 @@ class CalendarViewModel @Inject constructor(
     notificationRepo: NotificationRepository,
     private val uiRepo: UiRepository,
     appSettingsRepo: AppSettingsRepository,
-    torrentServiceHelper: TorrentServiceHelper,
+    private val torrentServiceHelper: TorrentServiceHelper,
     storageManager: StorageManager,
     defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
@@ -827,5 +827,9 @@ class CalendarViewModel @Inject constructor(
             calendarRepository.deleteCalendarItem(primaryKey)
             onComplete()
         }
+    }
+
+    fun openTorrentDownloaderApp(): Boolean {
+        return torrentServiceHelper.openTorrentDownloaderApp()
     }
 }
