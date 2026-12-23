@@ -322,6 +322,48 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun updateEnablePostProcessing(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setEnablePostProcessing(enabled)
+        }
+    }
+
+    fun updateFilenameTemplateAnime(template: String) {
+        viewModelScope.launch {
+            autoDownloadRepo.setFilenameTemplateAnime(template)
+        }
+    }
+
+    fun updateFilenameTemplateTv(template: String) {
+        viewModelScope.launch {
+            autoDownloadRepo.setFilenameTemplateTv(template)
+        }
+    }
+
+    fun updateFilenameTemplateMovie(template: String) {
+        viewModelScope.launch {
+            autoDownloadRepo.setFilenameTemplateMovie(template)
+        }
+    }
+
+    fun updateUseDotsInsteadOfSpacesAnime(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setUseDotsInsteadOfSpacesAnime(enabled)
+        }
+    }
+
+    fun updateUseDotsInsteadOfSpacesTv(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setUseDotsInsteadOfSpacesTv(enabled)
+        }
+    }
+
+    fun updateUseDotsInsteadOfSpacesMovie(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setUseDotsInsteadOfSpacesMovie(enabled)
+        }
+    }
+
     fun updateDeleteEmptyParentDirectoryAnime(enabled: Boolean) {
         viewModelScope.launch {
             autoDownloadRepo.setDeleteEmptyParentDirectoryAnime(enabled)

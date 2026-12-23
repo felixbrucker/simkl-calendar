@@ -16,7 +16,10 @@ import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistIte
 import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
+import com.felixbrucker.simklcalendar.data.repository.PersistentNotificationRepository
 import com.felixbrucker.simklcalendar.receiver.download.DownloadCompletedReceiver
 import com.felixbrucker.simklcalendar.receiver.notification.NotificationManager
 import io.mockk.coEvery
@@ -27,6 +30,7 @@ import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -42,11 +46,17 @@ class DownloadCompletedReceiverTest {
     private lateinit var watchlistDao: WatchlistDao
     private lateinit var tokenDao: UserTokenDao
     private lateinit var itemDownloadSettingsDao: ItemDownloadSettingsDao
+    private lateinit var autoDownloadRepositoryMock: AutoDownloadRepository
+    private lateinit var persistentNotificationRepositoryMock: PersistentNotificationRepository
 
     @Before
     fun setUp() {
         itemDownloadSettingsDao = mockk(relaxed = true)
         watchlistDao = mockk(relaxed = true)
+        autoDownloadRepositoryMock = mockk(relaxed = true)
+        persistentNotificationRepositoryMock = mockk(relaxed = true)
+        every { autoDownloadRepositoryMock.preferencesFlow } returns flowOf(AutoDownloadPreferences(enablePostProcessing = true))
+
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         every { Log.e(any(), any(), any()) } returns 0
@@ -63,6 +73,8 @@ class DownloadCompletedReceiverTest {
             rec.watchlistDao = watchlistDao
             rec.itemDownloadSettingsDao = itemDownloadSettingsDao
             rec.notificationManager = notificationManagerMock
+            rec.autoDownloadRepository = autoDownloadRepositoryMock
+            rec.persistentNotificationRepository = persistentNotificationRepositoryMock
         }
         val mockComponentManager = mockk<dagger.hilt.internal.GeneratedComponentManager<Any>>(relaxed = true)
         every { mockComponentManager.generatedComponent() } returns mockInjector
@@ -190,6 +202,42 @@ class DownloadCompletedReceiverTest {
                 null,
                 MediaStatus.DOWNLOADED,
                 "/downloads/Show/Show - 13.mkv"
+            )
+        }
+    }
+
+    @Test
+    fun testSeasonEpisodeMismatchCreatesPersistentNotification() {
+        val receiver = spyk(DownloadCompletedReceiver())
+        val pendingResult = mockk<BroadcastReceiver.PendingResult>(relaxed = true)
+        every { receiver.goAsync() } returns pendingResult
+
+        val intent = mockk<Intent>()
+        every { intent.action } returns DownloadCompletedReceiver.ACTION_DOWNLOAD_COMPLETED
+        every { intent.getStringExtra(DownloadCompletedReceiver.EXTRA_ITEM_PRIMARY_KEY) } returns "v2_100_1_1"
+        every { intent.getStringArrayListExtra(DownloadCompletedReceiver.EXTRA_FILE_PATHS) } returns arrayListOf("/downloads/Show.S02E05.1080p.mkv")
+
+        val calItem = CalendarItem("v2_100_1_1", 100, "Pilot", 1, 1, Instant.now(), null, false, false, false, null)
+        val watchItem = TrackedWatchlistItem(100, MediaType.TV, "Show", null, null)
+        val item = CalendarItemWithWatchlist(calItem, watchItem, LocalItemState("v2_100_1_1", MediaStatus.DOWNLOADING))
+
+        coEvery { calendarDao.findItem("v2_100_1_1") } returns item
+
+        receiver.onReceive(context, intent)
+
+        verify(timeout = 3000) { pendingResult.finish() }
+        coVerify(timeout = 3000) {
+            persistentNotificationRepositoryMock.addNotification(
+                title = "Error during post-processing",
+                subtitle = "Season/Episode Mismatch",
+                message = match {
+                    it.contains("Item: Show") &&
+                    it.contains("Expected: S01E01, Found: S02E05") &&
+                    it.contains("Original: Show.S02E05.1080p.mkv") &&
+                    it.contains("Processed: Show.S01E01")
+                },
+                createdAt = any(),
+                isUnread = true
             )
         }
     }

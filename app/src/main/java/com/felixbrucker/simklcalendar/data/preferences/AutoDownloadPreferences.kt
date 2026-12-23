@@ -45,6 +45,13 @@ data class AutoDownloadPreferences(
     val defaultDestinationAnime: String = "anime/{TITLE_ROMAJI}",
     val defaultDestinationTv: String = "series/{TITLE}",
     val defaultDestinationMovie: String = "movies",
+    val enablePostProcessing: Boolean = false,
+    val filenameTemplateAnime: String = "[{RELEASE_GROUP}] {TITLE_ROMAJI_SHORT} - {EPISODE_NUMBER} [{QUALITY} {SOURCE} {FORMAT} {ENCODER}]",
+    val filenameTemplateTv: String = "{TITLE_SHORT}.{SEASON_EPISODE_SLUG}.{QUALITY}.{SOURCE}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+    val filenameTemplateMovie: String = "{TITLE_SHORT}.{QUALITY}.{SOURCE}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+    val useDotsInsteadOfSpacesAnime: Boolean = false,
+    val useDotsInsteadOfSpacesTv: Boolean = true,
+    val useDotsInsteadOfSpacesMovie: Boolean = true,
     val deleteFileOnWatched: Boolean = false,
     val deleteEmptyParentDirectoryAnime: Boolean = true,
     val deleteEmptyParentDirectoryTv: Boolean = true,
@@ -91,6 +98,13 @@ class AutoDownloadRepository @Inject constructor(
         private val KEY_DEFAULT_DESTINATION_ANIME = stringPreferencesKey("default_destination_anime")
         private val KEY_DEFAULT_DESTINATION_TV = stringPreferencesKey("default_destination_tv")
         private val KEY_DEFAULT_DESTINATION_MOVIE = stringPreferencesKey("default_destination_movie")
+        private val KEY_ENABLE_POST_PROCESSING = booleanPreferencesKey("enable_post_processing")
+        private val KEY_FILENAME_TEMPLATE_ANIME = stringPreferencesKey("filename_template_anime")
+        private val KEY_FILENAME_TEMPLATE_TV = stringPreferencesKey("filename_template_tv")
+        private val KEY_FILENAME_TEMPLATE_MOVIE = stringPreferencesKey("filename_template_movie")
+        private val KEY_USE_DOTS_ANIME = booleanPreferencesKey("use_dots_anime")
+        private val KEY_USE_DOTS_TV = booleanPreferencesKey("use_dots_tv")
+        private val KEY_USE_DOTS_MOVIE = booleanPreferencesKey("use_dots_movie")
         private val KEY_DELETE_FILE_ON_WATCHED = booleanPreferencesKey("delete_file_on_watched")
         private val KEY_DELETE_EMPTY_PARENT_DIRECTORY_ANIME = booleanPreferencesKey("delete_empty_parent_directory_anime")
         private val KEY_DELETE_EMPTY_PARENT_DIRECTORY_TV = booleanPreferencesKey("delete_empty_parent_directory_tv")
@@ -120,6 +134,13 @@ class AutoDownloadRepository @Inject constructor(
             defaultDestinationAnime = preferences[KEY_DEFAULT_DESTINATION_ANIME] ?: "anime/{TITLE_ROMAJI}",
             defaultDestinationTv = preferences[KEY_DEFAULT_DESTINATION_TV] ?: "series/{TITLE}",
             defaultDestinationMovie = preferences[KEY_DEFAULT_DESTINATION_MOVIE] ?: "movies",
+            enablePostProcessing = preferences[KEY_ENABLE_POST_PROCESSING] ?: false,
+            filenameTemplateAnime = preferences[KEY_FILENAME_TEMPLATE_ANIME] ?: "[{RELEASE_GROUP}] {TITLE_ROMAJI_SHORT} - {EPISODE_NUMBER} [{QUALITY} {SOURCE} {FORMAT} {ENCODER}]",
+            filenameTemplateTv = preferences[KEY_FILENAME_TEMPLATE_TV] ?: "{TITLE_SHORT}.{SEASON_EPISODE_SLUG}.{QUALITY}.{SOURCE}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+            filenameTemplateMovie = preferences[KEY_FILENAME_TEMPLATE_MOVIE] ?: "{TITLE_SHORT}.{QUALITY}.{SOURCE}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+            useDotsInsteadOfSpacesAnime = preferences[KEY_USE_DOTS_ANIME] ?: false,
+            useDotsInsteadOfSpacesTv = preferences[KEY_USE_DOTS_TV] ?: true,
+            useDotsInsteadOfSpacesMovie = preferences[KEY_USE_DOTS_MOVIE] ?: true,
             deleteFileOnWatched = preferences[KEY_DELETE_FILE_ON_WATCHED] ?: false,
             deleteEmptyParentDirectoryAnime = preferences[KEY_DELETE_EMPTY_PARENT_DIRECTORY_ANIME] ?: true,
             deleteEmptyParentDirectoryTv = preferences[KEY_DELETE_EMPTY_PARENT_DIRECTORY_TV] ?: true,
@@ -176,6 +197,34 @@ class AutoDownloadRepository @Inject constructor(
 
     suspend fun setDefaultDestinationMovie(destination: String) {
         dataStore.edit { it[KEY_DEFAULT_DESTINATION_MOVIE] = destination }
+    }
+
+    suspend fun setEnablePostProcessing(enabled: Boolean) {
+        dataStore.edit { it[KEY_ENABLE_POST_PROCESSING] = enabled }
+    }
+
+    suspend fun setFilenameTemplateAnime(template: String) {
+        dataStore.edit { it[KEY_FILENAME_TEMPLATE_ANIME] = template }
+    }
+
+    suspend fun setFilenameTemplateTv(template: String) {
+        dataStore.edit { it[KEY_FILENAME_TEMPLATE_TV] = template }
+    }
+
+    suspend fun setFilenameTemplateMovie(template: String) {
+        dataStore.edit { it[KEY_FILENAME_TEMPLATE_MOVIE] = template }
+    }
+
+    suspend fun setUseDotsInsteadOfSpacesAnime(enabled: Boolean) {
+        dataStore.edit { it[KEY_USE_DOTS_ANIME] = enabled }
+    }
+
+    suspend fun setUseDotsInsteadOfSpacesTv(enabled: Boolean) {
+        dataStore.edit { it[KEY_USE_DOTS_TV] = enabled }
+    }
+
+    suspend fun setUseDotsInsteadOfSpacesMovie(enabled: Boolean) {
+        dataStore.edit { it[KEY_USE_DOTS_MOVIE] = enabled }
     }
 
     suspend fun setDeleteFileOnWatched(enabled: Boolean) {
@@ -246,6 +295,13 @@ class AutoDownloadRepository @Inject constructor(
             preferences[KEY_DEFAULT_DESTINATION_ANIME] = prefs.defaultDestinationAnime
             preferences[KEY_DEFAULT_DESTINATION_TV] = prefs.defaultDestinationTv
             preferences[KEY_DEFAULT_DESTINATION_MOVIE] = prefs.defaultDestinationMovie
+            preferences[KEY_ENABLE_POST_PROCESSING] = prefs.enablePostProcessing
+            preferences[KEY_FILENAME_TEMPLATE_ANIME] = prefs.filenameTemplateAnime
+            preferences[KEY_FILENAME_TEMPLATE_TV] = prefs.filenameTemplateTv
+            preferences[KEY_FILENAME_TEMPLATE_MOVIE] = prefs.filenameTemplateMovie
+            preferences[KEY_USE_DOTS_ANIME] = prefs.useDotsInsteadOfSpacesAnime
+            preferences[KEY_USE_DOTS_TV] = prefs.useDotsInsteadOfSpacesTv
+            preferences[KEY_USE_DOTS_MOVIE] = prefs.useDotsInsteadOfSpacesMovie
             preferences[KEY_DELETE_FILE_ON_WATCHED] = prefs.deleteFileOnWatched
             preferences[KEY_DELETE_EMPTY_PARENT_DIRECTORY_ANIME] = prefs.deleteEmptyParentDirectoryAnime
             preferences[KEY_DELETE_EMPTY_PARENT_DIRECTORY_TV] = prefs.deleteEmptyParentDirectoryTv

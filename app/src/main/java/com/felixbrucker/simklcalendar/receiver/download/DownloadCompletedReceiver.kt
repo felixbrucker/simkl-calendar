@@ -6,18 +6,27 @@ import android.content.Intent
 import com.felixbrucker.simklcalendar.data.database.daos.CalendarItemDao
 import com.felixbrucker.simklcalendar.data.database.daos.ItemDownloadSettingsDao
 import com.felixbrucker.simklcalendar.data.database.daos.WatchlistDao
+import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
+import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
+import com.felixbrucker.simklcalendar.data.repository.PersistentNotificationRepository
 import com.felixbrucker.simklcalendar.data.util.Keyword
+import com.felixbrucker.simklcalendar.data.util.MediaFilenameFormatter
+import com.felixbrucker.simklcalendar.data.util.MediaFilenameParser
 import com.felixbrucker.simklcalendar.data.util.contains
 import com.felixbrucker.simklcalendar.receiver.notification.NotificationManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.File
+import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -38,6 +47,12 @@ class DownloadCompletedReceiver: BroadcastReceiver() {
 
     @Inject
     lateinit var notificationManager: NotificationManager
+
+    @Inject
+    lateinit var autoDownloadRepository: AutoDownloadRepository
+
+    @Inject
+    lateinit var persistentNotificationRepository: PersistentNotificationRepository
 
     companion object {
         private const val TAG = "DownloadCompletedReceiver"
@@ -65,18 +80,25 @@ class DownloadCompletedReceiver: BroadcastReceiver() {
         val pendingResult = goAsync()
         scope.launch {
             try {
+                var item = calendarItemDao.findItem(itemPrimaryKey)
+                val processedFilePath = if (item != null && !firstFilePath.isNullOrBlank()) {
+                    processCompletedFile(firstFilePath, item)
+                } else {
+                    firstFilePath
+                }
+
                 calendarRepository.updateDownloadCompleted(
                     itemPrimaryKey,
                     null,
                     MediaStatus.DOWNLOADED,
-                    firstFilePath
+                    processedFilePath
                 )
                 Timber.tag(TAG).i(
                     "Updated item $itemPrimaryKey to DOWNLOADED status, " +
-                        "cleared taskId, and persisted filePath=$firstFilePath"
+                        "cleared taskId, and persisted filePath=$processedFilePath"
                 )
 
-                val item = calendarItemDao.findItem(itemPrimaryKey) ?: return@launch
+                item = calendarItemDao.findItem(itemPrimaryKey) ?: return@launch
 
                 // Update notification for the item that was just downloaded (if active)
                 notificationManager.updateNotification(item)
@@ -123,16 +145,22 @@ class DownloadCompletedReceiver: BroadcastReceiver() {
                         File(it).name.contains(keyword)
                     }
 
+                    val processedFilePath = if (matchingFilePath != null) {
+                        processCompletedFile(matchingFilePath, item)
+                    } else {
+                        matchingFilePath
+                    }
+
                     calendarRepository.updateDownloadCompleted(
                         item.primaryKey,
                         null,
                         MediaStatus.DOWNLOADED,
-                        matchingFilePath
+                        processedFilePath
                     )
                     Timber.tag(TAG).i(
                         "Updated item %s to DOWNLOADED status, filePath=%s",
                         item.primaryKey,
-                        matchingFilePath
+                        processedFilePath
                     )
 
                     val updatedItem = calendarItemDao.findItem(item.primaryKey) ?: item
@@ -152,5 +180,91 @@ class DownloadCompletedReceiver: BroadcastReceiver() {
                 pendingResult.finish()
             }
         }
+    }
+
+    private suspend fun processCompletedFile(
+        filePath: String,
+        item: CalendarItemWithWatchlist
+    ): String {
+        val autoDownloadPreferences = autoDownloadRepository.preferencesFlow.first()
+        if (!autoDownloadPreferences.enablePostProcessing) {
+            return filePath
+        }
+
+        val file = File(filePath)
+        val rawName = file.name
+        val metadata = MediaFilenameParser.parse(rawName)
+        val mediaType = item.type
+        val (template, useDots) = when (mediaType) {
+            MediaType.ANIME -> Pair(autoDownloadPreferences.filenameTemplateAnime, autoDownloadPreferences.useDotsInsteadOfSpacesAnime)
+            MediaType.TV -> Pair(autoDownloadPreferences.filenameTemplateTv, autoDownloadPreferences.useDotsInsteadOfSpacesTv)
+            MediaType.MOVIE -> Pair(autoDownloadPreferences.filenameTemplateMovie, autoDownloadPreferences.useDotsInsteadOfSpacesMovie)
+        }
+
+        val yearFromDate = item.date.atZone(ZoneId.systemDefault()).year
+        val expectedSeason = item.animeSeason ?: item.season
+        val expectedEpisode = item.episodeNumber
+        val foundSeason = metadata.season
+        val foundEpisode = metadata.episodeNumber
+
+        val formattedFilename = MediaFilenameFormatter.formatCompletedFilename(
+            template = template,
+            metadata = metadata,
+            mediaType = mediaType,
+            useDotsInsteadOfSpaces = useDots,
+            dbTitle = item.title,
+            dbTitleRomaji = item.titleRomaji,
+            dbSeason = expectedSeason,
+            dbEpisodeNumber = expectedEpisode,
+            dbEpisodeTitle = item.episodeTitle,
+            dbYear = yearFromDate
+        )
+
+        val isSeasonMismatch = foundSeason != null && expectedSeason != null && foundSeason != expectedSeason
+        val isEpisodeMismatch = foundEpisode != null && expectedEpisode != null && foundEpisode != expectedEpisode
+
+        if (isSeasonMismatch || isEpisodeMismatch) {
+            val subtitle = if (isSeasonMismatch && isEpisodeMismatch) {
+                "Season/Episode Mismatch"
+            } else if (isSeasonMismatch) {
+                "Season Mismatch"
+            } else {
+                "Episode Mismatch"
+            }
+
+            val expectedStr = if (expectedSeason != null && expectedEpisode != null) {
+                String.format(Locale.US, "S%02dE%02d", expectedSeason, expectedEpisode)
+            } else if (expectedEpisode != null) {
+                String.format(Locale.US, "E%02d", expectedEpisode)
+            } else {
+                "Season $expectedSeason"
+            }
+
+            val foundStr = if (foundSeason != null && foundEpisode != null) {
+                String.format(Locale.US, "S%02dE%02d", foundSeason, foundEpisode)
+            } else if (foundEpisode != null) {
+                String.format(Locale.US, "E%02d", foundEpisode)
+            } else {
+                "Season $foundSeason"
+            }
+
+            val message = "Item: ${item.title}\nExpected: $expectedStr, Found: $foundStr\nOriginal: $rawName\nProcessed: $formattedFilename"
+
+            persistentNotificationRepository.addNotification(
+                title = "Error during post-processing",
+                subtitle = subtitle,
+                message = message,
+            )
+        }
+
+        if (formattedFilename != rawName && file.exists()) {
+            val parent = file.parentFile
+            val newFile = if (parent != null) File(parent, formattedFilename) else File(formattedFilename)
+            if (file.renameTo(newFile)) {
+                return newFile.absolutePath
+            }
+        }
+
+        return filePath
     }
 }

@@ -8,6 +8,8 @@ import android.widget.Toast
 import android.os.Build
 import com.felixbrucker.simklcalendar.data.model.AppBackupData
 import com.felixbrucker.simklcalendar.data.model.SizeUnit
+import com.felixbrucker.simklcalendar.data.util.MediaFilenameFormatter
+import com.felixbrucker.simklcalendar.data.util.MediaFilenameMetadata
 import com.felixbrucker.simklcalendar.ui.composable.DataSizeInputRow
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -1047,6 +1049,13 @@ data class AutoDownloadActions(
     val onUpdateDefaultDestinationAnime: (String) -> Unit,
     val onUpdateDefaultDestinationTv: (String) -> Unit,
     val onUpdateDefaultDestinationMovie: (String) -> Unit,
+    val onUpdateEnablePostProcessing: (Boolean) -> Unit,
+    val onUpdateFilenameTemplateAnime: (String) -> Unit,
+    val onUpdateFilenameTemplateTv: (String) -> Unit,
+    val onUpdateFilenameTemplateMovie: (String) -> Unit,
+    val onUpdateUseDotsInsteadOfSpacesAnime: (Boolean) -> Unit,
+    val onUpdateUseDotsInsteadOfSpacesTv: (Boolean) -> Unit,
+    val onUpdateUseDotsInsteadOfSpacesMovie: (Boolean) -> Unit,
     val onUpdateDeleteFileOnWatched: (Boolean) -> Unit,
     val onUpdateDeleteEmptyParentDirectoryAnime: (Boolean) -> Unit,
     val onUpdateDeleteEmptyParentDirectoryTv: (Boolean) -> Unit,
@@ -1079,6 +1088,7 @@ fun SettingsDownloadsCategorySection(
     modifier: Modifier = Modifier
 ) {
     var editingDestinationType by remember { mutableStateOf<MediaType?>(null) }
+    var editingTemplateType by remember { mutableStateOf<MediaType?>(null) }
 
     val actions = remember(viewModel) {
         AutoDownloadActions(
@@ -1092,6 +1102,13 @@ fun SettingsDownloadsCategorySection(
             onUpdateDefaultDestinationAnime = { viewModel.updateDefaultDestinationAnime(it) },
             onUpdateDefaultDestinationTv = { viewModel.updateDefaultDestinationTv(it) },
             onUpdateDefaultDestinationMovie = { viewModel.updateDefaultDestinationMovie(it) },
+            onUpdateEnablePostProcessing = { viewModel.updateEnablePostProcessing(it) },
+            onUpdateFilenameTemplateAnime = { viewModel.updateFilenameTemplateAnime(it) },
+            onUpdateFilenameTemplateTv = { viewModel.updateFilenameTemplateTv(it) },
+            onUpdateFilenameTemplateMovie = { viewModel.updateFilenameTemplateMovie(it) },
+            onUpdateUseDotsInsteadOfSpacesAnime = { viewModel.updateUseDotsInsteadOfSpacesAnime(it) },
+            onUpdateUseDotsInsteadOfSpacesTv = { viewModel.updateUseDotsInsteadOfSpacesTv(it) },
+            onUpdateUseDotsInsteadOfSpacesMovie = { viewModel.updateUseDotsInsteadOfSpacesMovie(it) },
             onUpdateDeleteFileOnWatched = { viewModel.updateDeleteFileOnWatched(it) },
             onUpdateDeleteEmptyParentDirectoryAnime = { viewModel.updateDeleteEmptyParentDirectoryAnime(it) },
             onUpdateDeleteEmptyParentDirectoryTv = { viewModel.updateDeleteEmptyParentDirectoryTv(it) },
@@ -1124,6 +1141,7 @@ fun SettingsDownloadsCategorySection(
                 viewModel.updateSearchInterval(roundedHours)
             },
             onEditDestination = { editingDestinationType = it },
+            onEditTemplate = { editingTemplateType = it },
             actions = actions
         )
     }
@@ -1146,6 +1164,42 @@ fun SettingsDownloadsCategorySection(
                 editingDestinationType = null
             },
             onDismiss = { editingDestinationType = null }
+        )
+    }
+
+    editingTemplateType?.let { mediaType ->
+        val currentTemplate = when (mediaType) {
+            MediaType.ANIME -> autoDownloadPrefs.filenameTemplateAnime
+            MediaType.TV -> autoDownloadPrefs.filenameTemplateTv
+            MediaType.MOVIE -> autoDownloadPrefs.filenameTemplateMovie
+        }
+        val currentUseDots = when (mediaType) {
+            MediaType.ANIME -> autoDownloadPrefs.useDotsInsteadOfSpacesAnime
+            MediaType.TV -> autoDownloadPrefs.useDotsInsteadOfSpacesTv
+            MediaType.MOVIE -> autoDownloadPrefs.useDotsInsteadOfSpacesMovie
+        }
+        FilenameTemplateDialog(
+            mediaType = mediaType,
+            currentTemplate = currentTemplate,
+            currentUseDots = currentUseDots,
+            onSave = { newTemplate, newUseDots ->
+                when (mediaType) {
+                    MediaType.ANIME -> {
+                        actions.onUpdateFilenameTemplateAnime(newTemplate)
+                        actions.onUpdateUseDotsInsteadOfSpacesAnime(newUseDots)
+                    }
+                    MediaType.TV -> {
+                        actions.onUpdateFilenameTemplateTv(newTemplate)
+                        actions.onUpdateUseDotsInsteadOfSpacesTv(newUseDots)
+                    }
+                    MediaType.MOVIE -> {
+                        actions.onUpdateFilenameTemplateMovie(newTemplate)
+                        actions.onUpdateUseDotsInsteadOfSpacesMovie(newUseDots)
+                    }
+                }
+                editingTemplateType = null
+            },
+            onDismiss = { editingTemplateType = null }
         )
     }
 }
@@ -2455,6 +2509,7 @@ fun SettingsAutoDownloadToggles(
     isDownloaderInstalled: Boolean,
     permissionState: AllFilesPermissionState,
     onEditDestination: (MediaType) -> Unit,
+    onEditTemplate: (MediaType) -> Unit,
     actions: AutoDownloadActions,
     modifier: Modifier = Modifier
 ) {
@@ -2545,6 +2600,15 @@ fun SettingsAutoDownloadToggles(
             autoDownloadPrefs = autoDownloadPrefs,
             isDownloaderInstalled = isDownloaderInstalled,
             onEditDestination = onEditDestination
+        )
+
+        HorizontalDivider(color = OutlineVariant, thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
+
+        FilenameTemplateSection(
+            autoDownloadPrefs = autoDownloadPrefs,
+            isDownloaderInstalled = isDownloaderInstalled,
+            actions = actions,
+            onEditTemplate = onEditTemplate
         )
 
         HorizontalDivider(color = OutlineVariant, thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
@@ -2654,6 +2718,286 @@ fun DestinationDirectorySection(
             enabled = isDownloaderInstalled,
             onClick = { onEditDestination(MediaType.MOVIE) }
         )
+    }
+}
+
+@Composable
+fun FilenameTemplateSection(
+    autoDownloadPrefs: AutoDownloadPreferences,
+    isDownloaderInstalled: Boolean,
+    actions: AutoDownloadActions,
+    onEditTemplate: (MediaType) -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Post-Processing Filename Renaming", color = TextPrimary, fontSize = 15.sp)
+                Text("Automatically rename completed downloads and check for mismatches.", color = TextSubtle, fontSize = 12.sp)
+            }
+            ExpressiveSwitch(
+                checked = autoDownloadPrefs.enablePostProcessing,
+                onCheckedChange = actions.onUpdateEnablePostProcessing,
+                enabled = isDownloaderInstalled
+            )
+        }
+
+        val templatesEnabled = isDownloaderInstalled && autoDownloadPrefs.enablePostProcessing
+
+        Text(
+            text = "Post-Processing Filename Templates",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimary,
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+        )
+        DestinationDirectoryRow(
+            title = "Anime Filename Template",
+            currentTemplate = autoDownloadPrefs.filenameTemplateAnime,
+            enabled = templatesEnabled,
+            onClick = { onEditTemplate(MediaType.ANIME) }
+        )
+        DestinationDirectoryRow(
+            title = "TV Shows Filename Template",
+            currentTemplate = autoDownloadPrefs.filenameTemplateTv,
+            enabled = templatesEnabled,
+            onClick = { onEditTemplate(MediaType.TV) }
+        )
+        DestinationDirectoryRow(
+            title = "Movies Filename Template",
+            currentTemplate = autoDownloadPrefs.filenameTemplateMovie,
+            enabled = templatesEnabled,
+            onClick = { onEditTemplate(MediaType.MOVIE) }
+        )
+    }
+}
+
+@Composable
+fun FilenameTemplateDialog(
+    mediaType: MediaType,
+    currentTemplate: String,
+    currentUseDots: Boolean,
+    onSave: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputTemplate by remember(currentTemplate) {
+        mutableStateOf(TextFieldValue(text = currentTemplate, selection = TextRange(currentTemplate.length)))
+    }
+    var useDots by remember(currentUseDots) { mutableStateOf(currentUseDots) }
+
+    val typeName = when (mediaType) {
+        MediaType.ANIME -> "Anime"
+        MediaType.TV -> "TV Shows"
+        MediaType.MOVIE -> "Movies"
+    }
+
+    val sampleTitle = when (mediaType) {
+        MediaType.ANIME -> "Frieren: Beyond Journey's End"
+        MediaType.TV -> "Dreamland"
+        MediaType.MOVIE -> "Ray Gunn"
+    }
+    val sampleRomaji = when (mediaType) {
+        MediaType.ANIME -> "Sousou no Frieren"
+        else -> null
+    }
+
+    val sampleMetadata = remember(mediaType) {
+        when (mediaType) {
+            MediaType.ANIME -> MediaFilenameMetadata(
+                releaseGroup = "Erai-raws",
+                quality = "1080p",
+                source = "CR",
+                format = "WEBRip",
+                encoder = "x265",
+                language = "MultiSub",
+                year = 2024,
+                episodeNumber = 1,
+                episodeNumberString = "01",
+                extension = ".mkv"
+            )
+            MediaType.TV -> MediaFilenameMetadata(
+                releaseGroup = "ToonsHub",
+                quality = "1080p",
+                source = "CR",
+                format = "WEB-DL",
+                encoder = "x264",
+                language = "JPN",
+                year = 2026,
+                season = 1,
+                episodeNumber = 1,
+                episodeNumberString = "01",
+                episodeName = "Terrence",
+                extension = ".mkv"
+            )
+            MediaType.MOVIE -> MediaFilenameMetadata(
+                releaseGroup = "NeoNoir",
+                quality = "1080p",
+                source = "WEBRip",
+                encoder = "x265",
+                year = 2026,
+                extension = ".mkv"
+            )
+        }
+    }
+
+    val previewFilename = remember(inputTemplate.text, useDots) {
+        MediaFilenameFormatter.formatCompletedFilename(
+            template = inputTemplate.text,
+            metadata = sampleMetadata,
+            mediaType = mediaType,
+            useDotsInsteadOfSpaces = useDots,
+            dbTitle = sampleTitle,
+            dbTitleRomaji = sampleRomaji,
+            dbSeason = sampleMetadata.season,
+            dbEpisodeNumber = sampleMetadata.episodeNumber,
+            dbEpisodeTitle = sampleMetadata.episodeName,
+            dbYear = sampleMetadata.year
+        )
+    }
+
+    fun insertPlaceholder(placeholder: String) {
+        val currentText = inputTemplate.text
+        val selection = inputTemplate.selection
+        val start = selection.min.coerceIn(0, currentText.length)
+        val end = selection.max.coerceIn(0, currentText.length)
+
+        val newText = currentText.substring(0, start) + placeholder + currentText.substring(end)
+        val newCursorPos = start + placeholder.length
+        inputTemplate = TextFieldValue(
+            text = newText,
+            selection = TextRange(newCursorPos)
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Edit $typeName Filename Template",
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        },
+        text = {
+            FilenameTemplateDialogContent(
+                inputTemplate = inputTemplate,
+                onValueChange = { inputTemplate = it },
+                useDots = useDots,
+                onUseDotsChange = { useDots = it },
+                onInsertPlaceholder = { insertPlaceholder(it) },
+                previewFilename = previewFilename
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onSave(inputTemplate.text.trim(), useDots) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun FilenameTemplateDialogContent(
+    inputTemplate: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    useDots: Boolean,
+    onUseDotsChange: (Boolean) -> Unit,
+    onInsertPlaceholder: (String) -> Unit,
+    previewFilename: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OutlinedTextField(
+            value = inputTemplate,
+            onValueChange = onValueChange,
+            label = { Text("Filename Template") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Use dots instead of spaces",
+                fontSize = 14.sp,
+                color = TextPrimary
+            )
+            ExpressiveSwitch(
+                checked = useDots,
+                onCheckedChange = onUseDotsChange
+            )
+        }
+
+        FilenameTemplateVariableChips(
+            onInsertPlaceholder = onInsertPlaceholder
+        )
+
+        Text(
+            text = "Preview: $previewFilename",
+            fontSize = 12.sp,
+            color = PurpleLight,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilenameTemplateVariableChips(
+    onInsertPlaceholder: (String) -> Unit
+) {
+    val placeholders = listOf(
+        "{RELEASE_GROUP}", "{TITLE}", "{TITLE_SHORT}", "{TITLE_ROMAJI}",
+        "{TITLE_ROMAJI_SHORT}", "{SEASON}", "{EPISODE_NUMBER}",
+        "{SEASON_EPISODE_SLUG}", "{EPISODE_NAME}", "{QUALITY}",
+        "{SOURCE}", "{FORMAT}", "{ENCODER}", "{LANGUAGE}", "{YEAR}"
+    )
+
+    Column {
+        Text(
+            text = "Tap variable to insert:",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextSubtle
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            placeholders.forEach { tag ->
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = SurfaceContainer,
+                    border = BorderStroke(1.dp, OutlineVariant),
+                    modifier = Modifier.clickable { onInsertPlaceholder(tag) }
+                ) {
+                    Text(
+                        text = tag,
+                        color = PurpleLight,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -2874,6 +3218,7 @@ fun SettingsAutomaticDownloadsCard(
     onSearchIntervalChange: (Float) -> Unit,
     onSearchIntervalHoursChangeFinished: () -> Unit,
     onEditDestination: (MediaType) -> Unit,
+    onEditTemplate: (MediaType) -> Unit,
     actions: AutoDownloadActions,
     modifier: Modifier = Modifier
 ) {
@@ -2891,7 +3236,8 @@ fun SettingsAutomaticDownloadsCard(
             searchIntervalHours = searchIntervalHours,
             onSearchIntervalChange = onSearchIntervalChange,
             onSearchIntervalHoursChangeFinished = onSearchIntervalHoursChangeFinished,
-            onEditDestination = onEditDestination
+            onEditDestination = onEditDestination,
+            onEditTemplate = onEditTemplate
         )
     }
 }
@@ -2905,7 +3251,8 @@ private fun SettingsAutomaticDownloadsContent(
     searchIntervalHours: Float,
     onSearchIntervalChange: (Float) -> Unit,
     onSearchIntervalHoursChangeFinished: () -> Unit,
-    onEditDestination: (MediaType) -> Unit
+    onEditDestination: (MediaType) -> Unit,
+    onEditTemplate: (MediaType) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -3042,6 +3389,7 @@ private fun SettingsAutomaticDownloadsContent(
             isDownloaderInstalled = isDownloaderInstalled,
             permissionState = permissionState,
             onEditDestination = onEditDestination,
+            onEditTemplate = onEditTemplate,
             actions = actions
         )
 
