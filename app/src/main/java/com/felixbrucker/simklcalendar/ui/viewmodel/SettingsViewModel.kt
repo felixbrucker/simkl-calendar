@@ -301,15 +301,42 @@ class SettingsViewModel @Inject constructor(
     fun updateDeleteFileOnWatched(enabled: Boolean) {
         viewModelScope.launch {
             autoDownloadRepo.setDeleteFileOnWatched(enabled)
-            if (!enabled) {
-                autoDownloadRepo.setDeleteEmptyParentDirectory(false)
-            }
         }
     }
 
-    fun updateDeleteEmptyParentDirectory(enabled: Boolean) {
+    fun updateDefaultDestinationAnime(destination: String) {
         viewModelScope.launch {
-            autoDownloadRepo.setDeleteEmptyParentDirectory(enabled)
+            autoDownloadRepo.setDefaultDestinationAnime(destination)
+        }
+    }
+
+    fun updateDefaultDestinationTv(destination: String) {
+        viewModelScope.launch {
+            autoDownloadRepo.setDefaultDestinationTv(destination)
+        }
+    }
+
+    fun updateDefaultDestinationMovie(destination: String) {
+        viewModelScope.launch {
+            autoDownloadRepo.setDefaultDestinationMovie(destination)
+        }
+    }
+
+    fun updateDeleteEmptyParentDirectoryAnime(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setDeleteEmptyParentDirectoryAnime(enabled)
+        }
+    }
+
+    fun updateDeleteEmptyParentDirectoryTv(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setDeleteEmptyParentDirectoryTv(enabled)
+        }
+    }
+
+    fun updateDeleteEmptyParentDirectoryMovie(enabled: Boolean) {
+        viewModelScope.launch {
+            autoDownloadRepo.setDeleteEmptyParentDirectoryMovie(enabled)
         }
     }
 

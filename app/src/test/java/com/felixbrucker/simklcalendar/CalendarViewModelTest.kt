@@ -172,6 +172,7 @@ class CalendarViewModelTest {
             appSettingsRepo = appSettingsRepo,
             torrentServiceHelper = torrentServiceHelper,
             storageManager = storageManagerMock,
+            connectivityObserver = mockk(relaxed = true),
             defaultDispatcher = testDispatcher
         )
     }

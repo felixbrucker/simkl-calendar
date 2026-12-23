@@ -5,25 +5,16 @@ import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWat
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
 import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.extensions.defaultDestinationSubdirectory
 import com.felixbrucker.simklcalendar.extensions.destinationSubdirectory
-import com.felixbrucker.simklcalendar.extensions.subdirectoryName
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
 
 class MediaExtensionsTest {
 
-    @Test
-    fun testSubdirectoryName() {
-        val movieSubdir = MediaType.MOVIE.subdirectoryName()
-        val tvSubdir = MediaType.TV.subdirectoryName()
-        val animeSubdir = MediaType.ANIME.subdirectoryName()
-
-        assertEquals("movies", movieSubdir)
-        assertEquals("series", tvSubdir)
-        assertEquals("anime", animeSubdir)
-    }
+    private val defaultPrefs = AutoDownloadPreferences()
 
     @Test
     fun testTrackedWatchlistItemDefaultDestinationSubdirectoryMovie() {
@@ -35,7 +26,7 @@ class MediaExtensionsTest {
             poster = "poster.jpg"
         )
 
-        val subdir = movieItem.defaultDestinationSubdirectory()
+        val subdir = movieItem.defaultDestinationSubdirectory(defaultPrefs)
 
         assertEquals("movies", subdir)
     }
@@ -50,7 +41,7 @@ class MediaExtensionsTest {
             poster = "poster.jpg"
         )
 
-        val subdir = tvItem.defaultDestinationSubdirectory()
+        val subdir = tvItem.defaultDestinationSubdirectory(defaultPrefs)
 
         assertEquals("series/Breaking Bad", subdir)
     }
@@ -65,7 +56,7 @@ class MediaExtensionsTest {
             poster = "poster.jpg"
         )
 
-        val subdir = animeItem.defaultDestinationSubdirectory()
+        val subdir = animeItem.defaultDestinationSubdirectory(defaultPrefs)
 
         assertEquals("anime/Attack on Titan", subdir)
     }
@@ -104,8 +95,8 @@ class MediaExtensionsTest {
             )
         )
 
-        val defaultSubdir = itemWithWatchlist.destinationSubdirectory()
-        val overrideSubdir = itemWithOverride.destinationSubdirectory()
+        val defaultSubdir = itemWithWatchlist.destinationSubdirectory(defaultPrefs)
+        val overrideSubdir = itemWithOverride.destinationSubdirectory(defaultPrefs)
 
         assertEquals("series/Breaking Bad", defaultSubdir)
         assertEquals("custom/path", overrideSubdir)
@@ -184,7 +175,7 @@ class MediaExtensionsTest {
             downloadSettings = null
         )
 
-        itemWithWatchlist.defaultDestinationSubdirectory()
+        itemWithWatchlist.defaultDestinationSubdirectory(defaultPrefs)
     }
 
     @Test
@@ -201,10 +192,53 @@ class MediaExtensionsTest {
             downloadSubdirectoryOverride = "custom/tv"
         )
 
-        val defaultSubdir = watchlistItem.destinationSubdirectory(null)
-        val overrideSubdir = watchlistItem.destinationSubdirectory(settingsWithOverride)
+        val defaultSubdir = watchlistItem.destinationSubdirectory(null, defaultPrefs)
+        val overrideSubdir = watchlistItem.destinationSubdirectory(settingsWithOverride, defaultPrefs)
 
         assertEquals("series/Breaking Bad", defaultSubdir)
         assertEquals("custom/tv", overrideSubdir)
+    }
+
+    @Test
+    fun testFormatDestinationSubdirectoryShortSuffixWordTrimming() {
+        val longTitle = "One Two Three Four Five Six Seven Eight Nine"
+        val formattedShort = com.felixbrucker.simklcalendar.extensions.formatDestinationSubdirectory(
+            template = "series/{TITLE_SHORT}",
+            title = longTitle,
+            titleRomaji = null,
+            year = 2024,
+            type = MediaType.TV
+        )
+
+        assertEquals("series/One Two Three Four Five", formattedShort)
+    }
+
+    @Test
+    fun testFormatDestinationSubdirectoryCustomTemplateVariables() {
+        val formatted = com.felixbrucker.simklcalendar.extensions.formatDestinationSubdirectory(
+            template = "downloads/{MEDIA_TYPE}/{YEAR}/{TITLE_ROMAJI}",
+            title = "Attack on Titan",
+            titleRomaji = "Shingeki no Kyojin: The Final",
+            year = 2023,
+            type = MediaType.ANIME
+        )
+
+        assertEquals("downloads/anime/2023/Shingeki no Kyojin The Final", formatted)
+    }
+
+    @Test
+    fun testFormatDestinationSubdirectorySegmentLengthCap() {
+        val veryLongTitle = "A".repeat(200)
+        val formatted = com.felixbrucker.simklcalendar.extensions.formatDestinationSubdirectory(
+            template = "series/{TITLE}",
+            title = veryLongTitle,
+            titleRomaji = null,
+            year = 2024,
+            type = MediaType.TV
+        )
+
+        val segment = formatted.substringAfter("series/")
+        assertEquals(127, segment.length)
+        assertEquals("A".repeat(127), segment)
     }
 }

@@ -117,6 +117,7 @@ class SimklRepositoryTest {
             torrentServiceHelper = torrentServiceHelper,
             notificationManager = notificationManager,
             storageManager = storageManager,
+            autoDownloadRepository = autoDownloadRepo
         )
 
         coEvery { torrentServiceHelper.addTorrent(any(), any(), any(), any(), any(), any(), any()) } returns Result.success("taskId")

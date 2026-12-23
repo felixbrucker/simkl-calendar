@@ -67,6 +67,7 @@ import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.util.PermissionUtil
+import com.felixbrucker.simklcalendar.extensions.formatDestinationSubdirectory
 import com.felixbrucker.simklcalendar.ui.composable.TrendingPeriodSelector
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
 import com.felixbrucker.simklcalendar.ui.theme.GreenSuccess
@@ -1043,8 +1044,13 @@ data class AutoDownloadActions(
     val onUpdateUnwatchedMovie: (Boolean) -> Unit,
     val onUpdateSeasonUnwatchedTv: (Boolean) -> Unit,
     val onUpdateSeasonUnwatchedAnime: (Boolean) -> Unit,
+    val onUpdateDefaultDestinationAnime: (String) -> Unit,
+    val onUpdateDefaultDestinationTv: (String) -> Unit,
+    val onUpdateDefaultDestinationMovie: (String) -> Unit,
     val onUpdateDeleteFileOnWatched: (Boolean) -> Unit,
-    val onUpdateDeleteEmptyParentDirectory: (Boolean) -> Unit,
+    val onUpdateDeleteEmptyParentDirectoryAnime: (Boolean) -> Unit,
+    val onUpdateDeleteEmptyParentDirectoryTv: (Boolean) -> Unit,
+    val onUpdateDeleteEmptyParentDirectoryMovie: (Boolean) -> Unit,
     val onAddPreferredKeyword: (String) -> Unit,
     val onRemovePreferredKeyword: (String) -> Unit,
     val onReorderPreferredKeywords: (List<String>) -> Unit,
@@ -1072,6 +1078,8 @@ fun SettingsDownloadsCategorySection(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
+    var editingDestinationType by remember { mutableStateOf<MediaType?>(null) }
+
     val actions = remember(viewModel) {
         AutoDownloadActions(
             onUpdateQuality = { viewModel.updateAutoDownloadQuality(it) },
@@ -1081,8 +1089,13 @@ fun SettingsDownloadsCategorySection(
             onUpdateUnwatchedMovie = { viewModel.updateAutoDownloadUnwatchedMovie(it) },
             onUpdateSeasonUnwatchedTv = { viewModel.updateAutoDownloadSeasonUnwatchedTv(it) },
             onUpdateSeasonUnwatchedAnime = { viewModel.updateAutoDownloadSeasonUnwatchedAnime(it) },
+            onUpdateDefaultDestinationAnime = { viewModel.updateDefaultDestinationAnime(it) },
+            onUpdateDefaultDestinationTv = { viewModel.updateDefaultDestinationTv(it) },
+            onUpdateDefaultDestinationMovie = { viewModel.updateDefaultDestinationMovie(it) },
             onUpdateDeleteFileOnWatched = { viewModel.updateDeleteFileOnWatched(it) },
-            onUpdateDeleteEmptyParentDirectory = { viewModel.updateDeleteEmptyParentDirectory(it) },
+            onUpdateDeleteEmptyParentDirectoryAnime = { viewModel.updateDeleteEmptyParentDirectoryAnime(it) },
+            onUpdateDeleteEmptyParentDirectoryTv = { viewModel.updateDeleteEmptyParentDirectoryTv(it) },
+            onUpdateDeleteEmptyParentDirectoryMovie = { viewModel.updateDeleteEmptyParentDirectoryMovie(it) },
             onAddPreferredKeyword = { viewModel.addPreferredKeyword(it) },
             onRemovePreferredKeyword = { viewModel.removePreferredKeyword(it) },
             onReorderPreferredKeywords = { viewModel.updatePreferredKeywordsOrder(it) },
@@ -1110,7 +1123,29 @@ fun SettingsDownloadsCategorySection(
                 val roundedHours = searchIntervalHours.roundToInt().coerceIn(1, 12)
                 viewModel.updateSearchInterval(roundedHours)
             },
+            onEditDestination = { editingDestinationType = it },
             actions = actions
+        )
+    }
+
+    editingDestinationType?.let { mediaType ->
+        val currentTemplate = when (mediaType) {
+            MediaType.ANIME -> autoDownloadPrefs.defaultDestinationAnime
+            MediaType.TV -> autoDownloadPrefs.defaultDestinationTv
+            MediaType.MOVIE -> autoDownloadPrefs.defaultDestinationMovie
+        }
+        DestinationDirectoryDialog(
+            mediaType = mediaType,
+            currentTemplate = currentTemplate,
+            onSave = { newTemplate ->
+                when (mediaType) {
+                    MediaType.ANIME -> actions.onUpdateDefaultDestinationAnime(newTemplate)
+                    MediaType.TV -> actions.onUpdateDefaultDestinationTv(newTemplate)
+                    MediaType.MOVIE -> actions.onUpdateDefaultDestinationMovie(newTemplate)
+                }
+                editingDestinationType = null
+            },
+            onDismiss = { editingDestinationType = null }
         )
     }
 }
@@ -2419,6 +2454,7 @@ fun SettingsAutoDownloadToggles(
     autoDownloadPrefs: AutoDownloadPreferences,
     isDownloaderInstalled: Boolean,
     permissionState: AllFilesPermissionState,
+    onEditDestination: (MediaType) -> Unit,
     actions: AutoDownloadActions,
     modifier: Modifier = Modifier
 ) {
@@ -2505,6 +2541,14 @@ fun SettingsAutoDownloadToggles(
 
         HorizontalDivider(color = OutlineVariant, thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
 
+        DestinationDirectorySection(
+            autoDownloadPrefs = autoDownloadPrefs,
+            isDownloaderInstalled = isDownloaderInstalled,
+            onEditDestination = onEditDestination
+        )
+
+        HorizontalDivider(color = OutlineVariant, thickness = 1.dp, modifier = Modifier.padding(vertical = 12.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2541,26 +2585,282 @@ fun SettingsAutoDownloadToggles(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        DeleteEmptyParentDirectorySection(
+            autoDownloadPrefs = autoDownloadPrefs,
+            isDownloaderInstalled = isDownloaderInstalled,
+            actions = actions
+        )
+    }
+}
+
+@Composable
+fun DestinationDirectoryRow(
+    title: String,
+    currentTemplate: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, fontSize = 15.sp)
+            Text(currentTemplate, color = PurpleLight, fontSize = 12.sp)
+        }
+        IconButton(onClick = onClick, enabled = enabled) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Edit $title",
+                tint = if (enabled) TextSubtle else TextSubtle.copy(alpha = 0.5f)
+            )
+        }
+    }
+}
+
+@Composable
+fun DestinationDirectorySection(
+    autoDownloadPrefs: AutoDownloadPreferences,
+    isDownloaderInstalled: Boolean,
+    onEditDestination: (MediaType) -> Unit
+) {
+    Column {
+        Text(
+            text = "Default Destination Directories",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimary,
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+        )
+        DestinationDirectoryRow(
+            title = "Anime Destination",
+            currentTemplate = autoDownloadPrefs.defaultDestinationAnime,
+            enabled = isDownloaderInstalled,
+            onClick = { onEditDestination(MediaType.ANIME) }
+        )
+        DestinationDirectoryRow(
+            title = "TV Shows Destination",
+            currentTemplate = autoDownloadPrefs.defaultDestinationTv,
+            enabled = isDownloaderInstalled,
+            onClick = { onEditDestination(MediaType.TV) }
+        )
+        DestinationDirectoryRow(
+            title = "Movies Destination",
+            currentTemplate = autoDownloadPrefs.defaultDestinationMovie,
+            enabled = isDownloaderInstalled,
+            onClick = { onEditDestination(MediaType.MOVIE) }
+        )
+    }
+}
+
+@Composable
+fun DeleteEmptyParentDirectorySection(
+    autoDownloadPrefs: AutoDownloadPreferences,
+    isDownloaderInstalled: Boolean,
+    actions: AutoDownloadActions
+) {
+    val isEnabled = isDownloaderInstalled && autoDownloadPrefs.deleteFileOnWatched
+    Column {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Delete empty parent directory", color = TextPrimary, fontSize = 15.sp)
-                Text(
-                    "Delete parent directory if empty " +
-                        "(excludes top-level 'movies', 'anime', and 'series' folders).",
-                    color = TextSubtle,
-                    fontSize = 12.sp
-                )
+                Text("Remove empty anime directory", color = TextPrimary, fontSize = 15.sp)
+                Text("Delete parent anime directory if empty on delete.", color = TextSubtle, fontSize = 12.sp)
             }
             ExpressiveSwitch(
-                checked = autoDownloadPrefs.deleteEmptyParentDirectory,
-                onCheckedChange = actions.onUpdateDeleteEmptyParentDirectory,
-                enabled = isDownloaderInstalled && autoDownloadPrefs.deleteFileOnWatched
+                checked = autoDownloadPrefs.deleteEmptyParentDirectoryAnime,
+                onCheckedChange = actions.onUpdateDeleteEmptyParentDirectoryAnime,
+                enabled = isEnabled
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Remove empty TV show directory", color = TextPrimary, fontSize = 15.sp)
+                Text("Delete parent TV show directory if empty on delete.", color = TextSubtle, fontSize = 12.sp)
+            }
+            ExpressiveSwitch(
+                checked = autoDownloadPrefs.deleteEmptyParentDirectoryTv,
+                onCheckedChange = actions.onUpdateDeleteEmptyParentDirectoryTv,
+                enabled = isEnabled
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Remove empty movie directory", color = TextPrimary, fontSize = 15.sp)
+                Text("Delete parent movie directory if empty on delete.", color = TextSubtle, fontSize = 12.sp)
+            }
+            ExpressiveSwitch(
+                checked = autoDownloadPrefs.deleteEmptyParentDirectoryMovie,
+                onCheckedChange = actions.onUpdateDeleteEmptyParentDirectoryMovie,
+                enabled = isEnabled
+            )
+        }
+    }
+}
+
+@Composable
+fun DestinationDirectoryDialog(
+    mediaType: MediaType,
+    currentTemplate: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var inputTemplate by remember(currentTemplate) {
+        mutableStateOf(TextFieldValue(text = currentTemplate, selection = TextRange(currentTemplate.length)))
+    }
+
+    val typeName = when (mediaType) {
+        MediaType.ANIME -> "Anime"
+        MediaType.TV -> "TV Shows"
+        MediaType.MOVIE -> "Movies"
+    }
+
+    val sampleTitle = when (mediaType) {
+        MediaType.ANIME -> "Frieren: Beyond Journey's End"
+        MediaType.TV -> "Game of Thrones"
+        MediaType.MOVIE -> "Inception"
+    }
+    val sampleRomaji = when (mediaType) {
+        MediaType.ANIME -> "Sousou no Frieren"
+        else -> null
+    }
+    val previewPath = remember(inputTemplate.text) {
+        formatDestinationSubdirectory(
+            template = inputTemplate.text,
+            title = sampleTitle,
+            titleRomaji = sampleRomaji,
+            year = 2024,
+            type = mediaType
+        )
+    }
+
+    fun insertPlaceholder(placeholder: String) {
+        val currentText = inputTemplate.text
+        val selection = inputTemplate.selection
+        val start = selection.min.coerceIn(0, currentText.length)
+        val end = selection.max.coerceIn(0, currentText.length)
+
+        val newText = currentText.substring(0, start) + placeholder + currentText.substring(end)
+        val newCursorPos = start + placeholder.length
+        inputTemplate = TextFieldValue(
+            text = newText,
+            selection = TextRange(newCursorPos)
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Edit $typeName Destination Directory",
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = inputTemplate,
+                    onValueChange = { inputTemplate = it },
+                    label = { Text("Destination Directory Template") },
+                    placeholder = { Text("e.g. anime/{TITLE_ROMAJI_SHORT}") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                DestinationDirectoryVariableChips(
+                    onInsertPlaceholder = { insertPlaceholder(it) }
+                )
+
+                Text(
+                    text = "Preview: $previewPath",
+                    fontSize = 12.sp,
+                    color = PurpleLight,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(inputTemplate.text.trim()) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DestinationDirectoryVariableChips(
+    onInsertPlaceholder: (String) -> Unit
+) {
+    Column {
+        Text(
+            text = "Tap variable to insert:",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextSubtle
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                "{TITLE}",
+                "{TITLE_SHORT}",
+                "{TITLE_ROMAJI}",
+                "{TITLE_ROMAJI_SHORT}",
+                "{YEAR}",
+                "{MEDIA_TYPE}"
+            ).forEach { placeholder ->
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = SurfaceContainer,
+                    border = BorderStroke(1.dp, OutlineVariant),
+                    modifier = Modifier.clickable { onInsertPlaceholder(placeholder) }
+                ) {
+                    Text(
+                        text = placeholder,
+                        color = PurpleLight,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Variables ending with _SHORT use only the first 5 words of their value.",
+            fontSize = 11.sp,
+            color = TextSubtle
+        )
     }
 }
 
@@ -2573,6 +2873,7 @@ fun SettingsAutomaticDownloadsCard(
     searchIntervalHours: Float,
     onSearchIntervalChange: (Float) -> Unit,
     onSearchIntervalHoursChangeFinished: () -> Unit,
+    onEditDestination: (MediaType) -> Unit,
     actions: AutoDownloadActions,
     modifier: Modifier = Modifier
 ) {
@@ -2583,13 +2884,14 @@ fun SettingsAutomaticDownloadsCard(
         modifier = modifier.fillMaxWidth()
     ) {
         SettingsAutomaticDownloadsContent(
-            isDownloaderInstalled,
-            autoDownloadPrefs,
-            actions,
-            permissionState,
-            searchIntervalHours,
-            onSearchIntervalChange,
-            onSearchIntervalHoursChangeFinished
+            isDownloaderInstalled = isDownloaderInstalled,
+            autoDownloadPrefs = autoDownloadPrefs,
+            actions = actions,
+            permissionState = permissionState,
+            searchIntervalHours = searchIntervalHours,
+            onSearchIntervalChange = onSearchIntervalChange,
+            onSearchIntervalHoursChangeFinished = onSearchIntervalHoursChangeFinished,
+            onEditDestination = onEditDestination
         )
     }
 }
@@ -2602,7 +2904,8 @@ private fun SettingsAutomaticDownloadsContent(
     permissionState: AllFilesPermissionState,
     searchIntervalHours: Float,
     onSearchIntervalChange: (Float) -> Unit,
-    onSearchIntervalHoursChangeFinished: () -> Unit
+    onSearchIntervalHoursChangeFinished: () -> Unit,
+    onEditDestination: (MediaType) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -2738,6 +3041,7 @@ private fun SettingsAutomaticDownloadsContent(
             autoDownloadPrefs = autoDownloadPrefs,
             isDownloaderInstalled = isDownloaderInstalled,
             permissionState = permissionState,
+            onEditDestination = onEditDestination,
             actions = actions
         )
 

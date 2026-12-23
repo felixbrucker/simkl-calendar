@@ -52,6 +52,7 @@ class RepositoryAdditionalCoverageTest {
             torrentServiceHelper = mockk(relaxed = true),
             notificationManager = mockk(relaxed = true),
             storageManager = mockk(relaxed = true),
+            autoDownloadRepository = autoDownloadRepo
         )
 
         customSearchLinkRepository = CustomSearchLinkRepository(searchLinkDao)

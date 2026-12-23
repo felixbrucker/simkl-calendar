@@ -9,6 +9,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWat
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.network.TorrentSearchManager
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.util.DirectoryUtils
 import com.felixbrucker.simklcalendar.data.util.TorrentServiceHelper
 import com.felixbrucker.simklcalendar.extensions.formatBytes
@@ -45,6 +46,7 @@ class DownloadRepository @Inject constructor(
     private val torrentServiceHelper: TorrentServiceHelper,
     private val notificationManager: NotificationManager,
     private val storageManager: StorageManager,
+    private val autoDownloadRepository: AutoDownloadRepository,
 ) {
     private val _downloadSubdirectories = MutableStateFlow<List<String>>(emptyList())
     val downloadSubdirectories: StateFlow<List<String>> = _downloadSubdirectories.asStateFlow()
@@ -102,11 +104,12 @@ class DownloadRepository @Inject constructor(
             calendarDao.updateMediaStatus(item.primaryKey, MediaStatus.WANTED)
         }
 
+        val autoDownloadPreferences = autoDownloadRepository.preferencesFlow.first()
         val completionUri = generateCompletionIntentUri(item.primaryKey)
         val result = torrentServiceHelper.addTorrent(
             uri = resultItem.uri.toString(),
             name = resultItem.name,
-            destinationSubdirectory = item.destinationSubdirectory(),
+            destinationSubdirectory = item.destinationSubdirectory(autoDownloadPreferences),
             createSubfolderByName = false,
             notifyOnCompletion = true,
             fileSelectionMode = "BIGGEST",
@@ -132,8 +135,9 @@ class DownloadRepository @Inject constructor(
 
         val watchlistItem = watchlistDao.getItem(simklId)
             ?: return@withContext Result.failure(Exception("Watchlist item not found for simklId $simklId"))
+        val autoDownloadPreferences = autoDownloadRepository.preferencesFlow.first()
         val itemSettings = itemDownloadSettingsDao.getSettings(simklId)
-        val destinationSubdirectory = watchlistItem.destinationSubdirectory(itemSettings)
+        val destinationSubdirectory = watchlistItem.destinationSubdirectory(itemSettings, autoDownloadPreferences)
         val completionUri = generateSeasonCompletionIntentUri(simklId, season)
 
         val result = torrentServiceHelper.addTorrent(

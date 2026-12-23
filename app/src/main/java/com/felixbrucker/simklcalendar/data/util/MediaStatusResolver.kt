@@ -44,11 +44,11 @@ class MediaStatusResolver @Inject constructor(
         if (airDate.isAfter(now)) return MediaStatus.NOT_AIRED_YET
         if (isTheaterRelease || isWatched) return MediaStatus.IGNORED
 
-        val autoPrefs = autoDownloadSettings ?: autoDownloadRepo.preferencesFlow.first()
+        val autoDownloadPreferences = autoDownloadSettings ?: autoDownloadRepo.preferencesFlow.first()
         val globalIsAutoDownloadUnwatched = when (mediaType) {
-            MediaType.TV -> autoPrefs.autoDownloadUnwatchedTv
-            MediaType.ANIME -> autoPrefs.autoDownloadUnwatchedAnime
-            MediaType.MOVIE -> autoPrefs.autoDownloadUnwatchedMovie
+            MediaType.TV -> autoDownloadPreferences.autoDownloadUnwatchedTv
+            MediaType.ANIME -> autoDownloadPreferences.autoDownloadUnwatchedAnime
+            MediaType.MOVIE -> autoDownloadPreferences.autoDownloadUnwatchedMovie
         }
 
         val isAutoDownloadUnwatched = settings?.downloadUnwatched ?: globalIsAutoDownloadUnwatched

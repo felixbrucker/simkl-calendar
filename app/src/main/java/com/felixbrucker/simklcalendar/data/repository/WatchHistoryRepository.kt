@@ -251,8 +251,8 @@ class WatchHistoryRepository @Inject constructor(
         isMovie: Boolean = false
     ) {
         try {
-            val autoPrefs = autoDownloadRepository.preferencesFlow.first()
-            if (!autoPrefs.deleteFileOnWatched) return
+            val autoDownloadPreferences = autoDownloadRepository.preferencesFlow.first()
+            if (!autoDownloadPreferences.deleteFileOnWatched) return
 
             val items = calendarDao.getItemsForSimklId(simklId)
             val matchingItems = when {
@@ -265,7 +265,12 @@ class WatchHistoryRepository @Inject constructor(
             matchingItems.forEach { item ->
                 val path = item.filePath
                 if (!path.isNullOrBlank()) {
-                    File(path).deleteWith(removeEmptyParent = autoPrefs.deleteEmptyParentDirectory)
+                    val removeEmptyParent = when (item.type) {
+                        MediaType.ANIME -> autoDownloadPreferences.deleteEmptyParentDirectoryAnime
+                        MediaType.TV -> autoDownloadPreferences.deleteEmptyParentDirectoryTv
+                        MediaType.MOVIE -> autoDownloadPreferences.deleteEmptyParentDirectoryMovie
+                    }
+                    File(path).deleteWith(removeEmptyParent = removeEmptyParent)
                     calendarDao.clearFilePath(item.primaryKey)
                 }
             }
@@ -434,20 +439,12 @@ internal fun File.deleteWith(removeEmptyParent: Boolean) {
     delete()
     Timber.tag(WatchHistoryRepository.TAG).i("Deleted downloaded file: $absolutePath")
     if (removeEmptyParent) {
-        parentFile?.deleteIfEmptyNonExcludedDirectory(
-            excludedDirNames = listOf("anime", "series", "movies")
-        )
+        parentFile?.deleteIfEmpty()
     }
 }
 
-internal fun File.deleteIfEmptyNonExcludedDirectory(excludedDirNames: List<String>) {
-    val isExcluded = excludedDirNames.any { it == name }
-    if (isExcluded) {
-        return
-    }
-    if (!isEmptyDirectory()) {
-        return
-    }
+internal fun File.deleteIfEmpty() {
+    if (!isEmptyDirectory()) return
     delete()
     Timber.tag(WatchHistoryRepository.TAG).i("Deleted empty directory: $absolutePath")
 }

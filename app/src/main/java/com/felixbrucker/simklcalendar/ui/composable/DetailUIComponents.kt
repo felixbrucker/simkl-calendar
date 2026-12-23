@@ -1056,7 +1056,7 @@ fun DownloadSettingsCard(
             // Download Subdirectory Override
             DownloadSubdirectorySection(
                 simklId = simklId,
-                defaultSubdirectory = watchlistItem.defaultDestinationSubdirectory(),
+                defaultSubdirectory = watchlistItem.defaultDestinationSubdirectory(autoDownloadPrefs),
                 itemSettings = itemSettings,
                 isDownloaderInstalled = isDownloaderInstalled,
                 availableSubdirectories = availableSubdirectories,
