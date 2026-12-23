@@ -32,7 +32,7 @@ fun TrackedWatchlistItem.defaultDestinationSubdirectory(): String {
     if (type == MediaType.MOVIE) {
         return baseSubdirectory
     }
-    val titlePath = (titleRomaji ?: title).take(64).trim().cleanedForUseAsPath()
+    val titlePath = (titleRomaji ?: title).take(127).trim().cleanedForUseAsPath()
 
     return "$baseSubdirectory/$titlePath"
 }
