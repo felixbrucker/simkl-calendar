@@ -17,6 +17,7 @@ data class MediaFilenameMetadata(
     val format: String? = null,
     val encoder: String? = null,
     val encoderExtras: String? = null,
+    val audioEncoder: String? = null,
     val language: String? = null,
     val year: Int? = null,
     val extension: String? = null
@@ -28,6 +29,10 @@ object MediaFilenameParser {
     private val QUALITY_RESOLUTION_REGEX = Regex("""(?:\b|(?<=\[|_|\())(3840x2160|1920x1080|1280x720)(?:\b|(?=\]|_|\)))""", RegexOption.IGNORE_CASE)
 
     private val ENCODER_REGEX = Regex("""(?:\b|(?<=\[|_))(hevc|x265|h\.?265|avc|x264|h\.?264|av1|vp9|vp8|xvid|divx|vc-?1)(?:\b|(?=\]|_))""", RegexOption.IGNORE_CASE)
+    private val AUDIO_ENCODER_REGEX = Regex(
+        """(?<![A-Za-z0-9])((?:dts-?hd(?:[._ -]?(?:ma|hra))?|dts-?x|dts|truehd|e-?ac-?3|ddp|ac-?3|aac|flac|alac|opus|lpcm|pcm|mp[23]|vorbis|ogg)(?:[._ -]?(?:7\.1|5\.1|2\.1|2\.0|1\.0))?(?:[._ -]?atmos)?|dd(?:\+|[._ -]?(?:7\.1|5\.1|2\.1|2\.0|1\.0))(?:[._ -]?atmos)?)(?![A-Za-z0-9])""",
+        RegexOption.IGNORE_CASE
+    )
 
     private val STREAMING_SOURCES = listOf(
         "CR", "HIDIVE", "DSNP", "NF", "BILI", "ATVP", "AMZN", "HLU", "MAX", "HBO", "PCOK", "iT", "FUNI", "STAN", "IPTV", "iNTERNAL"
@@ -91,7 +96,7 @@ object MediaFilenameParser {
                 val endPart = stem.substring(lastDashIndex + 1).trim()
                 if (!endPart.contains('[') && !endPart.contains(']') && endPart.matches(Regex("""[A-Za-z0-9_]+"""))) {
                     val upper = endPart.uppercase(Locale.ROOT)
-                    val isQualityOrCodec = QUALITY_P_REGEX.matches(endPart) || QUALITY_K_REGEX.matches(endPart) || ENCODER_REGEX.matches(endPart)
+                    val isQualityOrCodec = QUALITY_P_REGEX.matches(endPart) || QUALITY_K_REGEX.matches(endPart) || ENCODER_REGEX.matches(endPart) || AUDIO_ENCODER_REGEX.matches(endPart)
                     if (!isQualityOrCodec && upper !in MEDIA_FORMATS) {
                         releaseGroup = endPart
                     }
@@ -180,6 +185,9 @@ object MediaFilenameParser {
         } else {
             null
         }
+
+        // 5b. Audio Encoder
+        val audioEncoder = AUDIO_ENCODER_REGEX.find(stem)?.value
 
         // 6. Source & Format
         var source: String? = null
@@ -331,6 +339,7 @@ object MediaFilenameParser {
             format = format,
             encoder = encoder,
             encoderExtras = encoderExtras,
+            audioEncoder = audioEncoder,
             language = language,
             year = year,
             extension = extension
@@ -347,6 +356,7 @@ object MediaFilenameParser {
             QUALITY_K_REGEX.matches(tag) ||
             QUALITY_RESOLUTION_REGEX.matches(tag) ||
             ENCODER_REGEX.matches(tag) ||
+            AUDIO_ENCODER_REGEX.matches(tag) ||
             tag.matches(Regex("""[0-9A-Fa-f]{8}""")) ||
             YEAR_REGEX.matches(tag)
     }
@@ -411,6 +421,8 @@ object MediaFilenameFormatter {
             else -> mappedEncoder
         }.cleanedForUseAsPath().trim()
 
+        val encoderExtras = (metadata.encoderExtras ?: "").cleanedForUseAsPath().trim()
+        val audioEncoder = (metadata.audioEncoder ?: "").cleanedForUseAsPath().trim()
         val language = (metadata.language ?: "").cleanedForUseAsPath().trim()
 
         var result = template
@@ -427,6 +439,8 @@ object MediaFilenameFormatter {
             .replace("{SOURCE}", source)
             .replace("{FORMAT}", format)
             .replace("{ENCODER}", encoderDisplay)
+            .replace("{ENCODER_EXTRAS}", encoderExtras)
+            .replace("{AUDIO_ENCODER}", audioEncoder)
             .replace("{LANGUAGE}", language)
             .replace("{YEAR}", year)
 

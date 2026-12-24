@@ -2812,6 +2812,8 @@ fun FilenameTemplateDialog(
                 source = "CR",
                 format = "WEBRip",
                 encoder = "x265",
+                encoderExtras = "10bit",
+                audioEncoder = "AAC",
                 language = "MultiSub",
                 year = 2024,
                 episodeNumber = 1,
@@ -2824,6 +2826,8 @@ fun FilenameTemplateDialog(
                 source = "CR",
                 format = "WEB-DL",
                 encoder = "x264",
+                encoderExtras = "10bit",
+                audioEncoder = "AAC2.0",
                 language = "JPN",
                 year = 2026,
                 season = 1,
@@ -2837,6 +2841,8 @@ fun FilenameTemplateDialog(
                 quality = "1080p",
                 source = "WEBRip",
                 encoder = "x265",
+                encoderExtras = "10Bit",
+                audioEncoder = "DDP5.1",
                 year = 2026,
                 extension = ".mkv"
             )
@@ -2965,7 +2971,8 @@ private fun FilenameTemplateVariableChips(
         "{RELEASE_GROUP}", "{TITLE}", "{TITLE_SHORT}", "{TITLE_ROMAJI}",
         "{TITLE_ROMAJI_SHORT}", "{SEASON}", "{EPISODE_NUMBER}",
         "{SEASON_EPISODE_SLUG}", "{EPISODE_NAME}", "{QUALITY}",
-        "{SOURCE}", "{FORMAT}", "{ENCODER}", "{LANGUAGE}", "{YEAR}"
+        "{SOURCE}", "{FORMAT}", "{ENCODER}", "{ENCODER_EXTRAS}",
+        "{AUDIO_ENCODER}", "{LANGUAGE}", "{YEAR}"
     )
 
     Column {
