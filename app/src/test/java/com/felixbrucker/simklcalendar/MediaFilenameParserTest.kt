@@ -26,6 +26,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f1.encoder)
         assertEquals("MultiSub", f1.language)
         assertNull(f1.year)
+        assertEquals("AAC", f1.audioEncoder)
         assertEquals(".mkv", f1.extension)
 
         // 2. [Erai-raws] Black Clover 2nd Season - 12 [1080p CR WEB-DL AVC AAC][MultiSub][35286525].mkv
@@ -42,6 +43,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f2.encoder)
         assertEquals("MultiSub", f2.language)
         assertNull(f2.year)
+        assertEquals("AAC", f2.audioEncoder)
         assertEquals(".mkv", f2.extension)
 
         // 3. [Erai-raws] Dark Summoner to Dekiteiru - 10 [1080p HIDIVE WEB-DL AVC AAC][41C29966].mkv
@@ -58,6 +60,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f3.encoder)
         assertNull(f3.language)
         assertNull(f3.year)
+        assertEquals("AAC", f3.audioEncoder)
         assertEquals(".mkv", f3.extension)
 
         // 4. Ray.Gunn.2026.1080p.WEBRip.10Bit.DDP5.1.x265-NeoNoir.mkv
@@ -74,6 +77,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f4.encoder)
         assertNull(f4.language)
         assertEquals(2026, f4.year)
+        assertEquals("DDP5.1", f4.audioEncoder)
         assertEquals(".mkv", f4.extension)
 
         // 5. Dreamland.2026.S01E01.Terrence.1080p.CR.WEB-DL.JPN.AAC2.0.H.264.MSubs-ToonsHub.mkv
@@ -90,6 +94,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f5.encoder)
         assertEquals("JPN", f5.language)
         assertEquals(2026, f5.year)
+        assertEquals("AAC2.0", f5.audioEncoder)
         assertEquals(".mkv", f5.extension)
 
         // 6. [Erai-raws] Tensei shita Daiseijo wa Seijo de Aru Koto wo Hitakakusu - 13 [1080p CR WEB-DL AVC AAC][MultiSub][E88B8E20].mkv
@@ -106,6 +111,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f6.encoder)
         assertEquals("MultiSub", f6.language)
         assertNull(f6.year)
+        assertEquals("AAC", f6.audioEncoder)
         assertEquals(".mkv", f6.extension)
 
         // 7. Project.Hail.Mary.2026.iNTERNAL.1080p.10bit.WEBRip.2CH.x265.HEVC-PSA.mkv
@@ -122,6 +128,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f7.encoder)
         assertNull(f7.language)
         assertEquals(2026, f7.year)
+        assertNull(f7.audioEncoder)
         assertEquals(".mkv", f7.extension)
 
         // 8. The.Falcon.and.the.Winter.Soldier.S01E01.1080p.DSNP.WEBRip.DDP5.1.Atmos.x264-NOGRP.mkv
@@ -138,6 +145,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f8.encoder)
         assertNull(f8.language)
         assertNull(f8.year)
+        assertEquals("DDP5.1.Atmos", f8.audioEncoder)
         assertEquals(".mkv", f8.extension)
 
         // 9. 12.12.12.S01E06.I.Know.Who.You.Are.1080p.ATVP.WEB-DL.ITA.ENG.DDP5.1.Atmos.H.265-G66.mkv
@@ -154,6 +162,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f9.encoder)
         assertEquals("ITA.ENG", f9.language)
         assertNull(f9.year)
+        assertEquals("DDP5.1.Atmos", f9.audioEncoder)
         assertEquals(".mkv", f9.extension)
 
         // 10. Lanterns.2026.S01E05.1080p.HEVC.x265-MeGusta.mkv
@@ -170,6 +179,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f10.encoder)
         assertNull(f10.language)
         assertEquals(2026, f10.year)
+        assertNull(f10.audioEncoder)
         assertEquals(".mkv", f10.extension)
 
         // 11. The.Boys.S04E04.1080p.HEVC.x265-MeGusta.mkv
@@ -186,6 +196,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f11.encoder)
         assertNull(f11.language)
         assertNull(f11.year)
+        assertNull(f11.audioEncoder)
         assertEquals(".mkv", f11.extension)
 
         // 12. Spider-Man.Brand.New.Day.2026.1080p.WEBRip.10Bit.DDP5.1.x265-NeoNoir.mkv
@@ -202,6 +213,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f12.encoder)
         assertNull(f12.language)
         assertEquals(2026, f12.year)
+        assertEquals("DDP5.1", f12.audioEncoder)
         assertEquals(".mkv", f12.extension)
 
         // 13. Counterattack.2025.1080p.WEB-DL.DUAL.DDP5.1.x265-NeoNoir.mkv
@@ -217,6 +229,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f13.encoder)
         assertEquals("DUAL", f13.language)
         assertEquals(2025, f13.year)
+        assertEquals("DDP5.1", f13.audioEncoder)
         assertEquals(".mkv", f13.extension)
 
         // 14. [SubsPlease] Kanata kara - 12 (1080p) [6EA97DA1].mkv
@@ -233,6 +246,7 @@ class MediaFilenameParserTest {
         assertNull(f14.encoder)
         assertNull(f14.language)
         assertNull(f14.year)
+        assertNull(f14.audioEncoder)
         assertEquals(".mkv", f14.extension)
 
         // 15. [HorribleSubs] Parasyte - the maxim - 01 [1080p].mkv
@@ -249,6 +263,7 @@ class MediaFilenameParserTest {
         assertNull(f15.encoder)
         assertNull(f15.language)
         assertNull(f15.year)
+        assertNull(f15.audioEncoder)
         assertEquals(".mkv", f15.extension)
 
         // 16. [LeoSubs][The Demon Hunter][2026]E100][1080p HEVC HBR 10Bit][ENG].mkv
@@ -266,6 +281,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f16.encoder)
         assertEquals("ENG", f16.language)
         assertEquals(2026, f16.year)
+        assertNull(f16.audioEncoder)
         assertEquals(".mkv", f16.extension)
 
         // 17. [ASW] Kanata kara - 12 [1080p HEVC][6FEF3AB4].mkv
@@ -282,6 +298,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f17.encoder)
         assertNull(f17.language)
         assertNull(f17.year)
+        assertNull(f17.audioEncoder)
         assertEquals(".mkv", f17.extension)
 
         // 18. Ace.of.Diamond.S04E23.1080p.NF.WEB-DL.JPN.AAC2.0.H.264.MSubs-ToonsHub.mkv
@@ -298,6 +315,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f18.encoder)
         assertEquals("JPN", f18.language)
         assertNull(f18.year)
+        assertEquals("AAC2.0", f18.audioEncoder)
         assertEquals(".mkv", f18.extension)
 
         // 19. Dragon.Ball.Super.Beerus.S01E11.1080p.CR.WEB-DL.JPN.AAC2.0.H.264.MSubs-ToonsHub.mkv
@@ -314,6 +332,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f19.encoder)
         assertEquals("JPN", f19.language)
         assertNull(f19.year)
+        assertEquals("AAC2.0", f19.audioEncoder)
         assertEquals(".mkv", f19.extension)
 
         // 20. [Judas] Chii Fuyo - S01E01.mkv
@@ -330,6 +349,7 @@ class MediaFilenameParserTest {
         assertNull(f20.encoder)
         assertNull(f20.language)
         assertNull(f20.year)
+        assertNull(f20.audioEncoder)
         assertEquals(".mkv", f20.extension)
 
         // 21. The.Laid-Off.Cheat-Granting.Mage.Enjoys.a.Second.Lease.on.Life.S01E01.1080p.BILI.WEB-DL.JPN.AAC2.0.H.265.MSubs-ToonsHub.mkv
@@ -346,6 +366,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", f21.encoder)
         assertEquals("JPN", f21.language)
         assertNull(f21.year)
+        assertEquals("AAC2.0", f21.audioEncoder)
         assertEquals(".mkv", f21.extension)
 
         // 22. [Yameii] The Laid-Off Cheat-Granting Mage Enjoys a Second Lease on Life - S01E01 [English Dub] [CR WEB-DL 1080p H264 AAC] [A619AFEB].mkv
@@ -362,6 +383,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f22.encoder)
         assertEquals("English Dub", f22.language)
         assertNull(f22.year)
+        assertEquals("AAC", f22.audioEncoder)
         assertEquals(".mkv", f22.extension)
 
         // 23. The.Laid-Off.Cheat-Granting.Mage.Enjoys.a.Second.Lease.on.Life.2026.S01E01.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-AnoZu.mkv
@@ -378,6 +400,7 @@ class MediaFilenameParserTest {
         assertEquals("x264", f23.encoder)
         assertEquals("DUAL", f23.language)
         assertEquals(2026, f23.year)
+        assertEquals("DDP2.0", f23.audioEncoder)
         assertEquals(".mkv", f23.extension)
 
         // 24. The.Quiet.Harbor.2024.1080p.WEB-DL.DDP5.1.H.264-FLUX.mkv
@@ -389,6 +412,7 @@ class MediaFilenameParserTest {
         assertNull(u1.source)
         assertEquals("WEB-DL", u1.format)
         assertEquals("x264", u1.encoder)
+        assertEquals("DDP5.1", u1.audioEncoder)
         assertEquals(".mkv", u1.extension)
 
         // 25. Night.Market.1998.720p.BluRay.x264-SPARKS.mkv
@@ -400,6 +424,7 @@ class MediaFilenameParserTest {
         assertNull(u2.source)
         assertEquals("BluRay", u2.format)
         assertEquals("x264", u2.encoder)
+        assertNull(u2.audioEncoder)
         assertEquals(".mkv", u2.extension)
 
         // 26. Glass.Horizon.2025.2160p.UHD.BluRay.x265.10bit.HDR.TrueHD.7.1.Atmos-SWTYBLZ.mkv
@@ -412,6 +437,7 @@ class MediaFilenameParserTest {
         assertEquals("BluRay", u3.format)
         assertEquals("10bit HDR", u3.encoderExtras)
         assertEquals("x265", u3.encoder)
+        assertEquals("TrueHD.7.1.Atmos", u3.audioEncoder)
         assertEquals(".mkv", u3.extension)
 
         // 27. Winter.Train.2023.1080p.WEBRip.x265-RARBG.mp4
@@ -423,6 +449,7 @@ class MediaFilenameParserTest {
         assertNull(u4.source)
         assertEquals("WEBRip", u4.format)
         assertEquals("x265", u4.encoder)
+        assertNull(u4.audioEncoder)
         assertEquals(".mp4", u4.extension)
 
         // 28. Paper.Crowns.2019.BDRip.x264-ROVERS.avi
@@ -434,6 +461,7 @@ class MediaFilenameParserTest {
         assertNull(u5.source)
         assertEquals("BDRip", u5.format)
         assertEquals("x264", u5.encoder)
+        assertNull(u5.audioEncoder)
         assertEquals(".avi", u5.extension)
 
         // 29. Echo.Valley.2022.2160p.UHD.BluRay.REMUX.DV.HDR10Plus.DTS-HD.MA.5.1.HEVC-CiNEPHiLES.mkv
@@ -446,6 +474,7 @@ class MediaFilenameParserTest {
         assertEquals("REMUX", u6.format)
         assertEquals("DV HDR10Plus", u6.encoderExtras)
         assertEquals("x265", u6.encoder)
+        assertEquals("DTS-HD.MA.5.1", u6.audioEncoder)
         assertEquals(".mkv", u6.extension)
 
         // 30. Copper.Sky.2024.1080p.AMZN.WEB-DL.HYBRID.DDP5.1.Atmos.H.264-KITSUNE.mkv
@@ -457,6 +486,7 @@ class MediaFilenameParserTest {
         assertEquals("AMZN", u7.source)
         assertEquals("WEB-DL", u7.format)
         assertEquals("x264", u7.encoder)
+        assertEquals("DDP5.1.Atmos", u7.audioEncoder)
         assertEquals(".mkv", u7.extension)
 
         // 31. Last.Ferry.2020.PROPER.1080p.BluRay.x264-GECKOS.mkv
@@ -468,6 +498,7 @@ class MediaFilenameParserTest {
         assertNull(u8.source)
         assertEquals("BluRay", u8.format)
         assertEquals("x264", u8.encoder)
+        assertNull(u8.audioEncoder)
         assertEquals(".mkv", u8.extension)
 
         // 32. Sunlit.Ruins.1987.CRITERION.REMASTERED.1080p.BluRay.FLAC.1.0.x264-DON.mkv
@@ -479,6 +510,7 @@ class MediaFilenameParserTest {
         assertNull(u9.source)
         assertEquals("BluRay", u9.format)
         assertEquals("x264", u9.encoder)
+        assertEquals("FLAC.1.0", u9.audioEncoder)
         assertEquals(".mkv", u9.extension)
 
         // 33. Apex.Drift.2023.IMAX.ENHANCED.OPEN.MATTE.2160p.DSNP.WEB-DL.DV.DDP5.1.Atmos.H.265-FLUX.mkv
@@ -491,6 +523,7 @@ class MediaFilenameParserTest {
         assertEquals("WEB-DL", u10.format)
         assertEquals("DV", u10.encoderExtras)
         assertEquals("x265", u10.encoder)
+        assertEquals("DDP5.1.Atmos", u10.audioEncoder)
         assertEquals(".mkv", u10.extension)
 
         // 34. Red.Cedar.2021.EXTENDED.UNRATED.DIRECTORS.CUT.DC.1080p.BluRay.x264-AMIABLE.mkv
@@ -502,6 +535,7 @@ class MediaFilenameParserTest {
         assertNull(u11.source)
         assertEquals("BluRay", u11.format)
         assertEquals("x264", u11.encoder)
+        assertNull(u11.audioEncoder)
         assertEquals(".mkv", u11.extension)
 
         // 35. La.Casa.del.Viento.2022.MULTi.TRUEFRENCH.SUBFRENCH.1080p.BluRay.x264-LOST.mkv
@@ -514,6 +548,7 @@ class MediaFilenameParserTest {
         assertEquals("BluRay", u12.format)
         assertEquals("x264", u12.encoder)
         assertEquals("MULTi", u12.language)
+        assertNull(u12.audioEncoder)
         assertEquals(".mkv", u12.extension)
 
         // 36. Static.Bloom.2025.REAL.PROPER.READNFO.1080p.HDTV.x264-BATV.mkv
@@ -525,6 +560,7 @@ class MediaFilenameParserTest {
         assertNull(u13.source)
         assertEquals("HDTV", u13.format)
         assertEquals("x264", u13.encoder)
+        assertNull(u13.audioEncoder)
         assertEquals(".mkv", u13.extension)
 
         // 37. Hollow.Point.2016.LIMITED.FESTiVAL.LiNE.XviD-NOGRP.avi
@@ -536,6 +572,7 @@ class MediaFilenameParserTest {
         assertNull(u14.source)
         assertNull(u14.format)
         assertEquals("XviD", u14.encoder)
+        assertNull(u14.audioEncoder)
         assertEquals(".avi", u14.extension)
 
         // 38. Deep.Current.2018.3D.HSBS.1080p.BluRay.x264-PSYCHD.mkv
@@ -547,6 +584,7 @@ class MediaFilenameParserTest {
         assertNull(u15.source)
         assertEquals("BluRay", u15.format)
         assertEquals("x264", u15.encoder)
+        assertNull(u15.audioEncoder)
         assertEquals(".mkv", u15.extension)
 
         // 39. Moon.Orchard.2024.INTERNAL.STV.LiMiTED.720p.BluRay.x264-iKA.mkv
@@ -558,6 +596,7 @@ class MediaFilenameParserTest {
         assertEquals("INTERNAL", u16.source)
         assertEquals("BluRay", u16.format)
         assertEquals("x264", u16.encoder)
+        assertNull(u16.audioEncoder)
         assertEquals(".mkv", u16.extension)
 
         // 40. Metro.Archive.1974.RETAIL.REGRADE.4K.SDR.1080p.BluRay.x265-CtrlHD.mkv
@@ -569,6 +608,7 @@ class MediaFilenameParserTest {
         assertNull(u17.source)
         assertEquals("BluRay", u17.format)
         assertEquals("x265", u17.encoder)
+        assertNull(u17.audioEncoder)
         assertEquals(".mkv", u17.extension)
 
         // 41. Silver.Pine.1995.WORKPRINT.PROPER.NTSC.DVDRip.XviD-OLD.avi
@@ -580,6 +620,7 @@ class MediaFilenameParserTest {
         assertNull(u18.source)
         assertEquals("DVDRip", u18.format)
         assertEquals("XviD", u18.encoder)
+        assertNull(u18.audioEncoder)
         assertEquals(".avi", u18.extension)
 
         // 42. Harbor.Fires.2004.PAL.COMPLETE.DVDR-iNTERNAL.iso
@@ -591,6 +632,7 @@ class MediaFilenameParserTest {
         assertNull(u19.source)
         assertEquals("DVDR", u19.format)
         assertNull(u19.encoder)
+        assertNull(u19.audioEncoder)
         assertEquals(".iso", u19.extension)
 
         // 43. Canyon.Run.2024.1080p.AV1.10bit.Opus.2.0-AV1R.mkv
@@ -603,6 +645,7 @@ class MediaFilenameParserTest {
         assertNull(u20.format)
         assertEquals("10bit", u20.encoderExtras)
         assertEquals("AV1", u20.encoder)
+        assertEquals("Opus.2.0", u20.audioEncoder)
         assertEquals(".mkv", u20.extension)
 
         // 44. North.Station.S02E04.1080p.WEB.H264-SUCCESSFULCRAB.mkv
@@ -617,6 +660,7 @@ class MediaFilenameParserTest {
         assertNull(u21.source)
         assertEquals("WEB", u21.format)
         assertEquals("x264", u21.encoder)
+        assertNull(u21.audioEncoder)
         assertEquals(".mkv", u21.extension)
 
         // 45. Salt.and.Ash.S01E01E02.720p.HDTV.x264-KILLERS.mkv
@@ -631,6 +675,7 @@ class MediaFilenameParserTest {
         assertNull(u22.source)
         assertEquals("HDTV", u22.format)
         assertEquals("x264", u22.encoder)
+        assertNull(u22.audioEncoder)
         assertEquals(".mkv", u22.extension)
 
         // 46. Civic.Code.S03E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb.mkv
@@ -645,6 +690,7 @@ class MediaFilenameParserTest {
         assertEquals("NF", u23.source)
         assertEquals("WEB-DL", u23.format)
         assertEquals("x264", u23.encoder)
+        assertEquals("DDP5.1", u23.audioEncoder)
         assertEquals(".mkv", u23.extension)
 
         // 47. Signal.Lost.S04E07.REPACK.1080p.MAX.WEB-DL.DDP5.1.H.264-NTb.mkv
@@ -659,6 +705,7 @@ class MediaFilenameParserTest {
         assertEquals("MAX", u24.source)
         assertEquals("WEB-DL", u24.format)
         assertEquals("x264", u24.encoder)
+        assertEquals("DDP5.1", u24.audioEncoder)
         assertEquals(".mkv", u24.extension)
 
         // 48. Harbor.Watch.2021.05.14.Late.Edition.720p.WEB.h264-CBFM.mkv
@@ -670,6 +717,7 @@ class MediaFilenameParserTest {
         assertNull(u25.source)
         assertEquals("WEB", u25.format)
         assertEquals("x264", u25.encoder)
+        assertNull(u25.audioEncoder)
         assertEquals(".mkv", u25.extension)
 
         // 49. The.Long.Winter.Part.3.1080p.ATVP.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv
@@ -680,6 +728,7 @@ class MediaFilenameParserTest {
         assertEquals("ATVP", u26.source)
         assertEquals("WEB-DL", u26.format)
         assertEquals("x264", u26.encoder)
+        assertEquals("DDP5.1.Atmos", u26.audioEncoder)
         assertEquals(".mkv", u26.extension)
 
         // 50. Night.Shift.S01E00.Pilot.Unaired.720p.PDTV.x264-W4F.mkv
@@ -694,6 +743,7 @@ class MediaFilenameParserTest {
         assertNull(u27.source)
         assertEquals("PDTV", u27.format)
         assertEquals("x264", u27.encoder)
+        assertNull(u27.audioEncoder)
         assertEquals(".mkv", u27.extension)
 
         // 51. River.Bend.S05E12.INTERNAL.480p.x264-mSD.mkv
@@ -705,6 +755,7 @@ class MediaFilenameParserTest {
         assertEquals("12", u28.episodeNumberString)
         assertEquals("INTERNAL", u28.source)
         assertEquals("x264", u28.encoder)
+        assertNull(u28.audioEncoder)
         assertEquals(".mkv", u28.extension)
 
         // 52. Coastline.News.2026.02.18.1080p.IPTV.h264-DARKFLiX.ts
@@ -715,6 +766,7 @@ class MediaFilenameParserTest {
         assertEquals("1080p", u29.quality)
         assertEquals("IPTV", u29.source)
         assertEquals("x264", u29.encoder)
+        assertNull(u29.audioEncoder)
         assertEquals(".ts", u29.extension)
 
         // 53. Autumn.Trials.S01E05.1080p.BluRay.x265.10bit.DDP5.1-QxR.mkv
@@ -729,6 +781,7 @@ class MediaFilenameParserTest {
         assertEquals("BluRay", u30.format)
         assertEquals("10bit", u30.encoderExtras)
         assertEquals("x265", u30.encoder)
+        assertEquals("DDP5.1", u30.audioEncoder)
         assertEquals(".mkv", u30.extension)
 
         // 54. [SubsPlease] Starlight Courier - 01 (1080p) [A1B2C3D4].mkv
@@ -738,6 +791,7 @@ class MediaFilenameParserTest {
         assertEquals(1, u31.episodeNumber)
         assertEquals("01", u31.episodeNumberString)
         assertEquals("1080p", u31.quality)
+        assertNull(u31.audioEncoder)
         assertEquals(".mkv", u31.extension)
 
         // 55. [Erai-raws] Kaze no Machi - 12 [1080p][HEVC][Multiple Subtitle][9F8E7D6C].mkv
@@ -749,6 +803,7 @@ class MediaFilenameParserTest {
         assertEquals("1080p", u32.quality)
         assertEquals("x265", u32.encoder)
         assertEquals("Multiple Subtitle", u32.language)
+        assertNull(u32.audioEncoder)
         assertEquals(".mkv", u32.extension)
 
         // 56. [Judas] Iron Lantern - S02E04 [1080p][HEVC x265 10bit][Dual-Audio][Multi-Subs].mkv
@@ -762,6 +817,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", u33.encoder)
         assertEquals("10bit", u33.encoderExtras)
         assertEquals("Dual-Audio", u33.language)
+        assertNull(u33.audioEncoder)
         assertEquals(".mkv", u33.extension)
 
         // 57. [EMBER] Clockwork Garden - 01 [1080p] [HEVC WEBRip DDP].mkv
@@ -774,6 +830,7 @@ class MediaFilenameParserTest {
         assertNull(u34.source)
         assertEquals("WEBRip", u34.format)
         assertEquals("x265", u34.encoder)
+        assertEquals("DDP", u34.audioEncoder)
         assertEquals(".mkv", u34.extension)
 
         // 58. [Beatrice-Raws] Aoi Sora - 01 [BDRip 1920x1080 HEVC FLAC].mkv
@@ -786,6 +843,7 @@ class MediaFilenameParserTest {
         assertNull(u35.source)
         assertEquals("BDRip", u35.format)
         assertEquals("x265", u35.encoder)
+        assertEquals("FLAC", u35.audioEncoder)
         assertEquals(".mkv", u35.extension)
 
         // 59. [Commie] Paper Lanterns - 07v2 [BD 720p AAC] [3C4D5E6F].mkv
@@ -797,6 +855,7 @@ class MediaFilenameParserTest {
         assertEquals("720p", u36.quality)
         assertNull(u36.source)
         assertEquals("BD", u36.format)
+        assertEquals("AAC", u36.audioEncoder)
         assertEquals(".mkv", u36.extension)
 
         // 60. [HorribleSubs] Glass Blade - 03 [720p].mkv
@@ -806,6 +865,7 @@ class MediaFilenameParserTest {
         assertEquals(3, u37.episodeNumber)
         assertEquals("03", u37.episodeNumberString)
         assertEquals("720p", u37.quality)
+        assertNull(u37.audioEncoder)
         assertEquals(".mkv", u37.extension)
 
         // 61. [Moozzi2] Crimson Harbor - OVA 01 (BD 1920x1080 x265-10Bit Flac).mkv
@@ -819,6 +879,7 @@ class MediaFilenameParserTest {
         assertEquals("BD", u38.format)
         assertEquals("10Bit", u38.encoderExtras)
         assertEquals("x265", u38.encoder)
+        assertEquals("Flac", u38.audioEncoder)
         assertEquals(".mkv", u38.extension)
 
         // 62. [MTBB] Night Train to Kyoto - S01E09 [BD 1080p] [Hi10p FLAC] [D0E1F2A3].mkv
@@ -832,6 +893,7 @@ class MediaFilenameParserTest {
         assertNull(u39.source)
         assertEquals("BD", u39.format)
         assertEquals("Hi10p", u39.encoderExtras)
+        assertEquals("FLAC", u39.audioEncoder)
         assertEquals(".mkv", u39.extension)
 
         // 63. [VCB-Studio] Silent Meadow [01][Ma10p_1080p][x265_flac_aac].mkv
@@ -842,6 +904,7 @@ class MediaFilenameParserTest {
         assertEquals("01", u40.episodeNumberString)
         assertEquals("1080p", u40.quality)
         assertEquals("x265", u40.encoder)
+        assertEquals("flac", u40.audioEncoder)
         assertEquals(".mkv", u40.extension)
 
         // 64. [Sokudo] Mirror Lake - 05 [1080p CR WEB-DL AVC EAC3] [Multi-Sub].mkv
@@ -855,6 +918,7 @@ class MediaFilenameParserTest {
         assertEquals("WEB-DL", u41.format)
         assertEquals("x264", u41.encoder)
         assertEquals("Multi-Sub", u41.language)
+        assertEquals("EAC3", u41.audioEncoder)
         assertEquals(".mkv", u41.extension)
 
         // 65. [DKB] Dawn Breakers - S01E11 [1080p][HEVC x265 10bit][Multi-Subs][Weekly].mkv
@@ -868,6 +932,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", u42.encoder)
         assertEquals("10bit", u42.encoderExtras)
         assertEquals("Multi-Subs", u42.language)
+        assertNull(u42.audioEncoder)
         assertEquals(".mkv", u42.extension)
 
         // 66. [Yameii] Skyward Drift - 02 [English Dub] [HIDIVE WEB-DL 1080p] [7B6A5C4D].mkv
@@ -880,6 +945,7 @@ class MediaFilenameParserTest {
         assertEquals("HIDIVE", u43.source)
         assertEquals("WEB-DL", u43.format)
         assertEquals("English Dub", u43.language)
+        assertNull(u43.audioEncoder)
         assertEquals(".mkv", u43.extension)
 
         // 67. [ToonsHub] Shinkansen Zero - 04 [1080p BILI WEB-DL AAC] [ENG-SUB].mkv
@@ -892,6 +958,7 @@ class MediaFilenameParserTest {
         assertEquals("BILI", u44.source)
         assertEquals("WEB-DL", u44.format)
         assertEquals("ENG-SUB", u44.language)
+        assertEquals("AAC", u44.audioEncoder)
         assertEquals(".mkv", u44.extension)
 
         // 68. [Kawaiika-Raws] Tsukimi - NCOP1 [BDRip 1080p HEVC FLAC].mkv
@@ -902,6 +969,7 @@ class MediaFilenameParserTest {
         assertNull(u45.source)
         assertEquals("BDRip", u45.format)
         assertEquals("x265", u45.encoder)
+        assertEquals("FLAC", u45.audioEncoder)
         assertEquals(".mkv", u45.extension)
 
         // 69. [Golumpa] Echoes of Rain - 13 [END] [FuniDub 1080p x264 AAC] [E4F3A2B1].mkv
@@ -913,6 +981,7 @@ class MediaFilenameParserTest {
         assertEquals("1080p", u46.quality)
         assertEquals("x264", u46.encoder)
         assertEquals("FuniDub", u46.language)
+        assertEquals("AAC", u46.audioEncoder)
         assertEquals(".mkv", u46.extension)
 
         // 70. [Reaktor] Forgotten Citadel (Movie 2021) [1080p][x265][10-bit][Dual-Audio].mkv
@@ -924,6 +993,7 @@ class MediaFilenameParserTest {
         assertEquals("x265", u47.encoder)
         assertEquals("10-bit", u47.encoderExtras)
         assertEquals("Dual-Audio", u47.language)
+        assertNull(u47.audioEncoder)
         assertEquals(".mkv", u47.extension)
 
         // 71. [Coalgirls] Amber_Sky_01_(1280x720_Blu-ray_FLAC)_[1234ABCD].mkv
@@ -935,6 +1005,7 @@ class MediaFilenameParserTest {
         assertEquals("720p", u48.quality)
         assertNull(u48.source)
         assertEquals("Blu-ray", u48.format)
+        assertEquals("FLAC", u48.audioEncoder)
         assertEquals(".mkv", u48.extension)
 
         // 72. Amber.Sky.S01E01.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-VARYG.mkv
@@ -949,6 +1020,7 @@ class MediaFilenameParserTest {
         assertEquals("WEB-DL", u49.format)
         assertEquals("x264", u49.encoder)
         assertEquals("DUAL", u49.language)
+        assertEquals("DDP2.0", u49.audioEncoder)
         assertEquals(".mkv", u49.extension)
 
         // 73. Kaze.no.Machi.2024.1080p.BluRay.REMUX.AVC.FLAC.2.0-BDRemux.mkv
@@ -960,6 +1032,7 @@ class MediaFilenameParserTest {
         assertNull(u50.source)
         assertEquals("REMUX", u50.format)
         assertEquals("x264", u50.encoder)
+        assertEquals("FLAC.2.0", u50.audioEncoder)
         assertEquals(".mkv", u50.extension)
 
         // 74. Silent.Meadow.The.Movie.2023.2160p.UHD.BluRay.x265.HDR.DTS-HD.MA.5.1.DUAL-LoRD.mkv
@@ -973,6 +1046,7 @@ class MediaFilenameParserTest {
         assertEquals("HDR", u51.encoderExtras)
         assertEquals("x265", u51.encoder)
         assertEquals("DUAL", u51.language)
+        assertEquals("DTS-HD.MA.5.1", u51.audioEncoder)
         assertEquals(".mkv", u51.extension)
     }
 
