@@ -41,7 +41,7 @@ import javax.inject.Inject
 data class StorageMetricsUiState(
     val isLoading: Boolean = false,
     val metrics: StorageCategoryMetrics? = null,
-    val isBelowRetainSpace: Boolean = false
+    val isNearRetainSpace: Boolean = false
 )
 
 @HiltViewModel
@@ -78,12 +78,12 @@ class SettingsViewModel @Inject constructor(
 
     val storageMetrics: StateFlow<StorageMetricsUiState> = combine(
         storageManager.storageCategoryMetricsFlow,
-        storageManager.isBelowRetainSpaceFlow
-    ) { metrics, isBelow ->
+        storageManager.isNearRetainSpaceFlow
+    ) { metrics, isNear ->
         StorageMetricsUiState(
             isLoading = false,
             metrics = metrics,
-            isBelowRetainSpace = isBelow
+            isNearRetainSpace = isNear
         )
     }.stateIn(
         scope = viewModelScope,

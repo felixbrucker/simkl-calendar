@@ -174,7 +174,7 @@ interface CalendarItemDao {
         INNER JOIN tracked_watchlist_items twi ON ci.simklId = twi.simklId
         INNER JOIN local_item_state lis ON ci.primaryKey = lis.primaryKey
         WHERE lis.mediaStatus = 'WANTED'
-        ORDER BY ci.date ASC, twi.title ASC
+        ORDER BY twi.title ASC, ci.simklId ASC, ci.season ASC, ci.episodeNumber ASC, ci.date ASC
     """)
     fun getWantedCalendarItems(): Flow<List<CalendarItemWithWatchlist>>
 

@@ -168,7 +168,7 @@ private fun SettingsStorageManagerCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SettingsDeviceStorageHeaderRow(
-                isBelowRetainSpace = metricsState.isBelowRetainSpace,
+                isNearRetainSpace = metricsState.isNearRetainSpace,
                 onOpenWarningDialog = onOpenWarningDialog
             )
 
@@ -345,7 +345,7 @@ private fun SettingsStorageSkeletonContent() {
 
 @Composable
 private fun SettingsDeviceStorageHeaderRow(
-    isBelowRetainSpace: Boolean,
+    isNearRetainSpace: Boolean,
     onOpenWarningDialog: () -> Unit
 ) {
     Row(
@@ -359,7 +359,7 @@ private fun SettingsDeviceStorageHeaderRow(
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary
         )
-        if (isBelowRetainSpace) {
+        if (isNearRetainSpace) {
             IconButton(
                 onClick = onOpenWarningDialog,
                 modifier = Modifier.size(24.dp)
@@ -756,8 +756,8 @@ fun SettingsStorageWarningDialog(
         title = { Text("Storage Space Warning") },
         text = {
             Text(
-                "Available device free space (accounting for in-progress downloads) is below your configured retain limit. " +
-                "Torrent searches and automatic downloads are currently paused to prevent running out of storage.",
+                "Available device free space (accounting for in-progress downloads) is near or below your configured retain limit. " +
+                "Automatic downloads that would drop free space below this limit will be skipped to prevent running out of storage.",
                 fontSize = 14.sp
             )
         },

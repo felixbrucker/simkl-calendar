@@ -65,8 +65,15 @@ data class StorageStateDto(
     val isBelowRetainSpace: Boolean
         get() = effectiveFreeSizeBytes < retainFreeSizeBytes
 
+    val isNearRetainSpace: Boolean
+        get() = effectiveFreeSizeBytes < retainFreeSizeBytes + STORAGE_WARNING_BUFFER_BYTES
+
     fun isSpaceBelowThresholdAfterDownload(torrentSizeBytes: Long): Boolean {
         return (effectiveFreeSizeBytes - torrentSizeBytes) < retainFreeSizeBytes
+    }
+
+    companion object {
+        private val STORAGE_WARNING_BUFFER_BYTES = 2L * SizeUnit.GB.bytesMultiplier
     }
 }
 
@@ -156,8 +163,16 @@ class StorageManager @Inject constructor(
         initialValue = _deviceStorageInfoFlow.value.toStorageState()
     )
 
-    val isBelowRetainSpaceFlow: StateFlow<Boolean> = storageStateFlow
+    private val isBelowRetainSpaceFlow: StateFlow<Boolean> = storageStateFlow
         .map { it.isBelowRetainSpace }
+        .stateIn(
+            scope = appScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
+    val isNearRetainSpaceFlow: StateFlow<Boolean> = storageStateFlow
+        .map { it.isNearRetainSpace }
         .stateIn(
             scope = appScope,
             started = SharingStarted.Eagerly,

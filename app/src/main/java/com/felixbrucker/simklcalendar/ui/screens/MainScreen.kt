@@ -213,7 +213,7 @@ fun MainScreen(
         }
     }
 
-    val isBelowRetainSpace by viewModel.isBelowRetainSpaceFlow.collectAsState()
+    val isNearRetainSpace by viewModel.isNearRetainSpaceFlow.collectAsState()
     val downloadProgress by viewModel.activeDownloadProgress.collectAsState()
     var showStorageWarningDialog by remember { mutableStateOf(false) }
 
@@ -289,7 +289,7 @@ fun MainScreen(
                     },
                     actions = {
                         if (effectiveSearchDisplayMode == SearchBarDisplayMode.HIDDEN) {
-                            if (isBelowRetainSpace) {
+                            if (isNearRetainSpace) {
                                 IconButton(
                                     onClick = { showStorageWarningDialog = true },
                                     modifier = Modifier.testTag("storage_warning_button")

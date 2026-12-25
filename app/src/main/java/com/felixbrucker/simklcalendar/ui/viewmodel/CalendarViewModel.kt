@@ -120,7 +120,7 @@ class CalendarViewModel @Inject constructor(
         private const val TAG = "CalendarViewModel"
     }
 
-    val isBelowRetainSpaceFlow: StateFlow<Boolean> = storageManager.isBelowRetainSpaceFlow
+    val isNearRetainSpaceFlow: StateFlow<Boolean> = storageManager.isNearRetainSpaceFlow
     val activeDownloadProgress: StateFlow<ActiveDownloadProgressMetrics?> = storageManager.activeDownloadProgressFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -750,13 +750,13 @@ class CalendarViewModel @Inject constructor(
             _autoDownloadStatus.value = "Starting search..."
             delay(800.milliseconds)
 
-            downloadRepository.searchAndDownloadWantedItems(withDelay = 1500.milliseconds) { current, total, title, _ ->
+            downloadRepository.searchAndDownloadWantedItems(withDelay = 250.milliseconds) { current, total, title, _ ->
                 _autoDownloadStatus.value = "Searching ($current/$total): $title"
             }
 
             _isSearchingWantedTorrents.value = false
             _autoDownloadStatus.value = "Search completed"
-            delay(2.seconds)
+            delay(1.seconds)
             _autoDownloadStatus.value = ""
         }
     }
