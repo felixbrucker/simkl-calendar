@@ -42,9 +42,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.felixbrucker.simklcalendar.ui.composable.ExpressiveSwitch
 import androidx.compose.ui.layout.boundsInParent
@@ -113,58 +110,6 @@ enum class SettingsCategory(
     STORAGE("Storage", "Manage storage space and caches", Icons.Default.Storage),
     BACKUP("Backup", "Export and import application settings", Icons.Default.SettingsBackupRestore),
     DEBUG("Debug", "Diagnostics, Logs and Sentry crash reporting", Icons.Default.BugReport)
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PreferredQualityButtons(
-    selectedQuality: String,
-    enabled: Boolean,
-    onQualitySelected: (String) -> Unit,
-) {
-    val qualities = listOf("4K", "1080p", "720p")
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        qualities.forEachIndexed { index, quality ->
-            PreferredQualityToggleButton(
-                quality = quality,
-                selected = selectedQuality == quality,
-                enabled = enabled,
-                isLeading = index == 0,
-                isTrailing = index == qualities.lastIndex,
-                onQualitySelected = onQualitySelected,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PreferredQualityToggleButton(
-    quality: String,
-    selected: Boolean,
-    enabled: Boolean,
-    isLeading: Boolean,
-    isTrailing: Boolean,
-    onQualitySelected: (String) -> Unit,
-) {
-    ToggleButton(
-        checked = selected,
-        onCheckedChange = { checked ->
-            if (checked) onQualitySelected(quality)
-        },
-        shapes = when {
-            isLeading -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-            isTrailing -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-        },
-        modifier = Modifier.semantics { role = Role.RadioButton },
-        enabled = enabled,
-    ) {
-        Text(quality)
-    }
 }
 
 @Composable
@@ -2729,7 +2674,7 @@ fun DestinationDirectoryRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = TextPrimary, fontSize = 15.sp)
-            Text(currentTemplate, color = PurpleLight, fontSize = 12.sp)
+            Text(currentTemplate, color = TextPrimary, fontSize = 12.sp)
         }
         IconButton(onClick = onClick, enabled = enabled) {
             Icon(
@@ -3011,7 +2956,7 @@ private fun FilenameTemplateDialogContent(
         Text(
             text = "Preview: $previewFilename",
             fontSize = 12.sp,
-            color = PurpleLight,
+            color = TextPrimary,
             fontWeight = FontWeight.Medium
         )
     }
@@ -3201,7 +3146,7 @@ fun DestinationDirectoryDialog(
                 Text(
                     text = "Preview: $previewPath",
                     fontSize = 12.sp,
-                    color = PurpleLight,
+                    color = TextPrimary,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -3409,11 +3354,23 @@ private fun SettingsAutomaticDownloadsContent(
                     fontSize = 12.sp
                 )
             }
-            PreferredQualityButtons(
-                selectedQuality = autoDownloadPrefs.quality,
-                enabled = isDownloaderInstalled,
-                onQualitySelected = actions.onUpdateQuality,
-            )
+            val qualities = listOf("4K", "1080p", "720p")
+            SingleChoiceSegmentedButtonRow {
+                qualities.forEachIndexed { index, quality ->
+                    val isSelected = autoDownloadPrefs.quality == quality
+                    SegmentedButton(
+                        selected = isSelected,
+                        onClick = { actions.onUpdateQuality(quality) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = qualities.size
+                        ),
+                        enabled = isDownloaderInstalled
+                    ) {
+                        Text(quality)
+                    }
+                }
+            }
         }
 
         PreferHevcRow(
