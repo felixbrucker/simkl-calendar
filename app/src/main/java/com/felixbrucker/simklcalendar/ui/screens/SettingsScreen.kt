@@ -2674,7 +2674,7 @@ fun DestinationDirectoryRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = TextPrimary, fontSize = 15.sp)
-            Text(currentTemplate, color = TextPrimary, fontSize = 12.sp)
+            Text(currentTemplate, color = PurpleLight, fontSize = 12.sp)
         }
         IconButton(onClick = onClick, enabled = enabled) {
             Icon(
@@ -2956,7 +2956,7 @@ private fun FilenameTemplateDialogContent(
         Text(
             text = "Preview: $previewFilename",
             fontSize = 12.sp,
-            color = TextPrimary,
+            color = PurpleLight,
             fontWeight = FontWeight.Medium
         )
     }
@@ -3146,7 +3146,7 @@ fun DestinationDirectoryDialog(
                 Text(
                     text = "Preview: $previewPath",
                     fontSize = 12.sp,
-                    color = TextPrimary,
+                    color = PurpleLight,
                     fontWeight = FontWeight.Medium
                 )
             }
