@@ -82,8 +82,7 @@ private fun RatingSourceMark(source: RatingSource) {
     }
 }
 
-// Matches the visible height of the original simkl_logo.png (516/800) at 16.dp
-private val RATING_LOGO_HEIGHT = 10.32.dp
+private val RATING_LOGO_HEIGHT = 11.dp
 
 private data class RatingValue(val source: RatingSource, val value: Double)
 
