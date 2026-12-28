@@ -3,12 +3,14 @@ package com.felixbrucker.simklcalendar.ui.composable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,15 +70,20 @@ private fun RatingSourceMark(source: RatingSource) {
         RatingSource.IMDB -> Image(
             painter = painterResource(R.drawable.imdb_logo),
             contentDescription = "IMDb rating",
-            modifier = Modifier.size(16.dp)
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(RATING_LOGO_HEIGHT)
         )
         RatingSource.MAL -> Image(
             painter = painterResource(R.drawable.myanimelist_logo),
             contentDescription = "MyAnimeList rating",
-            modifier = Modifier.size(16.dp)
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(RATING_LOGO_HEIGHT)
         )
     }
 }
+
+// Matches the visible height of the untouched 800x800 simkl_logo.png (516px mark) at 16.dp
+private val RATING_LOGO_HEIGHT = 10.32.dp
 
 private data class RatingValue(val source: RatingSource, val value: Double)
 
