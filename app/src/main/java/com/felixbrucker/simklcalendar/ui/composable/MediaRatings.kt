@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -63,9 +62,10 @@ private fun RatingLabel(source: RatingSource, rating: Double) {
 private fun RatingSourceMark(source: RatingSource) {
     when (source) {
         RatingSource.SIMKL -> Image(
-            painter = painterResource(R.drawable.simkl_logo),
+            painter = painterResource(R.drawable.simkl_logo_vector),
             contentDescription = "Simkl rating",
-            modifier = Modifier.size(16.dp)
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(RATING_LOGO_HEIGHT)
         )
         RatingSource.IMDB -> Image(
             painter = painterResource(R.drawable.imdb_logo),
@@ -82,7 +82,7 @@ private fun RatingSourceMark(source: RatingSource) {
     }
 }
 
-// Matches the visible height of the untouched 800x800 simkl_logo.png (516px mark) at 16.dp
+// Matches the visible height of the original simkl_logo.png (516/800) at 16.dp
 private val RATING_LOGO_HEIGHT = 10.32.dp
 
 private data class RatingValue(val source: RatingSource, val value: Double)
