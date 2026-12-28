@@ -112,7 +112,11 @@ class MediaRepositoryTest {
             budget = 160000000L,
             revenue = 829895144L,
             released = "2010-07-16",
-            ratings = SimklRatings(simkl = SimklRating(rating = 8.8)),
+            ratings = SimklRatings(
+                simkl = SimklRating(rating = 8.8),
+                imdb = SimklRating(rating = 8.7),
+                mal = SimklRating(rating = 8.1)
+            ),
             ids = SimklIds(simkl = 100)
         )
 
@@ -126,6 +130,8 @@ class MediaRepositoryTest {
         assertEquals("inception.jpg", mediaItem.poster)
         assertEquals(listOf("Action", "Sci-Fi"), mediaItem.genres)
         assertEquals(8.8f, mediaItem.rating!!, 0.01f)
+        assertEquals(8.7f, mediaItem.mediaItem.imdbRating!!, 0.01f)
+        assertEquals(8.1f, mediaItem.mediaItem.malRating!!, 0.01f)
         assertNotNull(mediaItem.movieMetadata)
         assertEquals(LocalDate.of(2010, 7, 16), mediaItem.movieMetadata?.releaseDate)
         assertEquals(160000000L, mediaItem.movieMetadata?.budget)
@@ -143,7 +149,10 @@ class MediaRepositoryTest {
             status = "ended",
             totalEpisodes = 62,
             yearStartEnd = "2008-2013",
-            ratings = SimklRatings(simkl = SimklRating(rating = 9.5)),
+            ratings = SimklRatings(
+                simkl = SimklRating(rating = 9.5),
+                imdb = SimklRating(rating = 9.4)
+            ),
             ids = SimklIds(simkl = 200)
         )
         coEvery { publicSimklApiService.getTvEpisodes(200) } returns listOf(
@@ -163,6 +172,7 @@ class MediaRepositoryTest {
         assertEquals(2, mediaItem.seriesMetadata?.seasonsCount)
         assertEquals(62, mediaItem.seriesMetadata?.totalEpisodes)
         assertEquals(SeriesStatus.ENDED, mediaItem.seriesMetadata?.status)
+        assertEquals(9.4f, mediaItem.mediaItem.imdbRating!!, 0.01f)
     }
 
     @Test
@@ -178,7 +188,11 @@ class MediaRepositoryTest {
             totalEpisodes = 25,
             yearStartEnd = "2013-2013",
             seasonNameYear = "Spring 2013",
-            ratings = SimklRatings(simkl = SimklRating(rating = 9.0)),
+            ratings = SimklRatings(
+                simkl = SimklRating(rating = 9.0),
+                imdb = SimklRating(rating = 8.4),
+                mal = SimklRating(rating = 8.9)
+            ),
             ids = SimklIds(simkl = 300)
         )
         coEvery { publicSimklApiService.getAnimeEpisodes(300) } returns listOf(
@@ -197,6 +211,8 @@ class MediaRepositoryTest {
         assertEquals(2013, mediaItem.animeMetadata?.endYear)
         assertEquals(2013, mediaItem.animeMetadata?.seasonYear)
         assertEquals("Spring", mediaItem.animeMetadata?.seasonQuarter)
+        assertEquals(8.4f, mediaItem.mediaItem.imdbRating!!, 0.01f)
+        assertEquals(8.9f, mediaItem.mediaItem.malRating!!, 0.01f)
     }
 
     @Test

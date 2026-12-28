@@ -13,8 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -47,7 +45,6 @@ import com.felixbrucker.simklcalendar.data.util.MediaFormatter
 import com.felixbrucker.simklcalendar.data.util.displayTitle
 import com.felixbrucker.simklcalendar.ui.theme.*
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 @Composable
 fun SwipeToIgnoreContainer(
@@ -299,26 +296,14 @@ fun MediaItemCard(
                     )
                 }
 
-                // Footer with Rating
-                if (mediaItem?.rating != null && mediaItem.rating > 0f) {
+                // Footer with ratings
+                if (mediaItem != null) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = YellowAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = String.format(Locale.US, "%.1f", mediaItem.rating),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
+                    MediaRatingsRow(
+                        simklRating = mediaItem.rating?.toDouble(),
+                        imdbRating = mediaItem.imdbRating?.toDouble(),
+                        malRating = mediaItem.malRating?.toDouble()
+                    )
                 }
             }
         }

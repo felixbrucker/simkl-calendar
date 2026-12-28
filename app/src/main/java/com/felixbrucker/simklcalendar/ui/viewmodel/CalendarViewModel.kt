@@ -9,6 +9,7 @@ import com.felixbrucker.simklcalendar.data.database.daos.CalendarFilteredCounts
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSettings
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.database.entities.NotificationSetting
 import com.felixbrucker.simklcalendar.data.database.entities.SimklCalendarStats
 import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
@@ -29,6 +30,7 @@ import com.felixbrucker.simklcalendar.data.repository.CalendarRepository
 import com.felixbrucker.simklcalendar.data.repository.CalendarFilterParams
 import com.felixbrucker.simklcalendar.data.repository.CustomSearchLinkRepository
 import com.felixbrucker.simklcalendar.data.repository.DownloadRepository
+import com.felixbrucker.simklcalendar.data.repository.MediaRepository
 import com.felixbrucker.simklcalendar.data.repository.ActiveDownloadProgressMetrics
 import com.felixbrucker.simklcalendar.data.repository.NotificationSettingRepository
 import com.felixbrucker.simklcalendar.data.repository.StorageManager
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -104,6 +107,7 @@ class CalendarViewModel @Inject constructor(
     private val syncRepository: SyncRepository,
     private val watchHistoryRepository: WatchHistoryRepository,
     private val downloadRepository: DownloadRepository,
+    private val mediaRepository: MediaRepository,
     customSearchLinkRepository: CustomSearchLinkRepository,
     private val notificationSettingRepository: NotificationSettingRepository,
     autoDownloadRepo: AutoDownloadRepository,
@@ -366,6 +370,10 @@ class CalendarViewModel @Inject constructor(
 
     fun getCalendarItemFlow(primaryKey: String): Flow<CalendarItemWithWatchlist?> {
         return calendarRepository.getCalendarItemFlow(primaryKey).flowOn(Dispatchers.IO)
+    }
+
+    fun getMediaItemStream(simklId: Int, mediaType: MediaType): Flow<MediaItemWithDetails?> {
+        return if (simklId > 0) mediaRepository.getMediaItemStream(simklId, mediaType) else flowOf(null)
     }
 
     fun getSortedCalendarItemsForSimklIdFlow(simklId: Int): Flow<List<CalendarItemWithWatchlist>> {

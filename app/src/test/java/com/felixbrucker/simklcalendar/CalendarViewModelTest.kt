@@ -164,6 +164,7 @@ class CalendarViewModelTest {
             syncRepository = syncRepositoryMock,
             watchHistoryRepository = watchHistoryRepositoryMock,
             downloadRepository = downloadRepositoryMock,
+            mediaRepository = mockk(relaxed = true),
             customSearchLinkRepository = customSearchLinkRepositoryMock,
             notificationSettingRepository = notificationSettingRepositoryMock,
             autoDownloadRepo = autoDownloadRepo,

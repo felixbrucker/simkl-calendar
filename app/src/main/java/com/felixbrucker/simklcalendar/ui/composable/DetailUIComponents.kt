@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -141,7 +140,6 @@ import com.felixbrucker.simklcalendar.ui.theme.TextGrey
 import com.felixbrucker.simklcalendar.ui.theme.TextGreyLight
 import com.felixbrucker.simklcalendar.ui.theme.TextPrimary
 import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
-import com.felixbrucker.simklcalendar.ui.theme.YellowAccent
 import com.felixbrucker.simklcalendar.ui.theme.YellowWarning
 import com.felixbrucker.torrent_search_api.SearchResultItem
 import kotlinx.coroutines.launch
@@ -673,6 +671,8 @@ data class DetailHeaderData(
     val title: String,
     val poster: String?,
     val rating: Double? = null,
+    val imdbRating: Double? = null,
+    val malRating: Double? = null,
     val titleRomaji: String? = null,
     val hasUniqueTitleRomaji: Boolean = !titleRomaji.isNullOrBlank() && !titleRomaji.equals(title, ignoreCase = true),
     val animeSeason: Int? = null,
@@ -699,9 +699,11 @@ fun DetailHeader(
             )
     ) {
         DetailHeaderPosterScrim(poster = data.poster)
-        if (data.rating != null) {
+        if (listOfNotNull(data.rating, data.imdbRating, data.malRating).any { it > 0.0 }) {
             DetailHeaderRatingBadge(
-                rating = data.rating,
+                simklRating = data.rating,
+                imdbRating = data.imdbRating,
+                malRating = data.malRating,
                 modifier = Modifier.align(Alignment.TopEnd)
             )
         }
@@ -746,7 +748,9 @@ private fun DetailHeaderPosterScrim(poster: String?) {
 
 @Composable
 private fun DetailHeaderRatingBadge(
-    rating: Double,
+    simklRating: Double?,
+    imdbRating: Double?,
+    malRating: Double?,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -754,24 +758,12 @@ private fun DetailHeaderRatingBadge(
         color = Color.Black.copy(alpha = 0.75f),
         modifier = modifier.padding(16.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        MediaRatingsRow(
+            simklRating = simklRating,
+            imdbRating = imdbRating,
+            malRating = malRating,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Star,
-                contentDescription = "Rating",
-                tint = YellowAccent,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = String.format(java.util.Locale.US, "%.1f", rating),
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
+        )
     }
 }
 
