@@ -267,6 +267,8 @@ class MediaRepository @Inject constructor(
             description = details.overview?.unescapeHtml(),
             poster = details.poster,
             rating = details.ratings?.simkl?.rating?.toFloat(),
+            imdbRating = details.ratings?.imdb?.rating?.toFloat(),
+            malRating = details.ratings?.mal?.rating?.toFloat(),
             movieMetadata = movieMetadata
         )
 
@@ -348,6 +350,8 @@ class MediaRepository @Inject constructor(
             description = details.overview?.unescapeHtml(),
             poster = details.poster,
             rating = details.ratings?.simkl?.rating?.toFloat(),
+            imdbRating = details.ratings?.imdb?.rating?.toFloat(),
+            malRating = details.ratings?.mal?.rating?.toFloat(),
             seriesMetadata = seriesMetadata
         )
 
@@ -451,6 +455,8 @@ class MediaRepository @Inject constructor(
             description = details.overview?.unescapeHtml(),
             poster = details.poster,
             rating = details.ratings?.simkl?.rating?.toFloat(),
+            imdbRating = details.ratings?.imdb?.rating?.toFloat(),
+            malRating = details.ratings?.mal?.rating?.toFloat(),
             animeMetadata = animeMetadata
         )
 

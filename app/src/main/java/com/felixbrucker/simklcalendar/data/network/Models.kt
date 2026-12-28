@@ -154,7 +154,9 @@ data class SimklRating(
 
 @JsonClass(generateAdapter = true)
 data class SimklRatings(
-    @Json(name = "simkl") val simkl: SimklRating? = null
+    @Json(name = "simkl") val simkl: SimklRating? = null,
+    @Json(name = "imdb") val imdb: SimklRating? = null,
+    @Json(name = "mal") val mal: SimklRating? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -396,6 +398,12 @@ data class SimklSearchItem(
 ) {
     val rating: Double?
         get() = ratings?.simkl?.rating
+
+    val imdbRating: Double?
+        get() = ratings?.imdb?.rating
+
+    val malRating: Double?
+        get() = ratings?.mal?.rating
 
     val mediaType: MediaType
         get() = MediaType.fromKey(endpointType)

@@ -63,8 +63,6 @@ import com.felixbrucker.simklcalendar.data.util.PermissionUtil
 import com.felixbrucker.simklcalendar.ui.composable.AnimatedMenuButton
 import com.felixbrucker.simklcalendar.ui.composable.FilterSidebarLayout
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
-import com.felixbrucker.simklcalendar.ui.theme.YellowAccent
-import java.util.Locale
 import com.felixbrucker.simklcalendar.ui.theme.OutlineVariant
 import com.felixbrucker.simklcalendar.ui.theme.PurpleLight
 import com.felixbrucker.simklcalendar.ui.theme.SurfaceContainer
@@ -77,6 +75,7 @@ import com.felixbrucker.simklcalendar.ui.theme.TextPrimary
 import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
 import com.felixbrucker.simklcalendar.ui.viewmodel.CalendarViewModel
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeBadge
+import com.felixbrucker.simklcalendar.ui.composable.MediaRatingsRow
 import com.felixbrucker.simklcalendar.ui.composable.MediaTypeFilterChips
 import com.felixbrucker.simklcalendar.ui.composable.AutoDownloadStatusContent
 import com.felixbrucker.simklcalendar.ui.composable.DownloadProgressContent
@@ -1037,7 +1036,9 @@ fun SearchItemDetails(
     val sub = item.displaySubtitle
     val mediaType = item.mediaType
     val rating = item.rating
-    val hasRating = rating != null && rating > 0.0
+    val imdbRating = item.imdbRating
+    val malRating = item.malRating
+    val hasRating = listOfNotNull(rating, imdbRating, malRating).any { it > 0.0 }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1084,18 +1085,11 @@ fun SearchItemDetails(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (rating != null && rating > 0.0) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        tint = YellowAccent,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = String.format(Locale.US, "%.1f", rating),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                if (hasRating) {
+                    MediaRatingsRow(
+                        simklRating = rating,
+                        imdbRating = imdbRating,
+                        malRating = malRating
                     )
                     if (subInfoText.isNotBlank()) {
                         Text(

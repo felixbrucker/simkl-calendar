@@ -86,6 +86,8 @@ data class MediaItem(
     val description: String? = null,
     val poster: String? = null,
     val rating: Float? = null,
+    val imdbRating: Float? = null,
+    val malRating: Float? = null,
     val lastUpdatedAt: Instant = Instant.now(),
     @Embedded(prefix = "movie_") val movieMetadata: MovieMetadata? = null,
     @Embedded(prefix = "series_") val seriesMetadata: SeriesMetadata? = null,

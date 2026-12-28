@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
+import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
 import com.felixbrucker.simklcalendar.data.model.MediaStatus
 import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.MovieReleaseType
@@ -106,6 +107,7 @@ import com.felixbrucker.simklcalendar.ui.theme.TextPrimary
 import com.felixbrucker.simklcalendar.ui.theme.TextSubtle
 import com.felixbrucker.simklcalendar.ui.viewmodel.CalendarViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun ReleaseDetailScreen(
@@ -153,6 +155,11 @@ fun ReleaseDetailScreen(
     }
     val item by viewModel.getCalendarItemFlow(activeItemKey).collectAsState(initialItem)
     val activeItem = item // Required for smart casting
+    val mediaItemFlow = remember(activeItem?.simklId, activeItem?.type) {
+        activeItem?.let { viewModel.getMediaItemStream(it.simklId, it.type) }
+            ?: flowOf<MediaItemWithDetails?>(null)
+    }
+    val mediaItemWithDetails by mediaItemFlow.collectAsState(null)
     val itemSettings by viewModel.getItemDownloadSettingsFlow(activeItem?.simklId ?: 0).collectAsState(null)
 
     val showScheduleItems by viewModel
@@ -278,6 +285,8 @@ fun ReleaseDetailScreen(
                             title = activeItem.title,
                             poster = activeItem.poster,
                             rating = activeItem.rating,
+                            imdbRating = mediaItemWithDetails?.mediaItem?.imdbRating?.toDouble(),
+                            malRating = mediaItemWithDetails?.mediaItem?.malRating?.toDouble(),
                             titleRomaji = activeItem.titleRomaji,
                             hasUniqueTitleRomaji = activeItem.hasUniqueTitleRomaji,
                             animeSeason = activeItem.animeSeason,

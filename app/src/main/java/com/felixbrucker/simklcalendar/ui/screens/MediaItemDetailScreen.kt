@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import com.felixbrucker.simklcalendar.ui.composable.ExpressiveSwitch
 import androidx.compose.runtime.*
@@ -86,6 +85,7 @@ import com.felixbrucker.simklcalendar.ui.composable.EpisodeDownloadProgress
 import com.felixbrucker.simklcalendar.ui.composable.ItemMediaStatusDropdown
 import com.felixbrucker.simklcalendar.ui.composable.ManualSearchDialog
 import com.felixbrucker.simklcalendar.ui.composable.MediaStatusDropdown
+import com.felixbrucker.simklcalendar.ui.composable.MediaRatingsRow
 import com.felixbrucker.simklcalendar.ui.composable.NotificationSettingsCard
 import com.felixbrucker.simklcalendar.ui.composable.MediaWatchButton
 import com.felixbrucker.simklcalendar.ui.composable.SeasonWatchButton
@@ -103,7 +103,6 @@ import com.felixbrucker.simklcalendar.ui.viewmodel.WatchProgressUiState
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
-import java.util.Locale
 
 @Composable
 fun MediaItemDetailScreen(
@@ -1588,25 +1587,11 @@ fun MediaDetailInfoColumn(
             )
         }
 
-        if (item.rating != null && item.rating > 0f) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = null,
-                    tint = YellowAccent,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = String.format(Locale.US, "%.1f", item.rating),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-        }
+        MediaRatingsRow(
+            simklRating = item.rating?.toDouble(),
+            imdbRating = item.imdbRating?.toDouble(),
+            malRating = item.malRating?.toDouble()
+        )
 
         MediaMovieReleaseDates(
             releaseDate = itemWithDetails.movieReleaseDate,

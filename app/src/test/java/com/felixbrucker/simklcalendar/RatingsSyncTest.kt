@@ -303,7 +303,8 @@ class RatingsSyncTest {
                 "year": 2010,
                 "ratings": {
                     "simkl": { "rating": 8.8 },
-                    "imdb": { "rating": 8.8 }
+                    "imdb": { "rating": 8.8 },
+                    "mal": { "rating": 8.2 }
                 },
                 "ids": { "simkl": 123 }
             }
@@ -314,5 +315,7 @@ class RatingsSyncTest {
         val rating = parsed?.ratings?.simkl?.rating
 
         assertEquals(8.8, rating!!, 0.01)
+        assertEquals(8.8, parsed?.ratings?.imdb?.rating!!, 0.01)
+        assertEquals(8.2, parsed?.ratings?.mal?.rating!!, 0.01)
     }
 }
