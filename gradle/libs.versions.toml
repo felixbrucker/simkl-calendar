@@ -7,6 +7,7 @@ lifecycleRuntimeCompose = "2.11.1"
 activityCompose = "1.13.0"
 kotlin = "2.4.21"
 composeBom = "2026.11.01"
+material3 = "1.5.0"
 googleDevtoolsKsp = "2.3.12"
 navigationCompose = "2.10.2"
 roomRuntime = "2.8.5"
@@ -59,7 +60,7 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "roomKtx" }
 androidx-room-paging = { group = "androidx.room", name = "room-paging", version.ref = "roomRuntime" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "roomCompiler" }
-androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coilCompose" }

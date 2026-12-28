@@ -1564,7 +1564,7 @@ fun TorrentSearchResultsTable(
                     .height(100.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                ExpressiveLoadingIndicator(modifier = Modifier.size(32.dp))
             }
         } else if (results.isEmpty()) {
             Box(

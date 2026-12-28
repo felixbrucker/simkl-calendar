@@ -468,7 +468,6 @@ fun CalendarEarlierReleasesHeader(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (showEarlierReleases) SurfacePurple.copy(alpha = 0.5f) else SurfaceContainer
         ),
@@ -542,7 +541,6 @@ fun CalendarItemCard(
     }
 
     Card(
-        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = SurfaceContainer
         ),

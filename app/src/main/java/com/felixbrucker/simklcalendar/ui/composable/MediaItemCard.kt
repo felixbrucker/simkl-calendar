@@ -175,7 +175,6 @@ fun MediaItemCard(
     val borderColor = if (isIgnored) ErrorPink.copy(alpha = 0.5f) else OutlineVariant
 
     Card(
-        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier
@@ -401,7 +400,6 @@ fun MediaItemSkeletonCard(
         label = "media_skeleton_alpha"
     )
     Card(
-        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceContainer),
         border = BorderStroke(1.dp, OutlineVariant),
         modifier = modifier
