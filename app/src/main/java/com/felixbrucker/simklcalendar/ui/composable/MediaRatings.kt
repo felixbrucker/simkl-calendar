@@ -51,7 +51,7 @@ private fun RatingLabel(source: RatingSource, rating: Double) {
         RatingSourceMark(source)
         Text(
             text = String.format(Locale.US, "%.1f", rating),
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
