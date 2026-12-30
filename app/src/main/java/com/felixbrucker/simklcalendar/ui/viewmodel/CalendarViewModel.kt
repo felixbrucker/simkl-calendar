@@ -749,7 +749,7 @@ class CalendarViewModel @Inject constructor(
 
             if (wantedItems.isEmpty()) {
                 _autoDownloadStatus.value = "No wanted episodes found"
-                delay(2.seconds)
+                delay(800.milliseconds)
                 _autoDownloadStatus.value = ""
                 return@launch
             }
@@ -758,13 +758,13 @@ class CalendarViewModel @Inject constructor(
             _autoDownloadStatus.value = "Starting search..."
             delay(800.milliseconds)
 
-            downloadRepository.searchAndDownloadWantedItems(withDelay = 250.milliseconds) { current, total, title, _ ->
+            downloadRepository.searchAndDownloadWantedItems(withDelay = 400.milliseconds) { current, total, title, _ ->
                 _autoDownloadStatus.value = "Searching ($current/$total): $title"
             }
 
             _isSearchingWantedTorrents.value = false
             _autoDownloadStatus.value = "Search completed"
-            delay(1.seconds)
+            delay(800.milliseconds)
             _autoDownloadStatus.value = ""
         }
     }
