@@ -1789,9 +1789,8 @@ fun MediaWatchButton(
         shape = RoundedCornerShape(10.dp)
     ) {
         if (isMarkingWatched) {
-            CircularProgressIndicator(
+            ExpressiveLoadingIndicator(
                 modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
                 color = PurpleContainerSoft
             )
             Spacer(modifier = Modifier.width(8.dp))

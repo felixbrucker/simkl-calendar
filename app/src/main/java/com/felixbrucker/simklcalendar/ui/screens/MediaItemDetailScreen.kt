@@ -82,6 +82,7 @@ import com.felixbrucker.simklcalendar.ui.composable.CustomSearchLinksCard
 import com.felixbrucker.simklcalendar.ui.composable.DetailHeaderOpenSimklButton
 import com.felixbrucker.simklcalendar.ui.composable.DownloadSettingsCard
 import com.felixbrucker.simklcalendar.ui.composable.EpisodeDownloadProgress
+import com.felixbrucker.simklcalendar.ui.composable.ExpressiveLoadingIndicator
 import com.felixbrucker.simklcalendar.ui.composable.ItemMediaStatusDropdown
 import com.felixbrucker.simklcalendar.ui.composable.ManualSearchDialog
 import com.felixbrucker.simklcalendar.ui.composable.MediaStatusDropdown
@@ -1726,9 +1727,8 @@ fun MediaDetailActionSection(
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         if (isUpdatingStatus) {
-                            CircularProgressIndicator(
+                            ExpressiveLoadingIndicator(
                                 modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
                                 color = if (isInWatchlist) PurpleContainerSoft else SurfaceDark
                             )
                         } else {

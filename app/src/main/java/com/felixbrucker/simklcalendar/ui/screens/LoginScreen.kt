@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.felixbrucker.simklcalendar.R
 import com.felixbrucker.simklcalendar.data.database.entities.UserToken
+import com.felixbrucker.simklcalendar.ui.composable.ExpressiveLoadingIndicator
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
 import com.felixbrucker.simklcalendar.ui.theme.OutlineVariant
 import com.felixbrucker.simklcalendar.ui.theme.PurpleLight
@@ -267,7 +268,7 @@ fun LoginContent(
                         .background(Color.Black.copy(alpha = 0.6f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = PurpleLight)
+                    ExpressiveLoadingIndicator(color = PurpleLight, contained = true)
                 }
             }
         }
