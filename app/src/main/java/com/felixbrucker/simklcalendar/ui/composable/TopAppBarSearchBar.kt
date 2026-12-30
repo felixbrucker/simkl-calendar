@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -180,9 +179,8 @@ private fun ExpandedSearchBar(
 @Composable
 private fun SearchBarLeadingIcon(isLoading: Boolean) {
     if (isLoading) {
-        CircularProgressIndicator(
+        ExpressiveLoadingIndicator(
             modifier = Modifier.size(20.dp),
-            strokeWidth = 2.dp,
             color = PurpleLight,
         )
     } else {
