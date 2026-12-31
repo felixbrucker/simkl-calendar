@@ -2970,7 +2970,6 @@ private fun FilenameTemplateDialogContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilenameTemplateVariableChips(
     onInsertPlaceholder: (String) -> Unit
@@ -3172,7 +3171,6 @@ fun DestinationDirectoryDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DestinationDirectoryVariableChips(
     onInsertPlaceholder: (String) -> Unit
