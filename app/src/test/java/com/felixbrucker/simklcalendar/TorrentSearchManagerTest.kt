@@ -41,9 +41,11 @@ class TorrentSearchManagerTest {
         mockkConstructor(NyaaProvider::class)
         mockkConstructor(NekoBtProvider::class)
         mockkConstructor(TpbProvider::class)
+        mockkConstructor(ApiBayProvider::class)
         coEvery { anyConstructed<NyaaProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
         coEvery { anyConstructed<NekoBtProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
         coEvery { anyConstructed<TpbProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
+        coEvery { anyConstructed<ApiBayProvider>().search(any(), any(), any()) } returns Result.success(PaginatedSearchResult(emptyList(), 1, false))
     }
 
     @After
@@ -51,6 +53,7 @@ class TorrentSearchManagerTest {
         unmockkConstructor(NyaaProvider::class)
         unmockkConstructor(NekoBtProvider::class)
         unmockkConstructor(TpbProvider::class)
+        unmockkConstructor(ApiBayProvider::class)
     }
 
     @Test
