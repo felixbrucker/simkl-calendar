@@ -2975,10 +2975,10 @@ private fun FilenameTemplateVariableChips(
     onInsertPlaceholder: (String) -> Unit
 ) {
     val placeholders = listOf(
-        "{RELEASE_GROUP}", "{TITLE}", "{TITLE_SHORT}", "{TITLE_ROMAJI}",
-        "{TITLE_ROMAJI_SHORT}", "{SEASON}", "{EPISODE_NUMBER}",
-        "{SEASON_EPISODE_SLUG}", "{EPISODE_NAME}", "{QUALITY}",
-        "{SOURCE}", "{FORMAT}", "{ENCODER}", "{ENCODER_EXTRAS}",
+        "{RELEASE_GROUP}", "{TITLE}", "{TITLE_SHORT}", "{TITLE_ELLIPSED}",
+        "{TITLE_ROMAJI}", "{TITLE_ROMAJI_SHORT}", "{TITLE_ROMAJI_ELLIPSED}",
+        "{SEASON}", "{EPISODE_NUMBER}", "{SEASON_EPISODE_SLUG}", "{EPISODE_NAME}",
+        "{QUALITY}", "{SOURCE}", "{FORMAT}", "{ENCODER}", "{ENCODER_EXTRAS}",
         "{AUDIO_ENCODER}", "{LANGUAGE}", "{YEAR}"
     )
 

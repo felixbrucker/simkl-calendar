@@ -1167,4 +1167,45 @@ class MediaFilenameParserTest {
         )
         assertEquals("Some.Show.S01E01.1080p-Unknown.mkv", formatted)
     }
+
+    @Test
+    fun testTitleEllipsedFormatting() {
+        val metadata = MediaFilenameParser.parse("Movie.2026.1080p.WEB-DL.x265-BONE.mkv")
+
+        // 1. Short title, total length <= 127 -> no ellipsis added
+        val shortTitle = "The Hunger Games"
+        val formattedShort = MediaFilenameFormatter.formatCompletedFilename(
+            template = "{TITLE_ELLIPSED}.{YEAR}.{QUALITY}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+            metadata = metadata,
+            mediaType = MediaType.MOVIE,
+            useDotsInsteadOfSpaces = true,
+            dbTitle = shortTitle
+        )
+        assertEquals("The.Hunger.Games.2026.1080p.WEB-DL.x265-BONE.mkv", formattedShort)
+        assert(formattedShort.length <= 127)
+
+        // 2. Extremely long title, total length > 127 -> shortened title with dots, total length <= 127
+        val longTitle = "The Hunger Games Sunrise on the Reaping Extremely Long Title That Exceeds The Maximum Allowed Characters Limit For Post Processing File Naming Standard Example Test Case Title Name"
+        val formattedLong = MediaFilenameFormatter.formatCompletedFilename(
+            template = "{TITLE_ELLIPSED}.{YEAR}.{QUALITY}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+            metadata = metadata,
+            mediaType = MediaType.MOVIE,
+            useDotsInsteadOfSpaces = true,
+            dbTitle = longTitle
+        )
+        assert(formattedLong.length <= 127)
+        assert(formattedLong.contains("…"))
+
+        // 3. Extremely long romaji title with TITLE_ROMAJI_ELLIPSED
+        val longRomaji = "Tensei Shita Daiseijo wa Seijo de Aru Koto wo Hitakakusu Extremely Long Romaji Title Name That Exceeds The Maximum Allowed Characters Limit For Post Processing File Naming Standard"
+        val formattedRomaji = MediaFilenameFormatter.formatCompletedFilename(
+            template = "[{RELEASE_GROUP}] {TITLE_ROMAJI_ELLIPSED} - {EPISODE_NUMBER} [{QUALITY} {SOURCE} {FORMAT} {ENCODER}]",
+            metadata = metadata,
+            mediaType = MediaType.ANIME,
+            useDotsInsteadOfSpaces = false,
+            dbTitleRomaji = longRomaji
+        )
+        assert(formattedRomaji.length <= 127)
+        assert(formattedRomaji.contains("…"))
+    }
 }

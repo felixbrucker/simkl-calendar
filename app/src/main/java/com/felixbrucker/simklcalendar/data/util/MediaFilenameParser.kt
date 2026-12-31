@@ -403,8 +403,92 @@ object MediaFilenameFormatter {
     ): String {
         val title = (dbTitle?.ifBlank { null } ?: metadata.title ?: "").cleanedForUseAsPath().trim()
         val titleRomaji = (dbTitleRomaji?.ifBlank { null } ?: dbTitle?.ifBlank { null } ?: metadata.title ?: "").cleanedForUseAsPath().trim()
-        val titleShort = title.takeWords(5)
-        val titleRomajiShort = titleRomaji.takeWords(5)
+
+        val fullResult = formatCompletedFilenameInternal(
+            template = template,
+            metadata = metadata,
+            mediaType = mediaType,
+            useDotsInsteadOfSpaces = useDotsInsteadOfSpaces,
+            titleVal = title,
+            titleRomajiVal = titleRomaji,
+            dbSeason = dbSeason,
+            dbEpisodeNumber = dbEpisodeNumber,
+            dbEpisodeTitle = dbEpisodeTitle,
+            dbYear = dbYear
+        )
+
+        val hasTitleEllipsed = template.contains("{TITLE_ELLIPSED}")
+        val hasRomajiEllipsed = template.contains("{TITLE_ROMAJI_ELLIPSED}")
+
+        if ((!hasTitleEllipsed && !hasRomajiEllipsed) || fullResult.length <= 127) {
+            return fullResult
+        }
+
+        var bestResult = fullResult
+        var currentTitleVal = title
+
+        if (hasTitleEllipsed && title.isNotEmpty()) {
+            for (len in title.length - 1 downTo 1) {
+                val candidateTitle = title.take(len).trimEnd('.', ' ', '…') + "…"
+                val candidateResult = formatCompletedFilenameInternal(
+                    template = template,
+                    metadata = metadata,
+                    mediaType = mediaType,
+                    useDotsInsteadOfSpaces = useDotsInsteadOfSpaces,
+                    titleVal = candidateTitle,
+                    titleRomajiVal = titleRomaji,
+                    dbSeason = dbSeason,
+                    dbEpisodeNumber = dbEpisodeNumber,
+                    dbEpisodeTitle = dbEpisodeTitle,
+                    dbYear = dbYear
+                )
+                bestResult = candidateResult
+                currentTitleVal = candidateTitle
+                if (candidateResult.length <= 127) {
+                    break
+                }
+            }
+        }
+
+        if (hasRomajiEllipsed && titleRomaji.isNotEmpty() && bestResult.length > 127) {
+            for (len in titleRomaji.length - 1 downTo 1) {
+                val candidateRomaji = titleRomaji.take(len).trimEnd('.', ' ', '…') + "…"
+                val candidateResult = formatCompletedFilenameInternal(
+                    template = template,
+                    metadata = metadata,
+                    mediaType = mediaType,
+                    useDotsInsteadOfSpaces = useDotsInsteadOfSpaces,
+                    titleVal = currentTitleVal,
+                    titleRomajiVal = candidateRomaji,
+                    dbSeason = dbSeason,
+                    dbEpisodeNumber = dbEpisodeNumber,
+                    dbEpisodeTitle = dbEpisodeTitle,
+                    dbYear = dbYear
+                )
+                bestResult = candidateResult
+                if (candidateResult.length <= 127) {
+                    break
+                }
+            }
+        }
+
+        return bestResult
+    }
+
+    private fun formatCompletedFilenameInternal(
+        template: String,
+        metadata: MediaFilenameMetadata,
+        mediaType: MediaType,
+        useDotsInsteadOfSpaces: Boolean,
+        titleVal: String,
+        titleRomajiVal: String,
+        dbSeason: Int? = null,
+        dbEpisodeNumber: Int? = null,
+        dbEpisodeTitle: String? = null,
+        dbYear: Int? = null
+    ): String {
+        val titleShort = titleVal.takeWords(5)
+        val titleRomajiShort = titleRomajiVal.takeWords(5)
 
         val season = (dbSeason ?: metadata.season)?.toString() ?: ""
         val epNum = dbEpisodeNumber ?: metadata.episodeNumber
@@ -453,9 +537,11 @@ object MediaFilenameFormatter {
 
         var result = template
             .replace("{RELEASE_GROUP}", releaseGroup)
-            .replace("{TITLE}", title)
+            .replace("{TITLE_ELLIPSED}", titleVal)
+            .replace("{TITLE}", titleVal)
             .replace("{TITLE_SHORT}", titleShort)
-            .replace("{TITLE_ROMAJI}", titleRomaji)
+            .replace("{TITLE_ROMAJI_ELLIPSED}", titleRomajiVal)
+            .replace("{TITLE_ROMAJI}", titleRomajiVal)
             .replace("{TITLE_ROMAJI_SHORT}", titleRomajiShort)
             .replace("{SEASON}", season)
             .replace("{EPISODE_NUMBER}", episodeNumber)

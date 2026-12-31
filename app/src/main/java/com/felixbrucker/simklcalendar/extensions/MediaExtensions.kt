@@ -51,9 +51,9 @@ fun formatDestinationSubdirectory(
                 }
                 val placeholder = segment.substring(braceIndex + 1, closeBraceIndex).uppercase()
                 val replacement = when (placeholder) {
-                    "TITLE" -> cleanTitle
+                    "TITLE", "TITLE_ELLIPSED" -> cleanTitle
                     "TITLE_SHORT" -> shortTitle
-                    "TITLE_ROMAJI" -> cleanRomaji
+                    "TITLE_ROMAJI", "TITLE_ROMAJI_ELLIPSED" -> cleanRomaji
                     "TITLE_ROMAJI_SHORT" -> shortRomaji
                     "YEAR" -> rawYear
                     "MEDIA_TYPE", "TYPE" -> rawType
