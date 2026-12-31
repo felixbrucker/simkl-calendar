@@ -30,7 +30,7 @@ object MediaFilenameParser {
 
     private val ENCODER_REGEX = Regex("""(?:\b|(?<=\[|_))(hevc|x265|h\.?265|avc|x264|h\.?264|av1|vp9|vp8|xvid|divx|vc-?1)(?:\b|(?=\]|_))""", RegexOption.IGNORE_CASE)
     private val AUDIO_ENCODER_REGEX = Regex(
-        """(?<![A-Za-z0-9])((?:dts-?hd(?:[._ -]?(?:ma|hra))?|dts-?x|dts|truehd|e-?ac-?3|ddp|ac-?3|aac|flac|alac|opus|lpcm|pcm|mp[23]|vorbis|ogg)(?:[._ -]?(?:7\.1|5\.1|2\.1|2\.0|1\.0))?(?:[._ -]?atmos)?|dd(?:\+|[._ -]?(?:7\.1|5\.1|2\.1|2\.0|1\.0))(?:[._ -]?atmos)?)(?![A-Za-z0-9])""",
+        """(?<![A-Za-z0-9])((?:dts-?hd(?:[._ -]?(?:ma|hra))?|dts-?x|dts|truehd|e-?ac-?3|ddp|ac-?3|aac|flac|alac|opus|lpcm|pcm|mp[23]|vorbis|ogg)(?:[._ -]?(?:7\.1|5\.1|2\.1|2\.0|1\.0))?(?:[._ -]?atmos)?|dd(?:\+|[._ -]?(?:7\.1|5\.1|2\.1|2\.0|1\.0))(?:[._ -]?atmos)?|(?:7\.1|5\.1|2\.1|2\.0|1\.0))(?![A-Za-z0-9])""",
         RegexOption.IGNORE_CASE
     )
 
@@ -100,6 +100,21 @@ object MediaFilenameParser {
                     if (!isQualityOrCodec && upper !in MEDIA_FORMATS) {
                         releaseGroup = endPart
                     }
+                }
+            }
+        }
+
+        if (releaseGroup == null) {
+            val tokens = stem.split(Regex("""[.\s\[\]()_]+""")).filter { it.isNotBlank() }
+            for (i in tokens.indices.reversed()) {
+                val token = tokens[i]
+                if (isKnownTag(token)) {
+                    continue
+                }
+                val hasMediaMetadataBefore = tokens.subList(0, i).any { isKnownTag(it) }
+                if (hasMediaMetadataBefore && token.matches(Regex("""[A-Za-z0-9_]+"""))) {
+                    releaseGroup = token
+                    break
                 }
             }
         }
@@ -316,6 +331,12 @@ object MediaFilenameParser {
                     candidates.add(yearMatch.range.first)
                 }
             }
+            if (releaseGroup != null && !stem.startsWith("[$releaseGroup]")) {
+                val rgIndex = stem.lastIndexOf(releaseGroup)
+                if (rgIndex > 0) {
+                    candidates.add(rgIndex)
+                }
+            }
 
             val cutIndex = candidates.filter { it > 0 }.minOrNull() ?: -1
 
@@ -358,7 +379,12 @@ object MediaFilenameParser {
             ENCODER_REGEX.matches(tag) ||
             AUDIO_ENCODER_REGEX.matches(tag) ||
             tag.matches(Regex("""[0-9A-Fa-f]{8}""")) ||
-            YEAR_REGEX.matches(tag)
+            YEAR_REGEX.matches(tag) ||
+            SEASON_EPISODE_REGEX.matches(tag) ||
+            EPISODE_X_REGEX.matches(tag) ||
+            EPISODE_ONLY_REGEX.matches(tag) ||
+            upper in KNOWN_LANG_CODES ||
+            upper in SINGLE_LANGUAGES.map { it.uppercase(Locale.ROOT) }
     }
 }
 

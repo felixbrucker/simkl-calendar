@@ -1048,6 +1048,23 @@ class MediaFilenameParserTest {
         assertEquals("DUAL", u51.language)
         assertEquals("DTS-HD.MA.5.1", u51.audioEncoder)
         assertEquals(".mkv", u51.extension)
+
+        // 75. The Hunger Games Sunrise on the Reaping 2026 1080p WEB-DL HEVC x265 5.1 BONE.mkv
+        val fHungerGames = MediaFilenameParser.parse("The Hunger Games Sunrise on the Reaping 2026 1080p WEB-DL HEVC x265 5.1 BONE.mkv")
+        assertEquals("BONE", fHungerGames.releaseGroup)
+        assertEquals("The Hunger Games Sunrise on the Reaping", fHungerGames.title)
+        assertEquals(2026, fHungerGames.year)
+        assertEquals("1080p", fHungerGames.quality)
+        assertNull(fHungerGames.source)
+        assertEquals("WEB-DL", fHungerGames.format)
+        assertEquals("x265", fHungerGames.encoder)
+        assertEquals("5.1", fHungerGames.audioEncoder)
+        assertEquals(".mkv", fHungerGames.extension)
+
+        // 76. Dynamic release group test with another group name
+        val fHungerGamesOtherGroup = MediaFilenameParser.parse("The Hunger Games Sunrise on the Reaping 2026 1080p WEB-DL HEVC x265 5.1 OTHERGROUP.mkv")
+        assertEquals("OTHERGROUP", fHungerGamesOtherGroup.releaseGroup)
+        assertEquals("The Hunger Games Sunrise on the Reaping", fHungerGamesOtherGroup.title)
     }
 
     @Test
@@ -1124,6 +1141,16 @@ class MediaFilenameParserTest {
             dbTitle = "Ray Gunn"
         )
         assertEquals("Ray.Gunn.1080p.WEBRip.x265-NeoNoir.mkv", formattedMovie)
+
+        val parsedHungerGames = MediaFilenameParser.parse("The Hunger Games Sunrise on the Reaping 2026 1080p WEB-DL HEVC x265 5.1 BONE.mkv")
+        val formattedHungerGames = MediaFilenameFormatter.formatCompletedFilename(
+            template = "{TITLE}.{YEAR}.{QUALITY}.{FORMAT}.{ENCODER}-{RELEASE_GROUP}",
+            metadata = parsedHungerGames,
+            mediaType = MediaType.MOVIE,
+            useDotsInsteadOfSpaces = true,
+            dbTitle = "The Hunger Games Sunrise on the Reaping"
+        )
+        assertEquals("The.Hunger.Games.Sunrise.on.the.Reaping.2026.1080p.WEB-DL.x265-BONE.mkv", formattedHungerGames)
     }
 
     @Test
