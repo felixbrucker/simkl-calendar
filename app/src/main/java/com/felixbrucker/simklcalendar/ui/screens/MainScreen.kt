@@ -368,7 +368,7 @@ fun MainScreen(
                                     modifier = Modifier.testTag("discover_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Radar,
+                                        imageVector = Icons.Default.Explore,
                                         contentDescription = "Discover",
                                         tint = Color.White
                                     )
@@ -1089,7 +1089,13 @@ fun SearchItemDetails(
                     MediaRatingsRow(
                         simklRating = rating,
                         imdbRating = imdbRating,
-                        malRating = malRating
+                        malRating = malRating,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = TextGrey,
+                        logoHeight = 9.dp,
+                        itemSpacing = 6.dp,
+                        labelSpacing = 3.dp
                     )
                     if (subInfoText.isNotBlank()) {
                         Text(
@@ -1483,7 +1489,7 @@ private fun MobileMenuDiscoverItem(
         onClick = onClick,
         leadingIcon = {
             Icon(
-                imageVector = Icons.Default.Radar,
+                imageVector = Icons.Default.Explore,
                 contentDescription = null,
                 tint = PurpleLight
             )
