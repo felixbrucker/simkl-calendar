@@ -239,12 +239,14 @@ fun FilterRowYearRange(
     val actualSteps = if (steps > 100) 0 else steps
     val trackRange = effectiveMin.toFloat()..effectiveMax.toFloat()
 
-    val rangeSliderState = rememberRangeSliderState(
-        startValue = currentMin.toFloat(),
-        endValue = currentMax.toFloat(),
-        steps = actualSteps,
-        trackRange = trackRange
-    )
+    val rangeSliderState = key(currentMin, currentMax, effectiveMin, effectiveMax, actualSteps) {
+        rememberRangeSliderState(
+            startValue = currentMin.toFloat(),
+            endValue = currentMax.toFloat(),
+            steps = actualSteps,
+            trackRange = trackRange
+        )
+    }
 
     val rangeText = rememberYearRangeText(
         start = rangeSliderState.startValue,
