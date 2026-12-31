@@ -30,7 +30,7 @@ import com.felixbrucker.simklcalendar.data.model.WatchlistStatus
 import com.felixbrucker.simklcalendar.data.network.SimklSearchItem
 import com.felixbrucker.simklcalendar.data.repository.ActiveDownloadProgressMetrics
 import com.felixbrucker.simklcalendar.ui.viewmodel.SimklSearchViewModel
-import com.felixbrucker.simklcalendar.ui.composable.ExpressivePullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -419,7 +419,7 @@ fun MainScreen(
                     .padding(innerPadding)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    ExpressivePullToRefreshBox(
+                    PullToRefreshBox(
                         isRefreshing = isSyncing,
                         onRefresh = { viewModel.syncLocalCalendar() },
                         modifier = Modifier.fillMaxSize()
