@@ -70,7 +70,6 @@ import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.util.PermissionUtil
 import com.felixbrucker.simklcalendar.extensions.formatDestinationSubdirectory
-import com.felixbrucker.simklcalendar.ui.composable.ExpressiveLoadingIndicator
 import com.felixbrucker.simklcalendar.ui.composable.TrendingPeriodSelector
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
 import com.felixbrucker.simklcalendar.ui.theme.GreenSuccess
@@ -3695,7 +3694,7 @@ fun SettingsWatchlistResyncSection(
             modifier = Modifier.fillMaxWidth().height(42.dp)
         ) {
             if (isForceSyncing) {
-                ExpressiveLoadingIndicator(modifier = Modifier.size(16.dp))
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Re-syncing Watchlist...", fontSize = 13.sp)
             } else {

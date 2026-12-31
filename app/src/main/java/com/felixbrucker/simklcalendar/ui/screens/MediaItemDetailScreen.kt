@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +57,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.felixbrucker.simklcalendar.ui.composable.ExpressivePullToRefreshBox
 import com.felixbrucker.simklcalendar.data.database.entities.CalendarItemWithWatchlist
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItem
 import com.felixbrucker.simklcalendar.data.database.entities.MediaItemWithDetails
@@ -82,7 +83,6 @@ import com.felixbrucker.simklcalendar.ui.composable.CustomSearchLinksCard
 import com.felixbrucker.simklcalendar.ui.composable.DetailHeaderOpenSimklButton
 import com.felixbrucker.simklcalendar.ui.composable.DownloadSettingsCard
 import com.felixbrucker.simklcalendar.ui.composable.EpisodeDownloadProgress
-import com.felixbrucker.simklcalendar.ui.composable.ExpressiveLoadingIndicator
 import com.felixbrucker.simklcalendar.ui.composable.ItemMediaStatusDropdown
 import com.felixbrucker.simklcalendar.ui.composable.ManualSearchDialog
 import com.felixbrucker.simklcalendar.ui.composable.MediaStatusDropdown
@@ -197,7 +197,7 @@ fun MediaItemDetailScreen(
         containerColor = SurfaceDark,
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
-        PullToRefreshBox(
+        ExpressivePullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = {
                 viewModel.refresh { _, msg ->
@@ -1701,72 +1701,16 @@ fun MediaDetailActionSection(
             val buttonText = if (isUpdatingStatus) "Updating..." else (currentStatus?.displayName ?: "Add to list")
             val currentIcon = if (isInWatchlist) currentStatus.overlayIcon ?: Icons.Default.Bookmark else Icons.Default.Add
 
-            Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isInWatchlist) SurfacePrimaryVariant else PurpleLight
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = { watchlistStatusDropdownExpanded = true },
-                        enabled = !isUpdatingStatus,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp),
-                        shape = if (isWatching && watchProgressState != null && watchProgressState.totalAiredCount > 0) {
-                            RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
-                        } else {
-                            RoundedCornerShape(10.dp)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isInWatchlist) SurfacePrimaryVariant else PurpleLight,
-                            contentColor = if (isInWatchlist) PurpleContainerSoft else SurfaceDark
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp)
-                    ) {
-                        if (isUpdatingStatus) {
-                            ExpressiveLoadingIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = if (isInWatchlist) PurpleContainerSoft else SurfaceDark
-                            )
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = currentIcon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = buttonText,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    if (isWatching && watchProgressState != null && watchProgressState.totalAiredCount > 0) {
-                        LinearProgressIndicator(
-                            progress = { watchProgressState.percentage },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp),
-                            color = PurpleLight,
-                            trackColor = SurfacePrimaryVariant,
-                            gapSize = 0.dp,
-                            drawStopIndicator = {}
-                        )
-                    }
-                }
-            }
+            WatchlistStatusSplitButton(
+                isInWatchlist = isInWatchlist,
+                isUpdatingStatus = isUpdatingStatus,
+                buttonText = buttonText,
+                currentIcon = currentIcon,
+                isWatching = isWatching,
+                watchProgressState = watchProgressState,
+                dropdownExpanded = watchlistStatusDropdownExpanded,
+                onDropdownExpandedChange = { expanded -> watchlistStatusDropdownExpanded = expanded },
+            )
 
             DropdownMenu(
                 expanded = watchlistStatusDropdownExpanded,
@@ -2119,4 +2063,95 @@ fun MediaItemSkeletonEpisodeRow(
             .clip(RoundedCornerShape(8.dp))
             .background(OutlineVariant.copy(alpha = alpha))
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun WatchlistStatusSplitButton(
+    isInWatchlist: Boolean,
+    isUpdatingStatus: Boolean,
+    buttonText: String,
+    currentIcon: ImageVector,
+    isWatching: Boolean,
+    watchProgressState: WatchProgressUiState?,
+    dropdownExpanded: Boolean,
+    onDropdownExpandedChange: (Boolean) -> Unit,
+) {
+    val containerColor = if (isInWatchlist) SurfacePrimaryVariant else PurpleLight
+    val contentColor = if (isInWatchlist) PurpleContainerSoft else SurfaceDark
+    val buttonColors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor)
+    val chevronRotation by animateFloatAsState(targetValue = if (dropdownExpanded) 180f else 0f, label = "status_chevron")
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SplitButtonLayout(
+            leadingButton = {
+                SplitButtonDefaults.LeadingButton(
+                    onClick = { onDropdownExpandedChange(true) },
+                    enabled = !isUpdatingStatus,
+                    colors = buttonColors,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).height(40.dp),
+                ) {
+                    WatchlistStatusLeadingContent(
+                        isUpdatingStatus = isUpdatingStatus,
+                        buttonText = buttonText,
+                        currentIcon = currentIcon,
+                        contentColor = contentColor,
+                    )
+                }
+            },
+            trailingButton = {
+                SplitButtonDefaults.TrailingButton(
+                    checked = dropdownExpanded,
+                    onCheckedChange = onDropdownExpandedChange,
+                    enabled = !isUpdatingStatus,
+                    colors = buttonColors,
+                    modifier = Modifier.height(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = "Change watchlist status",
+                        modifier = Modifier.size(18.dp).rotate(chevronRotation),
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (isWatching && watchProgressState != null && watchProgressState.totalAiredCount > 0) {
+            LinearProgressIndicator(
+                progress = { watchProgressState.percentage },
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                color = PurpleLight,
+                trackColor = SurfacePrimaryVariant,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun WatchlistStatusLeadingContent(
+    isUpdatingStatus: Boolean,
+    buttonText: String,
+    currentIcon: ImageVector,
+    contentColor: Color,
+) {
+    if (isUpdatingStatus) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = contentColor,
+        )
+    } else {
+        Icon(imageVector = currentIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = buttonText,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

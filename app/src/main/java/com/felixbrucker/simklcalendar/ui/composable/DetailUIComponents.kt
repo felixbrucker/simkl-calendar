@@ -52,6 +52,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -1766,6 +1767,7 @@ fun DetectTitleDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MediaWatchButton(
     isMarkingWatched: Boolean,
@@ -1786,11 +1788,15 @@ fun MediaWatchButton(
             disabledContainerColor = if (isWatched) SurfaceGreen else SurfaceVariantGrey,
             disabledContentColor = if (isWatched) GreenSuccess else OutlineGrey
         ),
-        shape = RoundedCornerShape(10.dp)
+        shapes = ButtonDefaults.shapes(
+            shape = RoundedCornerShape(10.dp),
+            pressedShape = RoundedCornerShape(20.dp),
+        )
     ) {
         if (isMarkingWatched) {
-            ExpressiveLoadingIndicator(
+            CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
                 color = PurpleContainerSoft
             )
             Spacer(modifier = Modifier.width(8.dp))

@@ -68,8 +68,9 @@ private fun TrendingPeriodButtonContent(
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (isSyncing) {
-            ExpressiveLoadingIndicator(
+            CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
                 color = PurpleLight
             )
         }
