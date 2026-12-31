@@ -15,6 +15,7 @@ import com.felixbrucker.simklcalendar.data.util.MediaFormatter.makeSeasonAndEpis
 import com.felixbrucker.simklcalendar.data.util.contains
 import com.felixbrucker.simklcalendar.extensions.asSearchTitleWithSeason
 import com.felixbrucker.simklcalendar.extensions.ensureAdded
+import com.felixbrucker.torrent_search_api.ApiBayProvider
 import com.felixbrucker.torrent_search_api.Category
 import com.felixbrucker.torrent_search_api.NekoBtProvider
 import com.felixbrucker.torrent_search_api.NyaaProvider
@@ -46,10 +47,11 @@ class TorrentSearchManager @Inject constructor(
     private val nyaaProvider = NyaaProvider()
     private val nekoBtProvider = NekoBtProvider()
     private val tpbProvider = TpbProvider()
+    private val apiBayProvider = ApiBayProvider()
 
     private fun resolveProviders(mediaType: MediaType): List<TorrentProvider> {
         val animeProviders = listOf(nyaaProvider, nekoBtProvider)
-        val videoProviders = listOf(tpbProvider)
+        val videoProviders = listOf(tpbProvider, apiBayProvider)
 
         return if (mediaType == MediaType.ANIME) animeProviders else videoProviders
     }
