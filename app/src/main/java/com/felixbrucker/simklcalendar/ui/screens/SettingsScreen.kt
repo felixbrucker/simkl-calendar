@@ -68,8 +68,10 @@ import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
+import com.felixbrucker.simklcalendar.data.preferences.TorrentProviderConfig
 import com.felixbrucker.simklcalendar.data.util.PermissionUtil
 import com.felixbrucker.simklcalendar.extensions.formatDestinationSubdirectory
+import com.felixbrucker.simklcalendar.ui.composable.SettingsTorrentProviderSection
 import com.felixbrucker.simklcalendar.ui.composable.TrendingPeriodSelector
 import com.felixbrucker.simklcalendar.ui.theme.ErrorPink
 import com.felixbrucker.simklcalendar.ui.theme.GreenSuccess
@@ -1069,7 +1071,10 @@ data class AutoDownloadActions(
     val onUpdateSingleItemMinSize: (Double, SizeUnit) -> Unit,
     val onUpdateSingleItemMaxSize: (Double, SizeUnit) -> Unit,
     val onUpdateSeasonMinSize: (Double, SizeUnit) -> Unit,
-    val onUpdateSeasonMaxSize: (Double, SizeUnit) -> Unit
+    val onUpdateSeasonMaxSize: (Double, SizeUnit) -> Unit,
+    val onUpdateProviderConfigs: (MediaType, List<TorrentProviderConfig>) -> Unit,
+    val onUpdateCustomBaseUrl: (String, String?) -> Unit,
+    val checkAvailability: suspend (String, String?, MediaType?) -> Boolean
 )
 
 data class AllFilesPermissionState(
@@ -1122,7 +1127,10 @@ fun SettingsDownloadsCategorySection(
             onUpdateSingleItemMinSize = { value, unit -> viewModel.updateSingleItemMinSize(value, unit) },
             onUpdateSingleItemMaxSize = { value, unit -> viewModel.updateSingleItemMaxSize(value, unit) },
             onUpdateSeasonMinSize = { value, unit -> viewModel.updateSeasonMinSize(value, unit) },
-            onUpdateSeasonMaxSize = { value, unit -> viewModel.updateSeasonMaxSize(value, unit) }
+            onUpdateSeasonMaxSize = { value, unit -> viewModel.updateSeasonMaxSize(value, unit) },
+            onUpdateProviderConfigs = { mediaType, configs -> viewModel.updateProviderConfigs(mediaType, configs) },
+            onUpdateCustomBaseUrl = { providerId, customBaseUrl -> viewModel.updateProviderCustomBaseUrl(providerId, customBaseUrl) },
+            checkAvailability = { providerId, customBaseUrl, mediaType -> viewModel.checkProviderAvailability(providerId, customBaseUrl, mediaType) }
         )
     }
 
@@ -3383,6 +3391,20 @@ private fun SettingsAutomaticDownloadsContent(
             autoDownloadPrefs = autoDownloadPrefs,
             isDownloaderInstalled = isDownloaderInstalled,
             actions = actions
+        )
+
+        HorizontalDivider(
+            color = OutlineVariant,
+            thickness = 1.dp,
+            modifier = Modifier.padding(vertical = 12.dp)
+        )
+
+        SettingsTorrentProviderSection(
+            autoDownloadPrefs = autoDownloadPrefs,
+            isDownloaderInstalled = isDownloaderInstalled,
+            onUpdateProviderConfigs = actions.onUpdateProviderConfigs,
+            onUpdateCustomBaseUrl = actions.onUpdateCustomBaseUrl,
+            checkAvailability = actions.checkAvailability
         )
 
         HorizontalDivider(

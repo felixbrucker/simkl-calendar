@@ -12,9 +12,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.felixbrucker.simklcalendar.data.model.SizeUnit
 import com.felixbrucker.simklcalendar.data.model.convertToBytes
+import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +35,30 @@ val Context.autoDownloadDataStore: DataStore<Preferences> by preferencesDataStor
             )
         )
     }
+)
+
+@JsonClass(generateAdapter = true)
+data class TorrentProviderConfig(
+    val id: String,
+    val enabled: Boolean = true,
+    val customBaseUrl: String? = null
+)
+
+val defaultTvProviderConfigs = listOf(
+    TorrentProviderConfig(id = "tpb", enabled = true),
+    TorrentProviderConfig(id = "apibay", enabled = true)
+)
+
+val defaultAnimeProviderConfigs = listOf(
+    TorrentProviderConfig(id = "nyaa", enabled = true),
+    TorrentProviderConfig(id = "nekobt", enabled = true),
+    TorrentProviderConfig(id = "tpb", enabled = false),
+    TorrentProviderConfig(id = "apibay", enabled = false)
+)
+
+val defaultMovieProviderConfigs = listOf(
+    TorrentProviderConfig(id = "tpb", enabled = true),
+    TorrentProviderConfig(id = "apibay", enabled = true)
 )
 
 @JsonClass(generateAdapter = true)
@@ -66,7 +94,10 @@ data class AutoDownloadPreferences(
     val seasonMinSizeValue: Double = 2.0,
     val seasonMinSizeUnit: SizeUnit = SizeUnit.GB,
     val seasonMaxSizeValue: Double = 40.0,
-    val seasonMaxSizeUnit: SizeUnit = SizeUnit.GB
+    val seasonMaxSizeUnit: SizeUnit = SizeUnit.GB,
+    val tvProviderConfigs: List<TorrentProviderConfig> = defaultTvProviderConfigs,
+    val animeProviderConfigs: List<TorrentProviderConfig> = defaultAnimeProviderConfigs,
+    val movieProviderConfigs: List<TorrentProviderConfig> = defaultMovieProviderConfigs
 ) {
     val singleItemMinSizeBytes: Long
         get() = singleItemMinSizeValue.convertToBytes(singleItemMinSizeUnit)
@@ -86,6 +117,17 @@ class AutoDownloadRepository @Inject constructor(
     @ApplicationContext context: Context
 ) {
     private val dataStore = context.autoDownloadDataStore
+    private val moshi: Moshi = Moshi.Builder().build()
+    private val providerConfigListAdapter: JsonAdapter<List<TorrentProviderConfig>> by lazy {
+        moshi.adapter(
+            Types.newParameterizedType(List::class.java, TorrentProviderConfig::class.java)
+        )
+    }
+
+    private fun parseProviderConfigs(json: String?, default: List<TorrentProviderConfig>): List<TorrentProviderConfig> {
+        if (json.isNullOrBlank()) return default
+        return runCatching { providerConfigListAdapter.fromJson(json) }.getOrNull() ?: default
+    }
 
     companion object {
         private val KEY_QUALITY = stringPreferencesKey("quality")
@@ -120,6 +162,9 @@ class AutoDownloadRepository @Inject constructor(
         private val KEY_SEASON_MIN_SIZE_UNIT = stringPreferencesKey("season_min_size_unit")
         private val KEY_SEASON_MAX_SIZE_VALUE = doublePreferencesKey("season_max_size_value")
         private val KEY_SEASON_MAX_SIZE_UNIT = stringPreferencesKey("season_max_size_unit")
+        private val KEY_TV_PROVIDER_CONFIGS = stringPreferencesKey("tv_provider_configs")
+        private val KEY_ANIME_PROVIDER_CONFIGS = stringPreferencesKey("anime_provider_configs")
+        private val KEY_MOVIE_PROVIDER_CONFIGS = stringPreferencesKey("movie_provider_configs")
     }
 
     val preferencesFlow: Flow<AutoDownloadPreferences> = dataStore.data.map { preferences ->
@@ -155,7 +200,10 @@ class AutoDownloadRepository @Inject constructor(
             seasonMinSizeValue = preferences[KEY_SEASON_MIN_SIZE_VALUE] ?: 2.0,
             seasonMinSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SEASON_MIN_SIZE_UNIT] ?: "GB"),
             seasonMaxSizeValue = preferences[KEY_SEASON_MAX_SIZE_VALUE] ?: 40.0,
-            seasonMaxSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SEASON_MAX_SIZE_UNIT] ?: "GB")
+            seasonMaxSizeUnit = SizeUnit.fromSymbol(preferences[KEY_SEASON_MAX_SIZE_UNIT] ?: "GB"),
+            tvProviderConfigs = parseProviderConfigs(preferences[KEY_TV_PROVIDER_CONFIGS], defaultTvProviderConfigs),
+            animeProviderConfigs = parseProviderConfigs(preferences[KEY_ANIME_PROVIDER_CONFIGS], defaultAnimeProviderConfigs),
+            movieProviderConfigs = parseProviderConfigs(preferences[KEY_MOVIE_PROVIDER_CONFIGS], defaultMovieProviderConfigs)
         )
     }
 
@@ -283,6 +331,36 @@ class AutoDownloadRepository @Inject constructor(
         }
     }
 
+    suspend fun setTvProviderConfigs(configs: List<TorrentProviderConfig>) {
+        dataStore.edit { it[KEY_TV_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(configs) }
+    }
+
+    suspend fun setAnimeProviderConfigs(configs: List<TorrentProviderConfig>) {
+        dataStore.edit { it[KEY_ANIME_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(configs) }
+    }
+
+    suspend fun setMovieProviderConfigs(configs: List<TorrentProviderConfig>) {
+        dataStore.edit { it[KEY_MOVIE_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(configs) }
+    }
+
+    suspend fun setProviderCustomBaseUrl(providerId: String, customBaseUrl: String?) {
+        val prefs = preferencesFlow.first()
+        val updatedTv = prefs.tvProviderConfigs.map {
+            if (it.id == providerId) it.copy(customBaseUrl = customBaseUrl) else it
+        }
+        val updatedAnime = prefs.animeProviderConfigs.map {
+            if (it.id == providerId) it.copy(customBaseUrl = customBaseUrl) else it
+        }
+        val updatedMovie = prefs.movieProviderConfigs.map {
+            if (it.id == providerId) it.copy(customBaseUrl = customBaseUrl) else it
+        }
+        dataStore.edit { preferences ->
+            preferences[KEY_TV_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(updatedTv)
+            preferences[KEY_ANIME_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(updatedAnime)
+            preferences[KEY_MOVIE_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(updatedMovie)
+        }
+    }
+
     suspend fun setAll(prefs: AutoDownloadPreferences) {
         dataStore.edit { preferences ->
             preferences[KEY_QUALITY] = prefs.quality
@@ -317,6 +395,9 @@ class AutoDownloadRepository @Inject constructor(
             preferences[KEY_SEASON_MIN_SIZE_UNIT] = prefs.seasonMinSizeUnit.symbol
             preferences[KEY_SEASON_MAX_SIZE_VALUE] = prefs.seasonMaxSizeValue
             preferences[KEY_SEASON_MAX_SIZE_UNIT] = prefs.seasonMaxSizeUnit.symbol
+            preferences[KEY_TV_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(prefs.tvProviderConfigs)
+            preferences[KEY_ANIME_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(prefs.animeProviderConfigs)
+            preferences[KEY_MOVIE_PROVIDER_CONFIGS] = providerConfigListAdapter.toJson(prefs.movieProviderConfigs)
         }
     }
 

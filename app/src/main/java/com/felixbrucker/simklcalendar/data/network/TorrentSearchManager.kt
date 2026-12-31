@@ -8,6 +8,7 @@ import com.felixbrucker.simklcalendar.data.database.entities.ItemDownloadSetting
 import com.felixbrucker.simklcalendar.data.database.entities.TrackedWatchlistItem
 import com.felixbrucker.simklcalendar.data.model.EpisodeSearchStyle
 import com.felixbrucker.simklcalendar.data.model.MediaType
+import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
 import com.felixbrucker.simklcalendar.data.util.Keyword
 import com.felixbrucker.simklcalendar.data.util.MediaFormatter.makeEpisodeTerm
@@ -15,14 +16,12 @@ import com.felixbrucker.simklcalendar.data.util.MediaFormatter.makeSeasonAndEpis
 import com.felixbrucker.simklcalendar.data.util.contains
 import com.felixbrucker.simklcalendar.extensions.asSearchTitleWithSeason
 import com.felixbrucker.simklcalendar.extensions.ensureAdded
-import com.felixbrucker.torrent_search_api.ApiBayProvider
 import com.felixbrucker.torrent_search_api.Category
 import com.felixbrucker.torrent_search_api.NekoBtProvider
 import com.felixbrucker.torrent_search_api.NyaaProvider
 import com.felixbrucker.torrent_search_api.OrderBy
 import com.felixbrucker.torrent_search_api.SearchResultItem
 import com.felixbrucker.torrent_search_api.TorrentProvider
-import com.felixbrucker.torrent_search_api.TpbProvider
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import java.time.Instant
@@ -44,16 +43,22 @@ class TorrentSearchManager @Inject constructor(
         private const val RELEASE_DATE_BUFFER_MONTHS = 3L
     }
 
-    private val nyaaProvider = NyaaProvider()
-    private val nekoBtProvider = NekoBtProvider()
-    private val tpbProvider = TpbProvider()
-    private val apiBayProvider = ApiBayProvider()
+    private fun resolveProviders(mediaType: MediaType, prefs: AutoDownloadPreferences): List<TorrentProvider> {
+        val configs = when (mediaType) {
+            MediaType.TV -> prefs.tvProviderConfigs
+            MediaType.ANIME -> prefs.animeProviderConfigs
+            MediaType.MOVIE -> prefs.movieProviderConfigs
+        }
 
-    private fun resolveProviders(mediaType: MediaType): List<TorrentProvider> {
-        val animeProviders = listOf(nyaaProvider, nekoBtProvider)
-        val videoProviders = listOf(tpbProvider, apiBayProvider)
-
-        return if (mediaType == MediaType.ANIME) animeProviders else videoProviders
+        return configs
+            .filter { it.enabled }
+            .mapNotNull { config ->
+                TorrentProviderRegistry.createProvider(
+                    id = config.id,
+                    customBaseUrl = config.customBaseUrl,
+                    mediaType = mediaType
+                )
+            }
     }
 
     suspend fun search(
@@ -170,7 +175,7 @@ class TorrentSearchManager @Inject constructor(
         val quality = itemSettings?.qualityOverride ?: globalQuality
         val term = if (quality.isNotEmpty()) "$baseTerm $quality" else baseTerm
 
-        val providers = resolveProviders(mediaType)
+        val providers = resolveProviders(mediaType, prefs)
         val minSizeBytes = if (isSeasonSearch) prefs.seasonMinSizeBytes else prefs.singleItemMinSizeBytes
         val maxSizeBytes = if (isSeasonSearch) prefs.seasonMaxSizeBytes else prefs.singleItemMaxSizeBytes
 

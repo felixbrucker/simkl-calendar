@@ -6,12 +6,15 @@ import com.felixbrucker.simklcalendar.data.backup.SettingsBackupManager
 import com.felixbrucker.simklcalendar.data.database.entities.CustomSearchLink
 import com.felixbrucker.simklcalendar.data.database.entities.UserToken
 import com.felixbrucker.simklcalendar.data.model.AppBackupData
+import com.felixbrucker.simklcalendar.data.model.MediaType
 import com.felixbrucker.simklcalendar.data.model.SizeUnit
 import com.felixbrucker.simklcalendar.data.model.TrendingPeriod
+import com.felixbrucker.simklcalendar.data.network.TorrentProviderRegistry
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AppSettingsRepository
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadPreferences
 import com.felixbrucker.simklcalendar.data.preferences.AutoDownloadRepository
+import com.felixbrucker.simklcalendar.data.preferences.TorrentProviderConfig
 import com.felixbrucker.simklcalendar.data.preferences.NotificationPreferences
 import com.felixbrucker.simklcalendar.data.preferences.NotificationRepository
 import com.felixbrucker.simklcalendar.data.preferences.StoragePreferences
@@ -28,6 +31,7 @@ import com.felixbrucker.simklcalendar.di.ApplicationScope
 import android.net.Uri
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -453,6 +458,37 @@ class SettingsViewModel @Inject constructor(
     fun updateSeasonMaxSize(value: Double, unit: SizeUnit) {
         viewModelScope.launch {
             autoDownloadRepo.setSeasonMaxSize(value, unit)
+        }
+    }
+
+    fun updateProviderConfigs(mediaType: MediaType, configs: List<TorrentProviderConfig>) {
+        viewModelScope.launch {
+            when (mediaType) {
+                MediaType.TV -> autoDownloadRepo.setTvProviderConfigs(configs)
+                MediaType.ANIME -> autoDownloadRepo.setAnimeProviderConfigs(configs)
+                MediaType.MOVIE -> autoDownloadRepo.setMovieProviderConfigs(configs)
+            }
+        }
+    }
+
+    fun updateProviderCustomBaseUrl(providerId: String, customBaseUrl: String?) {
+        viewModelScope.launch {
+            autoDownloadRepo.setProviderCustomBaseUrl(providerId, customBaseUrl)
+        }
+    }
+
+    suspend fun checkProviderAvailability(
+        providerId: String,
+        baseUrl: String? = null,
+        mediaType: MediaType? = null
+    ): Boolean {
+        return withContext(Dispatchers.IO) {
+            val provider = TorrentProviderRegistry.createProvider(
+                id = providerId,
+                customBaseUrl = baseUrl,
+                mediaType = mediaType
+            ) ?: return@withContext false
+            runCatching { provider.isAvailable().isSuccess }.getOrDefault(false)
         }
     }
 
